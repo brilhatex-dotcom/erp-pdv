@@ -1,6 +1,7 @@
 import { Dinheiro, Identificador, Titulo } from "@erp/domain";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { contasDoDia } from "../consultas/titulosEmAberto.js";
 import { TituloRepositorioPrisma } from "../repositorios/TituloRepositorioPrisma.js";
 
 import { criarClienteDeTeste, limparBanco, prepararBanco } from "./banco.js";
@@ -264,8 +265,6 @@ describe("consultas do balcão", () => {
   });
 
   it("🔑 apenas em aberto exclui quitados, mesmo sem coluna de status", async () => {
-    // O filtro de saldo é aplicado fora do banco, porque somar baixas em SQL
-    // duplicaria em outra linguagem a regra que já existe no domínio.
     const aberto = titulo();
     const quitado = titulo();
     quitado.registrarBaixa(pagamentoDe("100,00"));
@@ -277,6 +276,66 @@ describe("consultas do balcão", () => {
 
     expect(achados).toHaveLength(1);
     expect(achados[0]?.id.valor).toBe(aberto.id.valor);
+  });
+
+  it("🔑 a conta vencida aparece mesmo atrás de anos de contas quitadas", async () => {
+    // Com o limite aplicado antes de descartar as quitadas, a loja com histórico
+    // via "Nada vencido" enquanto o cliente devia.
+    for (let i = 0; i < 9; i += 1) {
+      const paga = titulo({ vencimento: new Date("2026-08-02T12:00:00.000Z") });
+      paga.registrarBaixa(pagamentoDe("100,00"));
+      await repositorio().salvar(paga);
+    }
+    const parcial = titulo({ vencimento: new Date("2026-08-05T12:00:00.000Z") });
+    parcial.registrarBaixa(pagamentoDe("99,99"));
+    await repositorio().salvar(parcial);
+
+    // Quitada e depois estornada: voltou a dever.
+    const estornada = titulo({ vencimento: new Date("2026-08-06T12:00:00.000Z") });
+    const pagamento = pagamentoDe("100,00");
+    estornada.registrarBaixa(pagamento);
+    estornada
+      .estornarBaixa(pagamento.id, {
+        id: proximoId(),
+        ocorridaEm: new Date("2026-08-11T12:00:00.000Z"),
+        usuarioId: OPERADOR,
+      })
+      .unwrap();
+    await repositorio().salvar(estornada);
+
+    const achados = await repositorio().buscar({ apenasEmAberto: true, limite: 2 });
+
+    expect(achados.map((achado) => achado.id.valor)).toEqual([
+      parcial.id.valor,
+      estornada.id.valor,
+    ]);
+  });
+
+  it("🔑 em aberto combina com tipo, cliente e vencimento", async () => {
+    const certo = titulo({ vencimento: new Date("2026-08-05T12:00:00.000Z") });
+    const venceDepois = titulo({ vencimento: new Date("2026-08-20T12:00:00.000Z") });
+    const deOutro = titulo({
+      contraparteId: proximoId(),
+      vencimento: new Date("2026-08-05T12:00:00.000Z"),
+    });
+    const aPagar = titulo({
+      tipo: "PAGAR",
+      origem: "MANUAL",
+      vencimento: new Date("2026-08-05T12:00:00.000Z"),
+    });
+    for (const atual of [certo, venceDepois, deOutro, aPagar]) {
+      await repositorio().salvar(atual);
+    }
+
+    const achados = await repositorio().buscar({
+      apenasEmAberto: true,
+      tipo: "RECEBER",
+      contraparteId: certo.contraparteId,
+      vencidosAte: new Date("2026-08-10T00:00:00.000Z"),
+      limite: 20,
+    });
+
+    expect(achados.map((achado) => achado.id.valor)).toEqual([certo.id.valor]);
   });
 
   it("filtra por tipo", async () => {
@@ -327,5 +386,41 @@ describe("consultas do balcão", () => {
     for (let i = 0; i < 5; i += 1) await repositorio().salvar(titulo());
 
     expect(await repositorio().buscar({ limite: 2 })).toHaveLength(2);
+  });
+});
+
+describe("contas do dia", () => {
+  it("🔑 soma o saldo, separa hoje de vencida e ignora quitada e cancelada", async () => {
+    const em = (dia: string) => new Date(`2026-08-${dia}T12:00:00.000Z`);
+
+    const parcial = titulo({ vencimento: em("09") });
+    parcial.registrarBaixa(pagamentoDe("30,00"));
+    const quitada = titulo({ vencimento: em("08") });
+    quitada.registrarBaixa(pagamentoDe("100,00"));
+    const cancelada = titulo({ vencimento: em("08") });
+    cancelada.cancelar(em("09"), "Lançada em dobro").unwrap();
+
+    const contas = [
+      parcial,
+      quitada,
+      cancelada,
+      titulo({ vencimento: em("10") }),
+      titulo({ vencimento: em("11") }),
+      titulo({ tipo: "PAGAR", origem: "MANUAL", vencimento: em("10") }),
+    ];
+    for (const conta of contas) await repositorio().salvar(conta);
+
+    const resumo = await contasDoDia(prisma, "2026-08-10");
+    const receber = resumo.find((linha) => linha.tipo === "RECEBER");
+
+    expect(receber?.vencidas).toEqual({ quantidade: 1, total: "7000" });
+    expect(receber?.vencemHoje).toEqual({ quantidade: 1, total: "10000" });
+    expect(resumo.find((linha) => linha.tipo === "PAGAR")).toEqual({
+      tipo: "PAGAR",
+      vencidas: { quantidade: 0, total: "0" },
+      vencemHoje: { quantidade: 1, total: "10000" },
+    });
+    // O domínio chama de vencida a mesma conta que o banco contou.
+    expect(contas.filter((conta) => conta.estaVencidoEm(em("10")))).toEqual([parcial]);
   });
 });
