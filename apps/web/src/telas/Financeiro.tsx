@@ -75,10 +75,14 @@ const FORMAS = [
   { valor: "OUTRO", rotulo: "Outro" },
 ];
 
-export function Financeiro(): ReactNode {
+export function Financeiro({
+  abrirEm,
+}: {
+  readonly abrirEm?: { readonly aba: Aba; readonly apenasVencidos: boolean } | undefined;
+}): ReactNode {
   const { cliente: api, pode } = useSessao();
-  const [aba, setAba] = useState<Aba>("RECEBER");
-  const [apenasVencidos, setApenasVencidos] = useState(false);
+  const [aba, setAba] = useState<Aba>(abrirEm?.aba ?? "RECEBER");
+  const [apenasVencidos, setApenasVencidos] = useState(abrirEm?.apenasVencidos ?? false);
   const [estado, setEstado] = useState<Estado>({ fase: "CARREGANDO" });
   const [detalhe, setDetalhe] = useState<TituloDetalhado | undefined>(undefined);
   const [lancando, setLancando] = useState(false);

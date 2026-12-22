@@ -194,6 +194,33 @@ export interface SituacaoDasCopias {
   readonly proximaAutomatica?: Date | undefined;
 }
 
+/**
+ * As cópias precisam que alguém olhe?
+ *
+ * O atraso conta de quando o **servidor ligou**, se isso foi depois da última
+ * cópia: a loja que abre às 8h tem a última cópia da noite anterior, e a agenda
+ * faz outra em seguida. Avisar toda manhã ensinaria o dono a ignorar o aviso que
+ * um dia vai ser verdade.
+ */
+export function copiasPedemAtencao(
+  situacao: SituacaoDasCopias,
+  agora: Date,
+  servidorLigadoDesde: Date,
+): boolean {
+  if (situacao.ultimaTentativa?.situacao === "FALHOU") return true;
+
+  const { intervaloHoras } = situacao.configuracao;
+  // Agenda desligada pelo suporte: não há cópia automática que possa atrasar.
+  if (intervaloHoras <= 0) return false;
+
+  const desde = Math.max(
+    maisNovaProvada(situacao.copias)?.criadaEm.getTime() ?? 0,
+    servidorLigadoDesde.getTime(),
+  );
+
+  return agora.getTime() - desde > 2 * intervaloHoras * UMA_HORA_MS;
+}
+
 export class ConsultarCopiasDeSeguranca {
   constructor(
     private readonly pasta: PastaDeCopias,

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { caixasAbertos, painelDeVendas } from "../consultas/painel.js";
 import { relatorioDeMargem } from "../consultas/relatorioDeMargem.js";
 import { relatorioDeVendas } from "../consultas/relatorioDeVendas.js";
 import { criarClienteDeTeste, limparBanco, prepararBanco } from "./banco.js";
@@ -603,5 +604,141 @@ describe("relatorioDeMargem", () => {
     const { resumo } = await relatorioDeMargem(prisma, DIA_10);
 
     expect(resumo).toMatchObject({ lucro: "-600", margemBps: undefined });
+  });
+});
+
+describe("painelDeVendas", () => {
+  /** Terça, 11 de agosto, 10h em Brasília. */
+  const PERIODOS = {
+    hoje: {
+      de: new Date("2026-08-11T03:00:00.000Z"),
+      ate: new Date("2026-08-12T03:00:00.000Z"),
+    },
+    semanaPassada: {
+      de: new Date("2026-08-04T03:00:00.000Z"),
+      ate: new Date("2026-08-04T13:00:00.000Z"),
+    },
+    mes: {
+      de: new Date("2026-08-01T03:00:00.000Z"),
+      ate: new Date("2026-08-12T03:00:00.000Z"),
+    },
+    mesPassado: {
+      de: new Date("2026-07-01T03:00:00.000Z"),
+      ate: new Date("2026-07-11T13:00:00.000Z"),
+    },
+    dias: ["2026-08-09", "2026-08-10", "2026-08-11"],
+    inicioDoGrafico: new Date("2026-08-09T03:00:00.000Z"),
+    fuso: FUSO,
+  };
+
+  const umRefri = (em: string, quantidade = 1000n) =>
+    vender({
+      em,
+      itens: [{ produtoId: REFRI, quantidade, precoUnitario: 1000n }],
+      pagamentos: [["PIX", quantidade]],
+    });
+
+  it("🔑 cada venda cai no seu intervalo, e a de hoje também é do mês", async () => {
+    await umRefri("2026-08-11T12:00:00.000Z", 5000n);
+    await umRefri("2026-08-04T12:59:00.000Z", 2000n);
+    // Terça passada, mas depois da hora de agora: fora da comparação, no mês.
+    await umRefri("2026-08-04T13:00:00.000Z", 3000n);
+    await umRefri("2026-07-11T12:59:00.000Z", 4000n);
+    await umRefri("2026-07-11T13:00:00.000Z", 9000n);
+
+    const painel = await painelDeVendas(prisma, PERIODOS);
+
+    expect(painel).toMatchObject({
+      hoje: { quantidadeVendas: 1, total: "5000" },
+      semanaPassada: { quantidadeVendas: 1, total: "2000" },
+      mes: { quantidadeVendas: 3, total: "10000" },
+      mesPassado: { quantidadeVendas: 1, total: "4000" },
+    });
+  });
+
+  it("🔑 dia sem venda aparece zerado, e a venda das 23h fica no dia dela", async () => {
+    // 02h UTC do dia 11 são 23h do dia 10 na loja.
+    await umRefri("2026-08-11T02:00:00.000Z");
+
+    const { porDia } = await painelDeVendas(prisma, PERIODOS);
+
+    expect(porDia).toEqual([
+      { dia: "2026-08-09", quantidadeVendas: 0, total: "0" },
+      { dia: "2026-08-10", quantidadeVendas: 1, total: "1000" },
+      { dia: "2026-08-11", quantidadeVendas: 0, total: "0" },
+    ]);
+  });
+
+  it("🔑 concorda com o relatório do mesmo dia, com devolução e desconto", async () => {
+    const vendaId = await vender({
+      em: "2026-08-11T12:00:00.000Z",
+      itens: [
+        { produtoId: REFRI, quantidade: 3000n, precoUnitario: 990n, desconto: 70n },
+        { produtoId: PICANHA, quantidade: 1235n, precoUnitario: 6990n },
+      ],
+      pagamentos: [["PIX", 11532n]],
+    });
+    await devolver({
+      vendaId,
+      em: "2026-08-11T12:30:00.000Z",
+      produtoId: REFRI,
+      quantidade: 1000n,
+      valor: 967n,
+    });
+
+    const painel = await painelDeVendas(prisma, PERIODOS);
+    const relatorio = await relatorioDeVendas(prisma, { ...PERIODOS.hoje, fuso: FUSO });
+
+    expect(painel.hoje.total).toBe(relatorio.resumo.totalVendido);
+    expect(painel.porDia.at(-1)?.total).toBe(relatorio.resumo.totalVendido);
+    expect(painel.maisVendidosHoje.map((linha) => linha.total)).toEqual(
+      relatorio.porProduto.map((linha) => linha.total),
+    );
+  });
+
+  it("produto só devolvido não entra nos mais vendidos", async () => {
+    const vendaId = await umRefri("2026-08-10T13:00:00.000Z");
+    await devolver({
+      vendaId,
+      em: "2026-08-11T12:00:00.000Z",
+      produtoId: REFRI,
+      quantidade: 1000n,
+      valor: 1000n,
+    });
+
+    const painel = await painelDeVendas(prisma, PERIODOS);
+
+    expect(painel.hoje).toEqual({ quantidadeVendas: 0, total: "-1000" });
+    expect(painel.maisVendidosHoje).toEqual([]);
+  });
+
+  it("🔑 o caixa aberto há dias aparece, e o fechado não", async () => {
+    await prisma.sessaoCaixa.deleteMany({});
+    const sessao = (
+      numeroDoId: number,
+      abertaEm: string,
+      status: "ABERTA" | "FECHADA",
+    ) => ({
+      id: id(numeroDoId),
+      estacaoId: id(numeroDoId + 100),
+      operadorId: MARIA,
+      fundoTroco: 0n,
+      status,
+      abertaEm: new Date(abertaEm),
+      totalVendido: 1500n,
+      quantidadeVendas: 2,
+    });
+    await prisma.sessaoCaixa.createMany({
+      data: [
+        sessao(701, "2026-08-11T11:00:00.000Z", "ABERTA"),
+        sessao(702, "2026-08-08T11:00:00.000Z", "ABERTA"),
+        sessao(703, "2026-08-07T11:00:00.000Z", "FECHADA"),
+      ],
+    });
+
+    const abertos = await caixasAbertos(prisma);
+
+    expect(abertos.map((caixa) => caixa.id)).toEqual([id(702), id(701)]);
+    expect(abertos[0]).toMatchObject({ operadorNome: "Maria", totalVendido: "1500" });
   });
 });

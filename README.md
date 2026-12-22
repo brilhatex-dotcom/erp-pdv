@@ -29,7 +29,7 @@ testado**, o que depende de integração externa e as limitações conhecidas �
 | Modo treinamento | ✅ Pronto ([ADR-0026](docs/adr/0026-modo-treinamento-em-banco-separado.md)) |
 | Instalador Windows | ⚠️ As versões de agosto foram instaladas e reinstaladas num Windows; **o instalador da V1 ainda não foi gerado nem instalado** (ver [`ESTADO.md`](ESTADO.md) §2.1.1) |
 | Relatórios de vendas e margem | ✅ Pronto, com planilha para o Excel ([ADR-0029](docs/adr/0029-custo-e-devolucao-no-relatorio-de-margem.md)) |
-| Painel (dashboard) | ⬜ Próximo da ordem |
+| Painel (tela Início da retaguarda) | ✅ |
 | Fiscal (NFC-e) | ⬜ Provedor simulado ([ADR-0022](docs/adr/0022-fiscal-fora-do-caminho-critico.md)) — **não serve para a loja operar legalmente** |
 
 ### Para quem vai usar

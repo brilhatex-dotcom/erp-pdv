@@ -218,8 +218,12 @@ origem** — o 2º computador, por `http://NOME:3000` — foi achado em 18/10/20
 4. um **segundo computador** na rede entra, mantém a sessão e vende (ADR-0028);
 5. a impressão do comprovante pelo navegador numa impressora térmica de verdade.
 
-O próximo módulo da ordem é o **Dashboard (14)**. As consultas de Relatórios já
-trazem quase tudo o que ele precisa mostrar.
+O instalador `0.2.0-teste` **não tem o Início** nem as duas correções de 22/12/2026:
+devolução em dinheiro aparecia como falta na conferência de caixa, e a lista do
+Financeiro escondia contas vencidas atrás das já quitadas. Gere outro depois do merge.
+
+Depois do instalador, o próximo passo recomendado é **ativar o Agente Local na
+instalação**: sem ele, a loja para de vender quando o servidor desliga.
 
 > ✅ **O servidor da loja serve a PWA** (`apps/server/src/http/estaticos.ts`): PDV na
 > raiz, retaguarda em `/retaguarda`, e o service worker registra porque a origem é a
@@ -242,7 +246,7 @@ trazem quase tudo o que ele precisa mostrar.
 | 11 | Caixa | ✅ Abertura, fechamento, conferência, sangria e suprimento |
 | 12 | Financeiro | ✅ Contas a receber e a pagar, baixa parcial, estorno, parcelamento, adiamento e cancelamento. **Falta a conciliação bancária** — ver §2.4 |
 | 13 | Relatórios | ✅ Vendas e margem por período, conferência de caixa e planilha para o Excel. **Faltam** curva ABC, giro de estoque e DRE — ver §2.4 |
-| 14 | **Dashboard** | ⬜ Nada existe |
+| 14 | **Dashboard** | ✅ Pronto — tela **Início** da retaguarda (`/api/painel`): o dia contra o mesmo dia da semana passada até a mesma hora, o mês, 14 dias em gráfico, caixas abertos e avisos que levam à lista já filtrada |
 | 15 | **Backup** | ✅ Camada local completa (ADR-0027). **Faltam** a cópia externa automática e cifrada e o PITR — decisão de custo pendente |
 | 16 | Instalação | ⚠️ NSIS, PostgreSQL embarcado, dois serviços, firewall e verificação de saúde. Instalado e reinstalado num Windows em 02/08/2026; **a V1 ainda não foi instalada** — ver §2.1.1 |
 | 17 | **Atualização** | ⬜ Com PWA, a tela se atualiza sozinha; falta o Agente Local e o servidor |
@@ -274,6 +278,10 @@ não para uma loja operar legalmente.** Quem vender o produto precisa saber diss
   vulnerabilidade alta. Duas vêm do Prisma 6, que não terá correção: o destino é
   migrar para o Prisma 7. Sobram 4 avisos **moderados** em `glob` e `minimatch`, via
   `@fastify/static`.
+- **O Início não se atualiza sozinho, de propósito.** Cada requisição pode renovar a
+  sessão da retaguarda; uma tela que consulta de minuto em minuto manteria o login
+  vivo para sempre num computador abandonado. Atualiza ao voltar para a janela.
+  **Gatilho:** se houver encerramento por inatividade medido na tela, dá para rever.
 - **`disableRequestLogging` do Fastify está obsoleto** e escreve um aviso na
   partida. Sai no Fastify 6; trocar por `logController` antes de atualizar.
 - ~~Sangria e suprimento não têm tela~~ ✅ **Resolvido**: o menu do caixa abre `ModalMovimento`, com a

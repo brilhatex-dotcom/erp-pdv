@@ -50,6 +50,20 @@ export function formatarDia(dia: string): string {
   return dia.split("-").reverse().join("/");
 }
 
+/** `2026-08-01` → `01/08`. */
+export function formatarDiaCurto(dia: string): string {
+  return dia.slice(5).split("-").reverse().join("/");
+}
+
+/** `2026-08-01` → "sábado" ou "sáb". A data é montada no fuso de quem olha. */
+export function diaDaSemana(dia: string, tamanho: "long" | "short"): string {
+  const [ano = 0, mes = 1, numero = 1] = dia.split("-").map(Number);
+
+  return new Date(ano, mes - 1, numero)
+    .toLocaleDateString("pt-BR", { weekday: tamanho })
+    .replace(".", "");
+}
+
 function entre(hoje: Date, inicio: number, fim: number): Periodo {
   const somar = (dias: number): string =>
     diaLocal(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + dias));

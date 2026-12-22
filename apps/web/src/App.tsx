@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { useSessao } from "@erp/cliente-api";
 import { BarreiraDeErro } from "./BarreiraDeErro.js";
+import type { Destino } from "./destino.js";
 import { Auditoria } from "./telas/Auditoria.js";
 import { Caixas } from "./telas/Caixas.js";
 import { Categorias } from "./telas/Categorias.js";
@@ -15,6 +16,7 @@ import { Financeiro } from "./telas/Financeiro.js";
 import { ConsultarProduto } from "./telas/ConsultarProduto.js";
 import { Estoque } from "./telas/Estoque.js";
 import { Fornecedores } from "./telas/Fornecedores.js";
+import { Inicio } from "./telas/Inicio.js";
 import { Login } from "./telas/Login.js";
 import { PrimeiroAcesso } from "./telas/PrimeiroAcesso.js";
 import { Produtos } from "./telas/Produtos.js";
@@ -94,6 +96,7 @@ export function App(): ReactNode {
  * `undefined` significa "basta estar autenticado".
  */
 const SECOES = [
+  { chave: "INICIO", rotulo: "Início", permissao: "relatorio:vendas" },
   { chave: "PRODUTOS", rotulo: "Produtos", permissao: undefined },
   // Separada do cadastro de propósito: aqui se bipa o código e o preço aparece
   // grande, para responder ao cliente que perguntou no balcão. A lista de
@@ -121,7 +124,22 @@ type Secao = (typeof SECOES)[number]["chave"];
 
 function Retaguarda(): ReactNode {
   const { usuario, sair, pode } = useSessao();
-  const [secao, setSecao] = useState<Secao>("PRODUTOS");
+  const conteudo = useRef<HTMLElement>(null);
+  // O Início mostra o faturamento: quem não pode vê-lo abre em Produtos, como
+  // sempre abriu, e não numa tela que só diz "sem permissão".
+  const [aberta, setAberta] = useState<{ secao: Secao; destino?: Destino }>(() => ({
+    secao: pode("relatorio:vendas") ? "INICIO" : "PRODUTOS",
+  }));
+  const { secao, destino } = aberta;
+
+  // O botão do aviso some junto com o Início, e o foco cairia no nada: quem usa
+  // teclado recomeçaria do topo da página. A tela que já tem campo em foco fica
+  // como está.
+  useEffect(() => {
+    if (destino !== undefined && document.activeElement === document.body) {
+      conteudo.current?.focus();
+    }
+  }, [destino]);
 
   const visiveis = SECOES.filter(
     (atual) => atual.permissao === undefined || pode(atual.permissao),
@@ -141,7 +159,7 @@ function Retaguarda(): ReactNode {
                 tom={secao === atual.chave ? "primario" : "secundario"}
                 aria-current={secao === atual.chave ? "page" : undefined}
                 onClick={() => {
-                  setSecao(atual.chave);
+                  setAberta({ secao: atual.chave });
                 }}
               >
                 {atual.rotulo}
@@ -160,7 +178,11 @@ function Retaguarda(): ReactNode {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-6">
+      <main
+        ref={conteudo}
+        tabIndex={-1}
+        className="mx-auto max-w-5xl px-4 py-6 focus-visible:outline-none"
+      >
         {/*
           A barreira envolve só o conteúdo, e não a página: se uma tela quebra,
           o cabeçalho e a navegação continuam de pé e o usuário troca de seção
@@ -168,15 +190,31 @@ function Retaguarda(): ReactNode {
           uma tela que quebrou deixaria a barreira aberta sobre a seguinte.
         */}
         <BarreiraDeErro key={secao}>
-          <Conteudo secao={secao} />
+          <Conteudo
+            secao={secao}
+            destino={destino}
+            aoIr={(proximo) => {
+              setAberta({ secao: proximo.secao, destino: proximo });
+            }}
+          />
         </BarreiraDeErro>
       </main>
     </div>
   );
 }
 
-function Conteudo({ secao }: { readonly secao: Secao }): ReactNode {
+function Conteudo({
+  secao,
+  destino,
+  aoIr,
+}: {
+  readonly secao: Secao;
+  readonly destino: Destino | undefined;
+  readonly aoIr: (destino: Destino) => void;
+}): ReactNode {
   switch (secao) {
+    case "INICIO":
+      return <Inicio aoIr={aoIr} />;
     case "CLIENTES":
       return <Clientes />;
     case "FORNECEDORES":
@@ -186,17 +224,21 @@ function Conteudo({ secao }: { readonly secao: Secao }): ReactNode {
     case "USUARIOS":
       return <Usuarios />;
     case "CAIXAS":
-      return <Caixas />;
+      return <Caixas desde={destino?.secao === secao ? destino.desde : undefined} />;
     case "RELATORIOS":
       return <Relatorios />;
     case "FINANCEIRO":
-      return <Financeiro />;
+      return <Financeiro abrirEm={destino?.secao === secao ? destino : undefined} />;
     case "EMPRESA":
       return <Empresa />;
     case "CONSULTA":
       return <ConsultarProduto />;
     case "ESTOQUE":
-      return <Estoque />;
+      return (
+        <Estoque
+          situacaoInicial={destino?.secao === secao ? destino.situacao : undefined}
+        />
+      );
     case "COMPRAS":
       return <Compras />;
     case "CONFIGURACAO":

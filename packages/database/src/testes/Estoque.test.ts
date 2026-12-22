@@ -15,6 +15,7 @@ import {
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { extratoDeEstoque, saldosDeEstoque } from "../consultas/estoque.js";
+import { estoquePedindoAtencao } from "../consultas/painel.js";
 import { ALGORITMO_ARGON2ID } from "../HasherArgon2.js";
 import type { PrismaClient } from "../gerado/index.js";
 import {
@@ -347,5 +348,68 @@ describe("Extrato de estoque", () => {
     });
 
     expect(itens).toHaveLength(1);
+  });
+});
+
+describe("Reposição", () => {
+  async function comMinimo(produto: Produto, minimo: string): Promise<void> {
+    produto
+      .definirEstoqueMinimo(Quantidade.de(minimo, produto.unidadeBase.codigo).unwrap())
+      .unwrap();
+    await new ProdutoRepositorioPrisma(prisma).salvar(produto);
+  }
+
+  const paraRepor = () =>
+    saldosDeEstoque(prisma, {
+      situacao: "ABAIXO_DO_MINIMO",
+      limite: 20,
+      comCusto: false,
+    });
+
+  it("🔑 abaixo do mínimo entra; exatamente no mínimo, não", async () => {
+    await comMinimo(refrigerante, "10");
+    await comMinimo(pao, "5");
+    await mover(refrigerante, "ENTRADA", "10");
+    await mover(pao, "ENTRADA", "4,999");
+
+    const itens = await paraRepor();
+
+    expect(itens.map((item) => item.sku)).toEqual(["PAO001"]);
+    expect(itens[0]?.estoqueMinimo).toBe("5000");
+    expect(refrigerante.precisaReposicao(Quantidade.de("10", "UN").unwrap())).toBe(false);
+  });
+
+  it("🔑 produto com mínimo que nunca se moveu precisa de reposição", async () => {
+    await comMinimo(refrigerante, "1");
+
+    expect((await paraRepor()).map((item) => item.sku)).toEqual(["REF001"]);
+  });
+
+  it("sem mínimo definido não pede reposição, nem negativo", async () => {
+    await mover(pao, "SAIDA", "1");
+
+    expect(await paraRepor()).toEqual([]);
+  });
+
+  it("🔑 o número do painel é o tamanho da lista para onde ele leva", async () => {
+    await comMinimo(refrigerante, "3");
+    await comMinimo(pao, "2");
+    await mover(pao, "SAIDA", "1");
+    await prisma.produto.update({
+      where: { id: refrigerante.id.valor },
+      data: { ativo: false },
+    });
+
+    const contagem = await estoquePedindoAtencao(prisma);
+    const negativos = await saldosDeEstoque(prisma, {
+      situacao: "NEGATIVO",
+      limite: 20,
+      comCusto: false,
+    });
+
+    // O refrigerante saiu de linha: ninguém o repõe.
+    expect(contagem).toEqual({ negativos: 1, abaixoDoMinimo: 1 });
+    expect(await paraRepor()).toHaveLength(contagem.abaixoDoMinimo);
+    expect(negativos).toHaveLength(contagem.negativos);
   });
 });

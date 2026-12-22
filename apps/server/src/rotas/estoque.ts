@@ -74,7 +74,9 @@ const corpoMovimento = z.object({
 
 const consultaSaldos = z.object({
   termo: z.string().max(120).optional(),
-  situacao: z.enum(["TODOS", "NEGATIVO", "ZERADO", "COM_SALDO"]).optional(),
+  situacao: z
+    .enum(["TODOS", "ABAIXO_DO_MINIMO", "NEGATIVO", "ZERADO", "COM_SALDO"])
+    .optional(),
   apenasAtivos: z.enum(["true", "false"]).optional(),
   limite: z.coerce.number().int().min(1).max(200).default(50),
 });

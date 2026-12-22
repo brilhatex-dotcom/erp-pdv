@@ -28,6 +28,8 @@ export interface SaldoDeProduto {
   readonly unidade: string;
   /** Milésimos em texto, com sinal. Negativo é possível e não é erro. */
   readonly milesimos: string;
+  /** Milésimos em texto. Ausente em produto que a loja não acompanha. */
+  readonly estoqueMinimo?: string | undefined;
   /** Centavos em texto. Ausente quando quem consulta não pode ver custo. */
   readonly custoMedio?: string | undefined;
   /** Centavos em texto — custo médio × saldo. Ausente pelo mesmo motivo. */
@@ -35,7 +37,8 @@ export interface SaldoDeProduto {
   readonly ativo: boolean;
 }
 
-export type SituacaoDeSaldo = "TODOS" | "NEGATIVO" | "ZERADO" | "COM_SALDO";
+export type SituacaoDeSaldo =
+  "TODOS" | "ABAIXO_DO_MINIMO" | "NEGATIVO" | "ZERADO" | "COM_SALDO";
 
 export interface FiltroSaldos {
   readonly termo?: string | undefined;
@@ -51,6 +54,8 @@ export async function saldosDeEstoque(
   filtro: FiltroSaldos,
 ): Promise<readonly SaldoDeProduto[]> {
   const termo = (filtro.termo ?? "").trim();
+  const repor =
+    filtro.situacao === "ABAIXO_DO_MINIMO" ? await produtosParaRepor(prisma) : undefined;
 
   const linhas = await prisma.produto.findMany({
     where: {
@@ -66,6 +71,7 @@ export async function saldosDeEstoque(
             ],
           }),
       ...restricaoDeSaldo(filtro.situacao),
+      ...(repor === undefined ? {} : { id: { in: [...repor] } }),
     },
     select: {
       id: true,
@@ -73,6 +79,7 @@ export async function saldosDeEstoque(
       descricao: true,
       unidadeBase: true,
       ativo: true,
+      estoqueMinimo: true,
       saldo: { select: { milesimos: true, custoMedio: true } },
     },
     orderBy: { descricao: "asc" },
@@ -89,6 +96,7 @@ export async function saldosDeEstoque(
       descricao: linha.descricao,
       unidade: linha.unidadeBase,
       milesimos: milesimos.toString(),
+      estoqueMinimo: linha.estoqueMinimo?.toString(),
       ...(filtro.comCusto
         ? {
             custoMedio: custoMedio.toString(),
@@ -100,6 +108,24 @@ export async function saldosDeEstoque(
       ativo: linha.ativo,
     };
   });
+}
+
+/**
+ * Os produtos abaixo do mínimo — a lista de reposição.
+ *
+ * Mesma regra de `Produto.precisaReposicao`: **menor** que o mínimo, e igual
+ * ainda não é falta. Em SQL porque o Prisma não compara colunas de duas tabelas.
+ * Produto desativado fica de fora: ninguém repõe o que parou de vender.
+ */
+export async function produtosParaRepor(
+  prisma: PrismaClient,
+): Promise<readonly string[]> {
+  const linhas = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT p."id"::text AS id
+    FROM "produtos" p LEFT JOIN "saldos_estoque" s ON s."produto_id" = p."id"
+    WHERE p."ativo" AND COALESCE(s."milesimos", 0) < p."estoque_minimo"`;
+
+  return linhas.map((linha) => linha.id);
 }
 
 /**

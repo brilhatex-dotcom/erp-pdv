@@ -1,3 +1,4 @@
+import type { PeriodosDoPainel } from "@erp/database";
 import { z } from "zod";
 
 /**
@@ -83,14 +84,68 @@ export function interpretarPeriodo(
   const dias = (Date.parse(ultimoDia) - Date.parse(primeiroDia)) / UM_DIA + 1;
   if (dias < 1 || dias > MAXIMO_DE_DIAS) return undefined;
 
-  const diaSeguinte = new Date(Date.parse(ultimoDia) + UM_DIA).toISOString().slice(0, 10);
-
   return {
     primeiroDia,
     ultimoDia,
     de: inicioDoDia(primeiroDia, fuso),
-    ate: inicioDoDia(diaSeguinte, fuso),
+    ate: inicioDoDia(somarDias(ultimoDia, 1), fuso),
   };
+}
+
+/** Duas semanas: cada dia aparece ao lado do mesmo dia da semana anterior. */
+const DIAS_NO_GRAFICO = 14;
+
+/**
+ * Os intervalos que o painel compara.
+ *
+ * ### Compara com a mesma hora, não com o dia inteiro
+ *
+ * Às 10h, "hoje contra a terça passada inteira" diria todo dia que a loja está
+ * indo mal. E contra a **mesma** terça porque sábado não se compara com sexta.
+ *
+ * ### O mês passado para no mesmo dia
+ *
+ * Dia 31 de março contra fevereiro compara com fevereiro inteiro: não há dia 31.
+ */
+export function periodosDoPainel(agora: Date, fuso: string): PeriodosDoPainel {
+  const hoje = diaCivil(agora, fuso);
+  const inicioDeHoje = inicioDoDia(hoje, fuso);
+  const decorrido = agora.getTime() - inicioDeHoje.getTime();
+  const mesmaHora = (dia: string): Date =>
+    new Date(inicioDoDia(dia, fuso).getTime() + decorrido);
+
+  const ate = inicioDoDia(somarDias(hoje, 1), fuso);
+  const semanaPassada = somarDias(hoje, -7);
+
+  const primeiroDoMes = `${hoje.slice(0, 8)}01`;
+  const inicioDoMes = inicioDoDia(primeiroDoMes, fuso);
+  const primeiroDoMesPassado = `${somarDias(primeiroDoMes, -1).slice(0, 8)}01`;
+  const mesmoDiaDoMesPassado = mesmaHora(
+    somarDias(primeiroDoMesPassado, Number(hoje.slice(8)) - 1),
+  );
+
+  return {
+    hoje: { de: inicioDeHoje, ate },
+    semanaPassada: {
+      de: inicioDoDia(semanaPassada, fuso),
+      ate: mesmaHora(semanaPassada),
+    },
+    mes: { de: inicioDoMes, ate },
+    mesPassado: {
+      de: inicioDoDia(primeiroDoMesPassado, fuso),
+      ate: mesmoDiaDoMesPassado < inicioDoMes ? mesmoDiaDoMesPassado : inicioDoMes,
+    },
+    dias: Array.from({ length: DIAS_NO_GRAFICO }, (_, indice) =>
+      somarDias(hoje, indice + 1 - DIAS_NO_GRAFICO),
+    ),
+    inicioDoGrafico: inicioDoDia(somarDias(hoje, 1 - DIAS_NO_GRAFICO), fuso),
+    fuso,
+  };
+}
+
+/** Soma dias a uma data de calendário, sem hora e portanto sem fuso. */
+function somarDias(dia: string, dias: number): string {
+  return new Date(Date.parse(dia) + dias * UM_DIA).toISOString().slice(0, 10);
 }
 
 /** Quanto o relógio da loja está à frente do UTC, em milissegundos. */

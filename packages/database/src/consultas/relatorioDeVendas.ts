@@ -101,14 +101,16 @@ const MAXIMO_DE_PRODUTOS = 1000;
 const TOTAL_BRUTO_DO_ITEM = Prisma.sql`((i."preco_unitario" * i."quantidade" + 500) / 1000)`;
 const TOTAL_DO_ITEM = Prisma.sql`(${TOTAL_BRUTO_DO_ITEM} - i."desconto" - i."desconto_rateado")`;
 
-function vendasDoPeriodo(filtro: FiltroRelatorio): Prisma.Sql {
+type Intervalo = Omit<FiltroRelatorio, "fuso">;
+
+function vendasDoPeriodo(filtro: Intervalo): Prisma.Sql {
   return Prisma.sql`
     v."status" = 'FINALIZADA'
     AND v."finalizada_em" >= ${filtro.de}
     AND v."finalizada_em" < ${filtro.ate}`;
 }
 
-function devolucoesDoPeriodo(filtro: FiltroRelatorio): Prisma.Sql {
+function devolucoesDoPeriodo(filtro: Intervalo): Prisma.Sql {
   return Prisma.sql`
     d."ocorrida_em" >= ${filtro.de}
     AND d."ocorrida_em" < ${filtro.ate}`;
@@ -122,7 +124,7 @@ function devolucoesDoPeriodo(filtro: FiltroRelatorio): Prisma.Sql {
  * devolvido aberto foi para o lixo: a loja devolveu o dinheiro **e** perdeu o
  * produto, e o lucro precisa mostrar as duas coisas.
  */
-export function movimentoDeItens(filtro: FiltroRelatorio): Prisma.Sql {
+export function movimentoDeItens(filtro: Intervalo): Prisma.Sql {
   return Prisma.sql`
     WITH movimento AS (
       SELECT i."produto_id", i."quantidade",
@@ -146,33 +148,38 @@ export function movimentoDeItens(filtro: FiltroRelatorio): Prisma.Sql {
     )`;
 }
 
-export async function relatorioDeVendas(
-  prisma: PrismaClient,
-  filtro: FiltroRelatorio,
-): Promise<RelatorioDeVendas> {
-  const vendido = vendasDoPeriodo(filtro);
-  const devolvidoNoPeriodo = devolucoesDoPeriodo(filtro);
-
-  // Uma linha por venda e uma, negativa, por devolução. Base das quebras que
-  // contam vendas: juntar direto com os itens contaria a mesma venda uma vez por
-  // item.
-  const totais = Prisma.sql`
+/**
+ * CTE `totais`: uma linha por venda e uma, negativa, por devolução. Base das
+ * quebras que contam vendas: juntar direto com os itens contaria a mesma venda
+ * uma vez por item. O painel soma daqui também, e por isso bate com o relatório.
+ */
+export function totaisPorVenda(filtro: Intervalo): Prisma.Sql {
+  return Prisma.sql`
     WITH totais AS (
       SELECT 1 AS venda, v."operador_id", v."finalizada_em" AS momento,
              SUM(${TOTAL_BRUTO_DO_ITEM}) AS bruto,
              SUM(${TOTAL_DO_ITEM}) AS total
       FROM "vendas" v
       JOIN "venda_itens" i ON i."venda_id" = v."id"
-      WHERE ${vendido}
+      WHERE ${vendasDoPeriodo(filtro)}
       GROUP BY v."id"
       UNION ALL
       SELECT 0, v."operador_id", d."ocorrida_em", 0, -SUM(r."valor")
       FROM "devolucoes" d
       JOIN "vendas" v ON v."id" = d."venda_id"
       JOIN "devolucao_itens" r ON r."devolucao_id" = d."id"
-      WHERE ${devolvidoNoPeriodo}
+      WHERE ${devolucoesDoPeriodo(filtro)}
       GROUP BY d."id", v."operador_id"
     )`;
+}
+
+export async function relatorioDeVendas(
+  prisma: PrismaClient,
+  filtro: FiltroRelatorio,
+): Promise<RelatorioDeVendas> {
+  const vendido = vendasDoPeriodo(filtro);
+  const devolvidoNoPeriodo = devolucoesDoPeriodo(filtro);
+  const totais = totaisPorVenda(filtro);
   const itens = movimentoDeItens(filtro);
 
   const [resumo, distintos, porDia, porForma, porOperador, porCategoria, porProduto] =

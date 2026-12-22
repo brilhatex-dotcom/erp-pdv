@@ -109,6 +109,7 @@ export {
 export {
   AgendaDeCopias,
   ConsultarCopiasDeSeguranca,
+  copiasPedemAtencao,
   copiaAutomaticaDevida,
   DefinirConfiguracaoDeBackup,
   type EntradaDefinirConfiguracaoDeBackup,
