@@ -42,9 +42,7 @@ git branch -r                       # o que existe
 git log --oneline origin/main..origin/<branch>   # o que ela tem a mais
 ```
 
-| Branch | Situação em 22/12/2026 | O que ela mexe |
-|---|---|---|
-| `claude/busy-knuth-nhll3x` | Aguardando merge (PR 15) | Relatórios (módulo 13), dia no fuso da loja, dependências. Já está por cima da V1. Ao mesclar, apague-a e esvazie esta tabela |
+Nada em 22/12/2026: a V1 do balcão (PR 16) e os Relatórios (PR 15) já entraram.
 
 > `claude/jolly-planck-c0ues8` (a V1 do balcão) entrou na `main` em 22/12/2026, pelo
 > PR 16, depois de **dois meses parada**. Nesse intervalo outra sessão partiu da
@@ -109,7 +107,7 @@ movimentação é o pior de resolver.
 | **Relatórios — vendas e margem** | ✅ Completo, ponta a ponta. Por dia, forma, operador, categoria e produto, com planilha para o Excel. Já sem as devoluções; margem com custo congelado (ADR-0029) | `consultas/relatorioDe*.ts`, `rotas/relatorios.ts`, `telas/Relatorios.tsx` |
 | **Dia da loja** | ✅ Período de relatório, caixa e vencimento no fuso da loja (`FUSO_HORARIO`, padrão: o da máquina) | `apps/server/src/http/periodo.ts`, `apps/web/src/periodo.ts` |
 | **Servidor entrega as telas** | ✅ PDV na raiz, retaguarda em `/retaguarda`. **É o que faz o service worker registrar** | `apps/server/src/http/estaticos.ts` |
-| **Instalador Windows** | ⚠️ Instalado e reinstalado num Windows em 02/08/2026 (defeitos achados, corrigidos). **O instalador da V1 ainda não foi gerado nem instalado**, e ele não ativa o Agente Local — ver §2.1.1 | `apps/instalador/`, `.github/workflows/instalador.yml` |
+| **Instalador Windows** | ⚠️ Instalado e reinstalado num Windows em 02/08/2026 (defeitos achados, corrigidos). **O da V1 foi gerado em 22/12/2026 e ainda não foi instalado**, e ele não ativa o Agente Local — ver §2.1.1 | `apps/instalador/`, `.github/workflows/instalador.yml` |
 
 **3.715 testes passando**, e mais **10 no navegador** (`pnpm e2e`). Todos os portões do `CLAUDE.md` §7 verdes — o de E2E para venda completa e fechamento de caixa; o de emissão fiscal espera o fiscal.
 O grafo de dependências está **sem nenhum órfão**.
@@ -172,7 +170,7 @@ duplicada a cada reinstalação; e as portas nunca eram conferidas, apesar de
 | Montagem do conteúdo no runner Windows | ✅ **Executada** |
 | Servidor subindo pela carga do instalador | ✅ **Executado** — PDV, `sw.js`, manifesto e retaguarda respondendo 200, lendo o `.env` gerado, contra Postgres real |
 | Script NSIS | ✅ **Compila** — run 30746227226 |
-| Executável gerado | ✅ `erp-pdv-0.1.0-teste-instalador.exe`, **77,2 MB** (de 450,9 MB de carga) |
+| Executável gerado | ✅ `erp-pdv-0.2.0-teste-instalador.exe`, **78,1 MB** (de 459,6 MB de carga) — run 51089490348, de `94f5145`, o primeiro com a V1 e os Relatórios |
 | Sequência completa ensaiada no Linux | ✅ `preparar` → `conferir` → `initdb` → `criar-banco` → `migrar` → `verificar`, com Postgres real, 27 tabelas, primeiro acesso e reinstalação por cima preservando os segredos |
 | Instalação numa máquina Windows | ✅ **Feita em 02/08/2026** (sete correções vindas dessas instalações, ver abaixo): falhou no `initdb`, depois no serviço, e a primeira instalação que chegou ao fim (`a28420a`) subiu o serviço e abriu o PDV. Reinstalação por cima também testada. O último build verde foi o run #10 (`fb755e0`). ⚠️ **Nada disso inclui a V1**: balcão completo, cópias de segurança, treino e as correções de 18/10 nunca foram instalados |
 
@@ -183,7 +181,7 @@ manualmente ou em tag `v*`**, para não gastar minuto de runner Windows a cada
 commit.
 
 > 🔴 **Não use nenhum `.exe` de agosto.** Nenhum tem a V1, e o do run 30746227226 abre
-> a retaguarda **em branco**. Gere outro a partir da `main`.
+> a retaguarda **em branco**. O primeiro que serve é o `0.2.0-teste`.
 
 **O que as instalações reais de 02/08/2026 acharam** (cada item virou um commit,
 todos já na `main`):
@@ -203,9 +201,9 @@ origem** — o 2º computador, por `http://NOME:3000` — foi achado em 18/10/20
 
 **O próximo passo é:**
 
-1. gerar o instalador da `main`: Actions → **Instalador Windows** → *Run
-   workflow* → escolher `main` e a versão; baixar o artefato `instalador-windows`
-   (vale 30 dias — o de agosto já expirou e **não tem a V1**);
+1. ~~gerar o instalador da `main`~~ ✅ feito em 22/12/2026 (`0.2.0-teste`). Baixar o
+   artefato `instalador-windows` do run 51089490348 — **expira em 21/01/2027**; depois
+   disso, Actions → **Instalador Windows** → *Run workflow* em `main`;
 2. instalar num Windows **de teste**, não numa loja;
 3. seguir `docs/operacao/PRIMEIROS-PASSOS.md` e, depois, o roteiro de usabilidade.
 
