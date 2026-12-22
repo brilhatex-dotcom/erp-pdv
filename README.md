@@ -42,8 +42,9 @@ lojas de conveniência, depósitos, açougues e hortifrutis.
 | **Etapa 9e — Conferência dos caixas** | ✅ **Concluída** — sessões do período com divergência recalculada, na retaguarda |
 | **Estratégia revista em 01/08/2026** | 🧭 Fiscal **fora do caminho crítico** ([ADR-0022](docs/adr/0022-fiscal-fora-do-caminho-critico.md)) · PDV vira **PWA + Agente Local** ([ADR-0023](docs/adr/0023-pdv-como-pwa-com-agente-local.md)) · **uma empresa por instalação** ([ADR-0024](docs/adr/0024-uma-empresa-por-instalacao.md)) |
 | **Agente Local** | ✅ **Concluído** — serviço em `127.0.0.1:9787` com impressão, fila offline e catálogo; três camadas de defesa na porta |
-| Próximo — Cadastro de Empresa | ⬜ Ver [`ESTADO.md`](ESTADO.md) §2.1 |
-| Depois — Compras, Financeiro, Dashboard, Backup, Instalador, PWA, drivers por marca | ⬜ Ordem em [`ESTADO.md`](ESTADO.md) §2.2 |
+| **Empresa, Produtos, Estoque, Compras, Financeiro, PWA e Instalador** | ✅ **Concluídos** — situação de cada um em [`ESTADO.md`](ESTADO.md) §2.2 |
+| **Relatórios** | ✅ **Concluído** — vendas e margem por período, com planilha para o Excel ([ADR-0026](docs/adr/0026-custo-congelado-no-item-da-venda.md)) |
+| Próximo — Dashboard, Backup, Atualização, impressão A4, drivers por marca | ⬜ Ordem em [`ESTADO.md`](ESTADO.md) §2.2 |
 | Por último — Fiscal com provedor real | ⬜ Até lá, `ProvedorFiscalSimulado` |
 
 ## Requisitos

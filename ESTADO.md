@@ -3,7 +3,7 @@
 > **Leia este arquivo primeiro.** Ele existe para que qualquer sessão nova de
 > desenvolvimento continue de onde a anterior parou, sem reimplementar o que já existe.
 >
-> Última atualização: **01/08/2026** · Ramo de referência: **`main`**
+> Última atualização: **22/12/2026** · Ramo de referência: **`main`**
 >
 > ⚠️ **Há trabalho vivo fora de `main`.** Confira a §0.1 antes de começar qualquer coisa
 > que toque o PDV, a impressão ou a contingência offline.
@@ -42,13 +42,13 @@ git branch -r                       # o que existe
 git log --oneline origin/main..origin/<branch>   # o que ela tem a mais
 ```
 
-| Branch | Situação em 02/08/2026 | O que ela mexe |
+| Branch | Situação em 22/12/2026 | O que ela mexe |
 |---|---|---|
-| `claude/projeto-andamento-47iofe` | Aguardando merge | Correções da 1ª execução do `instalador.yml`: NSIS instalado no runner, migração passa a morar no `apps/instalador` com o CLI do Prisma embarcado, e a ordem segredos↔`initdb` corrigida. Ao mesclar, apague-a e esvazie esta tabela |
+| `claude/busy-knuth-nhll3x` | Aguardando merge | Relatórios (módulo 13), fuso da loja, retaguarda que abria em branco e dependências vulneráveis. Ao mesclar, apague-a e esvazie esta tabela |
 
 > Já mescladas e apagadas: `claude/gestao-de-usuarios`, `claude/cadastro-de-empresa`,
-> `claude/agente-local`, `claude/pwa-e-quiosque`, `claude/financeiro` e
-> `claude/instalacao`.
+> `claude/agente-local`, `claude/pwa-e-quiosque`, `claude/financeiro`,
+> `claude/instalacao` e `claude/projeto-andamento-47iofe`.
 
 **Se o seu trabalho encosta em PDV, impressão ou contingência**, fale com essa branch
 antes: ou espere o merge, ou parta dela. Começar de `main` e mexer nos mesmos arquivos
@@ -93,10 +93,12 @@ movimentação é o pior de resolver.
 | **PWA do PDV** | ✅ Manifesto, ícones e service worker — a tela abre com o servidor da loja fora do ar | `apps/pdv/public/`, `apps/pdv/src/sw/` |
 | **Casca de quiosque** | ✅ Electron opcional, tela cheia, **sem lógica** (ADR-0023) | `apps/quiosque/` |
 | **Financeiro — contas a receber e a pagar** | ✅ Completo, ponta a ponta. O crediário da venda vira título na mesma transação (ADR-0025) | `domain/financeiro/`, `casos-de-uso/financeiro/`, `rotas/financeiro.ts`, `telas/Financeiro.tsx` |
+| **Relatórios — vendas e margem** | ✅ Completo, ponta a ponta. Por dia, forma, operador, categoria e produto, com planilha para o Excel. Margem com custo congelado (ADR-0026) | `consultas/relatorioDe*.ts`, `rotas/relatorios.ts`, `telas/Relatorios.tsx` |
+| **Dia da loja** | ✅ Período de relatório, caixa e vencimento no fuso da loja (`FUSO_HORARIO`, padrão: o da máquina) | `apps/server/src/http/periodo.ts`, `apps/web/src/periodo.ts` |
 | **Servidor entrega as telas** | ✅ PDV na raiz, retaguarda em `/retaguarda`. **É o que faz o service worker registrar** | `apps/server/src/http/estaticos.ts` |
 | **Instalador Windows** | ⚠️ Workflow verde e `.exe` de 77 MB gerado; nunca instalado num Windows — ver §2.1.1 | `apps/instalador/`, `.github/workflows/instalador.yml` |
 
-**2.686 testes passando.** Todos os portões do `CLAUDE.md` §7 verdes (22 tarefas).
+**2.776 testes passando.** Todos os portões do `CLAUDE.md` §7 verdes (22 tarefas).
 O grafo de dependências está **sem nenhum órfão**.
 
 Verificação completa em um comando:
@@ -166,7 +168,13 @@ roda em `windows-latest` e é ali que a prova acontece — mas ele dispara **só
 manualmente ou em tag `v*`**, para não gastar minuto de runner Windows a cada
 commit.
 
-**O próximo passo é:** baixar o artefato `instalador-windows` do run 30746227226
+> 🔴 **Não use o `.exe` do run 30746227226.** Ele foi gerado antes da correção de
+> 22/12/2026: a retaguarda pedia os scripts em `/assets/`, que é a pasta do PDV, e
+> **abria em branco**. A verificação de agosto só olhou o código de resposta — era
+> 200, com o HTML do PDV no lugar do script. Rode o `instalador.yml` de novo
+> **depois do merge** e use o artefato novo.
+
+**O próximo passo é:** gerar um instalador novo pelo `instalador.yml`
 e executar o `.exe` numa máquina Windows real. É o único elo da corrente que
 ainda nunca rodou — e onde moram `initdb`, os dois serviços, o firewall e a
 verificação de saúde.
@@ -179,13 +187,8 @@ verificação de saúde.
 3. a migração roda pelo motor embarcado, **sem** tentar baixar nada;
 4. reinstalar por cima preserva os segredos e não recria o cluster.
 
-Depois disso, o próximo módulo da ordem é **Relatórios (13)**.
-
-> ⚠️ **O servidor da loja ainda não serve a PWA.** Hoje a PWA sobe pelo Vite em
-> desenvolvimento; em produção quem entrega `index.html`, `sw.js` e os ícones é o
-> servidor da loja, e isso ainda não existe. Sem esse passo o service worker não
-> registra: ele só vale para conteúdo servido pela mesma origem. **É parte do
-> módulo 16 (Instalação)** e está listado em §2.4.
+O próximo módulo da ordem é o **Dashboard (14)**. As consultas de Relatórios já
+trazem quase tudo o que ele precisa mostrar.
 
 ### 2.2 Módulos do ERP, na ordem pedida
 
@@ -203,7 +206,7 @@ Depois disso, o próximo módulo da ordem é **Relatórios (13)**.
 | 10 | PDV | ⚠️ Já fala com o Agente por HTTP; **falta o manifesto PWA** (item 18) |
 | 11 | Caixa | ✅ Pronto, incluindo conferência na retaguarda |
 | 12 | Financeiro | ✅ Contas a receber e a pagar, baixa parcial, estorno, parcelamento, adiamento e cancelamento. **Falta a conciliação bancária** — ver §2.4 |
-| 13 | Relatórios | ⚠️ Só a conferência de caixa |
+| 13 | Relatórios | ✅ Vendas e margem por período, conferência de caixa e planilha para o Excel. **Faltam** curva ABC, giro de estoque e DRE — ver §2.4 |
 | 14 | **Dashboard** | ⬜ Nada existe |
 | 15 | **Backup** | ⬜ Nada existe |
 | 16 | Instalação | ⚠️ NSIS, PostgreSQL embarcado, dois serviços, firewall e verificação de saúde. Workflow **verde**, `.exe` gerado; **nunca instalado numa máquina Windows** — ver §2.1.1 |
@@ -222,6 +225,22 @@ não para uma loja operar legalmente.** Quem vender o produto precisa saber diss
 
 ### 2.4 Dívidas conhecidas, pequenas e nomeadas
 
+- **Venda offline entra no dia em que sincronizou, não no dia em que foi feita.**
+  A estação manda `registradaEm`, a rota valida e **ignora**: a venda recebe a hora
+  do servidor. Só aparece quando a loja sincroniza depois da meia-noite, e aí o
+  relatório dos dois dias sai errado. Corrigir exige decidir até onde confiar no
+  relógio da estação (`ARQUITETURA.md` §11.5) — é ADR.
+- **Crediário vendido depois das 21h vence um dia depois.** O vencimento soma dias
+  ao instante em UTC. Erra a favor do cliente, e corrigir passa por levar o fuso
+  até `planoDeParcelas`, no domínio.
+- **Relatórios que faltam:** curva ABC, giro de estoque e DRE. Os dois primeiros
+  saem dos dados que já existem; o DRE depende de classificar as contas a pagar.
+- **Quatro versões forçadas em `pnpm-workspace.yaml`** (`overrides`), por
+  vulnerabilidade alta. Duas vêm do Prisma 6, que não terá correção: o destino é
+  migrar para o Prisma 7. Sobram 4 avisos **moderados** em `glob` e `minimatch`, via
+  `@fastify/static`.
+- **`disableRequestLogging` do Fastify está obsoleto** e escreve um aviso na
+  partida. Sai no Fastify 6; trocar por `logController` antes de atualizar.
 - **`sessoes_caixa.operador_id` não tem FK.** O papel do DBA tem veto sobre FK
   ausente (`CLAUDE.md` §1), e esta escapou. A consulta de sessões já lida com o
   caso (mostra `—`), mas a integridade real depende da migração. Fazer junto com
@@ -333,6 +352,8 @@ Cada item abaixo custou tempo real. Estão aqui para não custar duas vezes.
 | **Formulário grande digitado tecla a tecla estoura o CI** | Verde local, `Test timed out in 5000ms` no runner — e o estouro **contamina os casos seguintes**, que falham com valor de outro teste | `userEvent.type` re-renderiza o formulário a cada caractere. Em tela com mais de dez campos, preencha com `fireEvent.change` e guarde o teclado para o campo que o caso investiga (máscara, atalho). O sintoma enganoso é o teste **vizinho** falhando |
 | **Componente de design system criado duas vezes** | Conflito `add/add` no merge, com duas APIs para a mesma coisa | Em 01/08/2026 duas sessões criaram `CampoSelecao` — uma com `value`/`onChange`, outra com `valor`/`aoMudar`. Antes de criar componente em `packages/ui`, rode `git log origin/main --oneline -20` e `ls packages/ui/src/componentes`. Quem chega depois **adota o que está em `main`** e estende, em vez de defender o seu |
 | **`corpos[0]` capturando a chamada errada** | Teste "não chamou nada" falha sem motivo aparente | `ProvedorSessao` consulta `/api/acesso/eu` ao montar. Filtre o dublê de `fetch` pela rota que interessa |
+| **"Hoje" em UTC** | Depois das 21h a tela de Caixas abria em **amanhã**, vazia, na hora do fechamento | `toISOString().slice(0, 10)` é o dia de Greenwich. No servidor, `http/periodo.ts`; na tela, `diaLocal()`. Teste que não falseia a hora para as 22h30 nunca vê isto |
+| **200 com o conteúdo errado** | Retaguarda em branco com toda verificação verde | O servidor devolvia `index.html` no lugar do script que faltava. Tela construída se confere **abrindo num navegador**, não por código de resposta |
 | **403 confundido com 401** | Cliente tenta renovar token e joga o operador no login | Sem token é **401**; sem alçada é **403**. Trocar faz o operador achar que a sessão caiu |
 
 ---

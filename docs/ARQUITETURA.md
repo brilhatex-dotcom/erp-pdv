@@ -646,7 +646,8 @@ packages/application/src/
 │   ├── estoque/        # RegistrarEntrada, Ajustar, Inventariar, ImportarXmlCompra
 │   ├── catalogo/       # CriarProduto, AtualizarPreco, ReajustarEmLote
 │   ├── fiscal/         # EmitirDocumento, CancelarDocumento, Inutilizar, ProcessarFila
-│   └── relatorios/     # VendasPorPeriodo, CurvaABC, GiroEstoque, DRE
+│   └── relatorios/     # CurvaABC, GiroEstoque, DRE — vendas e margem são consultas
+│                       # de leitura em @erp/database: somam no banco (ADR-0026)
 │
 ├── manipuladores-evento/             # reações a eventos de domínio
 │   ├── AoFinalizarVenda.EnfileirarFiscal.ts
