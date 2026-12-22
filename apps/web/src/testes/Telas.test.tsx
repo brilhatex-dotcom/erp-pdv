@@ -1169,20 +1169,31 @@ describe("Categorias", () => {
     expect(screen.getByLabelText(/Nova categoria/)).toHaveFocus();
   });
 
-  it("renomeia na própria linha", async () => {
+  it("edita o nome na própria linha, sem perder ícone nem foto", async () => {
     const { corpos } = montarComMetodo({
       "GET /api/acesso/eu": () => json(200, ESTOQUISTA),
-      "GET /api/categorias": () => json(200, { itens: [CATEGORIA] }),
+      "GET /api/categorias": () =>
+        json(200, {
+          itens: [
+            {
+              ...CATEGORIA,
+              icone: "🥤",
+              imagemId: "018f3a2b-7c1d-7e4f-8a9b-1c2d3e4f0801",
+            },
+          ],
+        }),
       "PUT /api/categorias/018f3a2b-7c1d-7e4f-8a9b-1c2d3e4f0005": () =>
         json(200, CATEGORIA),
     });
 
     await irPara("Categorias");
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Renomear" })).toBeVisible();
+      expect(screen.getByRole("button", { name: "Editar" })).toBeVisible();
     });
 
-    await userEvent.click(screen.getByRole("button", { name: "Renomear" }));
+    await userEvent.click(screen.getByRole("button", { name: "Editar" }));
+    expect(screen.getByLabelText(/Ícone no caixa/)).toHaveValue("🥤");
+    expect(screen.getByRole("img", { name: "Foto no caixa atual" })).toBeVisible();
 
     const campo = screen.getByLabelText(/Novo nome de Bebidas/);
     await userEvent.clear(campo);
@@ -1191,10 +1202,70 @@ describe("Categorias", () => {
     await waitFor(() => {
       expect(corpos.some((c) => c.metodo === "PUT")).toBe(true);
     });
-    expect(corpos.find((c) => c.metodo === "PUT")?.corpo).toMatchObject({
+    expect(corpos.find((c) => c.metodo === "PUT")?.corpo).toEqual({
       nome: "Bebidas e sucos",
       ativa: true,
+      icone: "🥤",
+      imagemId: "018f3a2b-7c1d-7e4f-8a9b-1c2d3e4f0801",
     });
+  });
+
+  it("ícone vazio e foto tirada saem da categoria", async () => {
+    const { corpos } = montarComMetodo({
+      "GET /api/acesso/eu": () => json(200, ESTOQUISTA),
+      "GET /api/categorias": () =>
+        json(200, {
+          itens: [
+            {
+              ...CATEGORIA,
+              icone: "🥤",
+              imagemId: "018f3a2b-7c1d-7e4f-8a9b-1c2d3e4f0801",
+            },
+          ],
+        }),
+      "PUT /api/categorias/018f3a2b-7c1d-7e4f-8a9b-1c2d3e4f0005": () =>
+        json(200, CATEGORIA),
+    });
+
+    await irPara("Categorias");
+    await userEvent.click(await screen.findByRole("button", { name: "Editar" }));
+    await userEvent.clear(screen.getByLabelText(/Ícone no caixa/));
+    await userEvent.click(screen.getByRole("button", { name: "Tirar foto" }));
+    await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
+
+    await waitFor(() => {
+      expect(corpos.some((c) => c.metodo === "PUT")).toBe(true);
+    });
+    expect(corpos.find((c) => c.metodo === "PUT")?.corpo).toEqual({
+      nome: "Bebidas",
+      ativa: true,
+    });
+  });
+
+  it("a lista mostra a foto da categoria, ou o ícone na falta dela", async () => {
+    montarComMetodo({
+      "GET /api/acesso/eu": () => json(200, ESTOQUISTA),
+      "GET /api/categorias": () =>
+        json(200, {
+          itens: [
+            { ...CATEGORIA, icone: "🥤" },
+            {
+              ...CATEGORIA,
+              id: "018f3a2b-7c1d-7e4f-8a9b-1c2d3e4f0006",
+              nome: "Padaria",
+              imagemId: "018f3a2b-7c1d-7e4f-8a9b-1c2d3e4f0801",
+            },
+          ],
+        }),
+    });
+
+    await irPara("Categorias");
+
+    expect(await screen.findByText("🥤")).toBeVisible();
+    const fotos = document.querySelectorAll(
+      'img[src="/api/imagens/018f3a2b-7c1d-7e4f-8a9b-1c2d3e4f0801"]',
+    );
+    expect(fotos).toHaveLength(1);
   });
 
   it("🔑 desativa em vez de apagar, para não deixar relatório antigo órfão", async () => {
@@ -1269,7 +1340,7 @@ describe("Categorias", () => {
     });
   });
 
-  it("cancelar a renomeação volta a linha ao normal", async () => {
+  it("cancelar a edição volta a linha ao normal", async () => {
     montarComMetodo({
       "GET /api/acesso/eu": () => json(200, ESTOQUISTA),
       "GET /api/categorias": () => json(200, { itens: [CATEGORIA] }),
@@ -1277,14 +1348,14 @@ describe("Categorias", () => {
 
     await irPara("Categorias");
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Renomear" })).toBeVisible();
+      expect(screen.getByRole("button", { name: "Editar" })).toBeVisible();
     });
 
-    await userEvent.click(screen.getByRole("button", { name: "Renomear" }));
+    await userEvent.click(screen.getByRole("button", { name: "Editar" }));
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Renomear" })).toBeVisible();
+      expect(screen.getByRole("button", { name: "Editar" })).toBeVisible();
     });
   });
 
@@ -1495,6 +1566,7 @@ describe("Primeiro acesso da instalação", () => {
       screen.getByLabelText(/Repita a senha/),
       "cavalo bateria grampo",
     );
+    await userEvent.type(screen.getByLabelText(/PIN do balcão/), "246813");
     await userEvent.click(screen.getByRole("button", { name: "Criar acesso e entrar" }));
 
     // Por URL, e não só por método: a restauração de sessão também faz um POST
@@ -1509,7 +1581,38 @@ describe("Primeiro acesso da instalação", () => {
       nome: "Ana Administradora",
       matricula: "1",
       senha: "cavalo bateria grampo",
+      pin: "246813",
     });
+  });
+
+  it("🔑 exige o PIN, sem o qual o administrador não entra no caixa", async () => {
+    // São duas credenciais: senha na retaguarda, PIN no balcão (ADR-0011). Sem
+    // pedir o PIN aqui, quem acaba de instalar entra na retaguarda e descobre
+    // que não abre o caixa — sem nenhuma pista do porquê.
+    const { corpos } = montarComMetodo({
+      "GET /api/instalacao/situacao": () => json(200, { precisaConfiguracao: true }),
+      "GET /api/acesso/eu": () => json(401, { erro: { codigo: "X", mensagem: "x" } }),
+      "POST /api/acesso/renovar": () =>
+        json(401, { erro: { codigo: "X", mensagem: "x" } }),
+      "POST /api/instalacao/primeiro-administrador": () => json(201, ADMIN),
+    });
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Seu nome/)).toBeVisible();
+    });
+
+    await userEvent.type(screen.getByLabelText(/Seu nome/), "Ana");
+    await userEvent.type(screen.getByLabelText(/^Senha/), "cavalo bateria grampo");
+    await userEvent.type(
+      screen.getByLabelText(/Repita a senha/),
+      "cavalo bateria grampo",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Criar acesso e entrar" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/6 dígitos/);
+    expect(corpos.some((c) => c.url === "/api/instalacao/primeiro-administrador")).toBe(
+      false,
+    );
   });
 
   it("🔑 senhas diferentes são recusadas antes da rede", async () => {
@@ -1593,6 +1696,7 @@ describe("Primeiro acesso da instalação", () => {
       screen.getByLabelText(/Repita a senha/),
       "cavalo bateria grampo",
     );
+    await userEvent.type(screen.getByLabelText(/PIN do balcão/), "246813");
     await userEvent.click(screen.getByRole("button", { name: "Criar acesso e entrar" }));
 
     await waitFor(() => {
@@ -1895,6 +1999,7 @@ describe("Usuários — caminhos da retaguarda", () => {
       screen.getByLabelText(/Repita a senha/),
       "cavalo bateria grampo",
     );
+    await userEvent.type(screen.getByLabelText(/PIN do balcão/), "246813");
     await userEvent.click(screen.getByRole("button", { name: "Criar acesso e entrar" }));
 
     const criacao = "/api/instalacao/primeiro-administrador";

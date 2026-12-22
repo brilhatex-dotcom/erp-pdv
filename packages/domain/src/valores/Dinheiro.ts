@@ -119,6 +119,43 @@ export class Dinheiro implements ValueObject<Dinheiro> {
     return new Dinheiro(dividirArredondando(this.#centavos * fator, escala));
   }
 
+  /**
+   * Aplica um percentual em pontos-base **sem passar dele**:
+   * `percentualSemExceder(1000)` é 10%, truncado no centavo.
+   *
+   * É a exceção ao meio-para-cima do resto do sistema, e o motivo é o desconto
+   * pedido em percentual. O operador com teto de 5% que digita "5%" num bolo de
+   * R$ 12,50 precisa receber R$ 0,62 — e não R$ 0,63, que medido de volta dá
+   * 5,04% e pediria o supervisor para o desconto que ele está autorizado a dar.
+   * O centavo truncado fica com a loja; a alternativa seria a alçada recusar o
+   * que o próprio operador vê na tela como dentro do limite.
+   */
+  percentualSemExceder(bps: number): Dinheiro {
+    // A divisão de `bigint` trunca em direção ao zero: o módulo nunca cresce.
+    return new Dinheiro((this.#centavos * BigInt(Math.trunc(bps))) / 10_000n);
+  }
+
+  /**
+   * Quanto este valor representa de `todo`, em pontos-base, **arredondado para
+   * cima**.
+   *
+   * Para cima, e não para o mais próximo, porque o uso é a política de alçada:
+   * um desconto de 5,004% medido como 5% passaria pelo teto de 5% do operador.
+   * Quem decide quem mexe no dinheiro precisa errar para o lado de pedir
+   * autorização. `todo` zero devolve 0 — não há base para medir.
+   */
+  proporcaoEmBps(todo: Dinheiro): number {
+    if (todo.#centavos <= 0n) return 0;
+
+    const numerador = this.#centavos * 10_000n;
+    const inteiro = numerador / todo.#centavos;
+    // A divisão de `bigint` trunca em direção ao zero: para negativo isso já é
+    // o teto, e só o positivo com resto precisa subir.
+    const sobe = numerador > 0n && numerador % todo.#centavos !== 0n;
+
+    return Number(sobe ? inteiro + 1n : inteiro);
+  }
+
   negar(): Dinheiro {
     return new Dinheiro(-this.#centavos);
   }

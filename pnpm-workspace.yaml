@@ -8,14 +8,22 @@ packages:
 onlyBuiltDependencies:
   - esbuild
 
-# Versões forçadas de dependência transitiva com vulnerabilidade **alta** que o
-# pacote de cima ainda não corrigiu. Cada linha é uma dívida: quando o pai
-# atualizar sozinho, a linha sai — mantê-la esquecida prenderia a versão velha.
+# Versões mínimas forçadas em dependências **transitivas** com vulnerabilidade
+# alta (`pnpm audit --prod --audit-level high`, portão do CLAUDE.md §7).
 #
-# `effect` e `deepmerge-ts` vêm fixados pelo `@prisma/config` 6.19.3, que é o
-# último Prisma 6. O CLI que os usa roda na loja, durante a migração.
+# Override, e não espera: o pacote que nos traz cada uma delas (fastify,
+# @fastify/static, prisma) ainda declara uma faixa que aceita a versão
+# vulnerável, e o lockfile continuaria resolvendo nela. Cada linha só sobe
+# patch ou minor dentro da mesma linha maior — exceto `deepmerge-ts`, que o
+# `@prisma/config` 6 fixa em 7.1.5; a 8 mantém a API usada por ele, e o
+# `prisma generate` e o `migrate deploy` foram executados depois da troca.
+#
+# Ao atualizar o pacote de origem, confira se a linha ainda é necessária: um
+# override esquecido prende a árvore numa versão que já envelheceu.
 overrides:
-  "brace-expansion@>=4.0.0 <5.0.12": "^5.0.12"
-  "source-map-js@<1.2.2": "^1.2.2"
-  "effect@<=3.22.0": "^3.22.1"
-  "deepmerge-ts@<8.0.0": "^8.0.0"
+  "fast-uri@>=3.0.0 <3.1.7": "3.1.8"
+  "fast-uri@>=4.0.0 <4.1.4": "^4.1.4"
+  "brace-expansion@>=4.0.0 <5.0.11": "5.0.12"
+  "source-map-js@>=1.0.0 <1.2.2": "1.2.2"
+  "deepmerge-ts@<8.0.0": "8.0.2"
+  "effect@<3.22.1": "^3.22.1"

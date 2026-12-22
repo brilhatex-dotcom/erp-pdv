@@ -2,11 +2,15 @@ import tailwind from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-export default defineConfig(({ command }) => ({
-  // Em produção o servidor da loja entrega a retaguarda neste prefixo, e a raiz
-  // é do PDV (`apps/server/src/http/estaticos.ts`). Sem isto o HTML pede
-  // `/assets/...`, que é a pasta do PDV, e a tela abre em branco.
-  base: command === "build" ? "/retaguarda/" : "/",
+export default defineConfig({
+  // A retaguarda é servida sob `/retaguarda/`, e o PDV na raiz (ADR-0023).
+  //
+  // Sem isto, o `index.html` referencia `/assets/…` em caminho **absoluto**: o
+  // navegador busca na raiz, onde mora o PDV, recebe 404 e mostra **tela em
+  // branco** — com o HTML tendo respondido 200. É o defeito que sobreviveu ao
+  // ensaio inteiro justamente porque conferir o status do documento não prova
+  // que a página monta.
+  base: "/retaguarda/",
   plugins: [react(), tailwind()],
   server: {
     port: 5173,
@@ -19,4 +23,4 @@ export default defineConfig(({ command }) => ({
     },
   },
   build: { outDir: "dist", sourcemap: true },
-}));
+});

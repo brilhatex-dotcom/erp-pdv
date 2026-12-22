@@ -38,6 +38,7 @@ interface Vendas extends Periodo {
     readonly quantidadeVendas: number;
     readonly totalBruto: string;
     readonly descontos: string;
+    readonly devolvido: string;
     readonly totalVendido: string;
     readonly ticketMedio: string;
     readonly produtosDistintos: number;
@@ -98,6 +99,7 @@ const NOMES_DAS_FORMAS: Readonly<Record<string, string>> = {
   PIX: "PIX",
   CARTAO_DEBITO: "Cartão de débito",
   CARTAO_CREDITO: "Cartão de crédito",
+  CARTAO: "Cartão (estornos de devolução)",
   VALE_ALIMENTACAO: "Vale-alimentação",
   VALE_REFEICAO: "Vale-refeição",
   CREDIARIO: "Crediário (a receber)",
@@ -211,7 +213,8 @@ export function Relatorios(): ReactNode {
       )}
 
       {estado.fase === "PRONTO" &&
-        (estado.vendas.resumo.quantidadeVendas === 0 ? (
+        (estado.vendas.resumo.quantidadeVendas === 0 &&
+        estado.vendas.resumo.devolvido === "0" ? (
           <Vazio
             titulo="Nenhuma venda no período"
             descricao="Escolha outro período. Vendas feitas sem conexão aparecem depois que o caixa sincroniza."
@@ -248,7 +251,7 @@ function Conteudo({
           {formatarDinheiro(resumo.totalVendido)}
         </p>
 
-        <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-5">
           <Indicador rotulo="Vendas" valor={String(resumo.quantidadeVendas)} />
           <Indicador
             rotulo="Média por venda"
@@ -257,6 +260,10 @@ function Conteudo({
           <Indicador
             rotulo="Descontos dados"
             valor={formatarDinheiro(resumo.descontos)}
+          />
+          <Indicador
+            rotulo="Devoluções (já descontadas)"
+            valor={formatarDinheiro(resumo.devolvido)}
           />
           <Indicador
             rotulo="Produtos diferentes"
@@ -387,7 +394,7 @@ function Lucro({
           <Indicador rotulo="Margem" valor={formatarMargem(resumo.margemBps)} />
         </dl>
 
-        {resumo.vendidoSemCusto !== "0" && (
+        {BigInt(resumo.vendidoSemCusto) > 0n && (
           <p
             role="note"
             className="mt-4 rounded-md border border-atencao bg-atencao-suave p-3 text-sm text-tinta"

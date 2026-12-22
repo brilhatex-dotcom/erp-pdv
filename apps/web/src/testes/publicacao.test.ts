@@ -16,9 +16,3 @@ it("🔑 a retaguarda construída pede os arquivos onde o servidor os entrega", 
 
   expect(construida.base).toBe("/retaguarda/");
 });
-
-it("em desenvolvimento continua na raiz, onde o Vite a serve", async () => {
-  const emDesenvolvimento = await resolveConfig({ configFile }, "serve");
-
-  expect(emDesenvolvimento.base).toBe("/");
-});

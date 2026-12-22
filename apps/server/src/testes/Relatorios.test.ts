@@ -176,6 +176,49 @@ describe("GET /api/relatorios/vendas", () => {
   );
 });
 
+describe("devolução pelo caminho de verdade", () => {
+  it("🔑 devolver a mercadoria zera a venda, o custo e o lucro", async () => {
+    const operador = await entrar("42", PIN_OPERADOR);
+    await abrirCaixa(operador);
+    await vender(operador);
+
+    const venda = await container.prisma.venda.findFirstOrThrow();
+    const supervisor = await entrar("7", PIN_SUPERVISOR);
+    const devolucao = await servidor.inject({
+      method: "POST",
+      url: `/api/vendas/${venda.id}/devolucoes`,
+      headers: supervisor,
+      payload: {
+        estacaoId: ESTACAO,
+        itens: [
+          {
+            numeroItem: 1,
+            quantidade: { milesimos: "1000", unidade: "UN" },
+            destino: "ESTOQUE",
+          },
+        ],
+        formaReembolso: "DINHEIRO",
+        motivo: "Cliente desistiu",
+      },
+    });
+    expect(devolucao.statusCode).toBe(201);
+
+    const vendas = await consultar("/api/relatorios/vendas", supervisor);
+    const margem = await consultar(
+      "/api/relatorios/margem",
+      await entrar("1", PIN_GERENTE),
+    );
+
+    expect(vendas.json()).toMatchObject({
+      resumo: { quantidadeVendas: 1, devolvido: "990", totalVendido: "0" },
+      porForma: [{ forma: "DINHEIRO", total: "0" }],
+    });
+    expect(margem.json()).toMatchObject({
+      resumo: { vendidoComCusto: "0", custo: "0", lucro: "0" },
+    });
+  });
+});
+
 describe("GET /api/relatorios/margem", () => {
   it("🔑 o supervisor vê a venda, e não quanto a loja paga", async () => {
     const operador = await entrar("42", PIN_OPERADOR);
@@ -228,6 +271,29 @@ describe("o dia da loja nas outras telas", () => {
 
     expect(hoje.json<{ sessoes: unknown[] }>().sessoes).toHaveLength(1);
     expect(semFiltro.json<{ sessoes: unknown[] }>().sessoes).toHaveLength(1);
+  });
+
+  it("🔑 a sangria das 22h30 está na auditoria de hoje", async () => {
+    await container.prisma.registroAuditoria.create({
+      data: {
+        id: "018f3a2b-7c1d-7e4f-8a9b-1c2d3e4f9401",
+        ocorridoEm: NOITE,
+        acao: "SANGRIA",
+        descricao: "Sangria de R$ 100,00",
+      },
+    });
+    const gerente = await entrar("1", PIN_GERENTE);
+
+    for (const consulta of ["", "&de=2026-08-10&ate=2026-08-10"]) {
+      const resposta = await consultar(`/api/auditoria?acao=SANGRIA${consulta}`, gerente);
+      expect(resposta.json<{ registros: unknown[] }>().registros).toHaveLength(1);
+    }
+
+    const invertido = await consultar(
+      "/api/auditoria?de=2026-08-10&ate=2026-08-01",
+      gerente,
+    );
+    expect(invertido.statusCode).toBe(400);
   });
 
   it("período de caixa invertido é recusado", async () => {

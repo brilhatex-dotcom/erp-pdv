@@ -22,6 +22,7 @@ const VENDAS = {
     quantidadeVendas: 4,
     totalBruto: "13000",
     descontos: "500",
+    devolvido: "0",
     totalVendido: "12500",
     ticketMedio: "3125",
     produtosDistintos: 1,
@@ -177,6 +178,25 @@ describe("relatório de vendas", () => {
     });
 
     expect(await screen.findByText("Nenhuma venda no período")).toBeInTheDocument();
+  });
+
+  it("🔑 dia só com devolução é mostrado: saiu dinheiro da gaveta", async () => {
+    await montar({
+      vendas: () =>
+        json(200, {
+          ...VENDAS,
+          resumo: {
+            ...VENDAS.resumo,
+            quantidadeVendas: 0,
+            devolvido: "990",
+            totalVendido: "-990",
+          },
+        }),
+    });
+
+    expect(await screen.findByText("Devoluções (já descontadas)")).toBeInTheDocument();
+    expect(screen.getByText("-R$ 9,90")).toBeInTheDocument();
+    expect(screen.queryByText("Nenhuma venda no período")).not.toBeInTheDocument();
   });
 
   it("erro do servidor vira mensagem, e dá para tentar de novo", async () => {

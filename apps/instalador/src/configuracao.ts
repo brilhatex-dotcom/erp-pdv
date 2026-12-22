@@ -1,5 +1,7 @@
 import { randomBytes } from "node:crypto";
 
+import { NOME_DO_BANCO, NOME_DO_BANCO_DE_TREINO } from "./banco.js";
+
 /**
  * O arquivo de configuração que a instalação gera.
  *
@@ -87,6 +89,8 @@ export function lerSegredosDoEnv(conteudo: string): Segredos | undefined {
 export interface DadosDaInstalacao {
   /** Onde o sistema foi instalado. */
   readonly raiz: string;
+  /** Onde ficam as cópias de segurança: na pasta de dados, e não na do programa. */
+  readonly pastaDeCopias: string;
   readonly portaServidor: number;
   readonly portaPostgres: number;
   readonly segredos: Segredos;
@@ -103,8 +107,9 @@ export interface DadosDaInstalacao {
 export function urlDoBanco(dados: {
   readonly portaPostgres: number;
   readonly senhaBanco: string;
+  readonly banco?: string;
 }): string {
-  return `postgresql://erp:${dados.senhaBanco}@localhost:${String(dados.portaPostgres)}/erp_pdv?schema=public`;
+  return `postgresql://erp:${dados.senhaBanco}@localhost:${String(dados.portaPostgres)}/${dados.banco ?? NOME_DO_BANCO}?schema=public`;
 }
 
 /**
@@ -130,6 +135,9 @@ export function conteudoDoEnv(dados: DadosDaInstalacao): string {
     // servidor pela rede da loja. O firewall do Windows é quem restringe.
     "ENDERECO=0.0.0.0",
     `DATABASE_URL=${urlDoBanco({ portaPostgres: dados.portaPostgres, senhaBanco: dados.segredos.senhaBanco })}`,
+    // O banco do treino (ADR-0026): o caixa treina nele, e nada do que
+    // acontece lá chega ao banco da loja. Apagar esta linha só desliga o treino.
+    `DATABASE_URL_TREINAMENTO=${urlDoBanco({ portaPostgres: dados.portaPostgres, senhaBanco: dados.segredos.senhaBanco, banco: NOME_DO_BANCO_DE_TREINO })}`,
     `SEGREDO_TOKEN=${dados.segredos.segredoToken}`,
     // O servidor não lê este segredo — quem lê é o instalador da estação, ao
     // parear o Agente Local. Fica gravado porque **regenerá-lo desemparelharia
@@ -139,6 +147,10 @@ export function conteudoDoEnv(dados: DadosDaInstalacao): string {
     `ORIGENS_PERMITIDAS=http://localhost:${porta},http://${dados.estacao}:${porta}`,
     `PASTA_PDV=${caminhoDeTela(dados.raiz, "pdv")}`,
     `PASTA_RETAGUARDA=${caminhoDeTela(dados.raiz, "retaguarda")}`,
+    // As cópias usam o `pg_dump` embarcado, da mesma versão do servidor de
+    // banco: um `pg_dump` mais velho que o servidor se recusa a copiar.
+    `PASTA_COPIAS=${barraNormal(dados.pastaDeCopias)}`,
+    `PASTA_BINARIOS_POSTGRES=${barraNormal(dados.raiz)}/postgres/bin`,
     "",
   ].join("\n");
 }
@@ -151,7 +163,11 @@ export function conteudoDoEnv(dados: DadosDaInstalacao): string {
  * biblioteca que interpreta `\n`.
  */
 function caminhoDeTela(raiz: string, qual: string): string {
-  return `${raiz.replaceAll("\\", "/")}/telas/${qual}`;
+  return `${barraNormal(raiz)}/telas/${qual}`;
+}
+
+function barraNormal(caminho: string): string {
+  return caminho.replaceAll("\\", "/");
 }
 
 /** Configuração do Agente Local, gravada na estação. */

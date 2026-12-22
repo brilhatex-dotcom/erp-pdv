@@ -1,15 +1,14 @@
 import type { PrismaClient } from "../gerado/index.js";
 import {
   type FiltroRelatorio,
-  TOTAL_DO_ITEM,
+  movimentoDeItens,
   unicaLinha,
-  vendasDoPeriodo,
 } from "./relatorioDeVendas.js";
 
 /**
  * Quanto sobrou do que foi vendido.
  *
- * Usa o custo **congelado no item** (ADR-0026), nunca o do cadastro de hoje: a
+ * Usa o custo **congelado no item** (ADR-0029), nunca o do cadastro de hoje: a
  * compra de amanhã não pode mudar o lucro de ontem.
  *
  * ### Item sem custo fica de fora, e o relatório diz quanto ficou
@@ -45,30 +44,30 @@ export async function relatorioDeMargem(
   prisma: PrismaClient,
   filtro: FiltroRelatorio,
 ): Promise<RelatorioDeMargem> {
-  const periodo = vendasDoPeriodo(filtro);
+  const itens = movimentoDeItens(filtro);
 
   const [resumo, produtos] = await prisma.$transaction(
     [
       prisma.$queryRaw<{ vendido: bigint; custo: bigint; sem_custo: bigint }[]>`
+        ${itens}
         SELECT
-          COALESCE(SUM(${TOTAL_DO_ITEM}) FILTER (WHERE i."custo_unitario" IS NOT NULL), 0)::bigint AS vendido,
-          COALESCE(SUM((i."custo_unitario" * i."quantidade" + 500) / 1000), 0)::bigint AS custo,
-          COALESCE(SUM(${TOTAL_DO_ITEM}) FILTER (WHERE i."custo_unitario" IS NULL), 0)::bigint AS sem_custo
-        FROM "vendas" v JOIN "venda_itens" i ON i."venda_id" = v."id"
-        WHERE ${periodo}`,
+          COALESCE(SUM(total) FILTER (WHERE custo IS NOT NULL), 0)::bigint AS vendido,
+          COALESCE(SUM(custo), 0)::bigint AS custo,
+          COALESCE(SUM(total) FILTER (WHERE custo IS NULL), 0)::bigint AS sem_custo
+        FROM movimento`,
 
       // Menor lucro primeiro: o produto que dá prejuízo é o que exige decisão.
       prisma.$queryRaw<
         { id: string; sku: string; descricao: string; vendido: bigint; custo: bigint }[]
       >`
+        ${itens}
         SELECT id, sku, descricao, vendido, custo FROM (
           SELECT p."id"::text AS id, p."sku" AS sku, p."descricao" AS descricao,
-                 SUM(${TOTAL_DO_ITEM})::bigint AS vendido,
-                 SUM((i."custo_unitario" * i."quantidade" + 500) / 1000)::bigint AS custo
-          FROM "vendas" v
-          JOIN "venda_itens" i ON i."venda_id" = v."id"
-          JOIN "produtos" p ON p."id" = i."produto_id"
-          WHERE ${periodo} AND i."custo_unitario" IS NOT NULL
+                 SUM(m.total)::bigint AS vendido,
+                 SUM(m.custo)::bigint AS custo
+          FROM movimento m
+          JOIN "produtos" p ON p."id" = m."produto_id"
+          WHERE m.custo IS NOT NULL
           GROUP BY p."id"
         ) AS por_produto
         ORDER BY vendido - custo, id
@@ -99,7 +98,10 @@ export async function relatorioDeMargem(
   };
 }
 
-/** Item dado de brinde sai por zero, e margem sobre zero não existe. */
+/**
+ * Brinde sai por zero, e período só de devolução fica negativo. Nos dois casos a
+ * porcentagem não significa nada — e, no segundo, sairia com o sinal trocado.
+ */
 function margem(vendido: bigint, custo: bigint): number | undefined {
-  return vendido === 0n ? undefined : Number(((vendido - custo) * 10_000n) / vendido);
+  return vendido <= 0n ? undefined : Number(((vendido - custo) * 10_000n) / vendido);
 }

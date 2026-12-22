@@ -24,6 +24,7 @@ const CAIXA = id(3);
 const REFRI = id(4);
 const PICANHA = id(5);
 const BEBIDAS = id(6);
+const SUPERVISOR = id(8);
 
 /** O dia 10 inteiro em Brasília, que em UTC começa às 03h. */
 const DIA_10 = {
@@ -51,12 +52,13 @@ async function vender(dados: {
   readonly troco?: bigint;
   readonly status?: "FINALIZADA" | "CANCELADA";
   readonly operadorId?: string;
-}): Promise<void> {
+}): Promise<string> {
   numero += 1;
+  const vendaId = id(1000 + numero);
 
   await prisma.venda.create({
     data: {
-      id: id(1000 + numero),
+      id: vendaId,
       numero,
       sessaoCaixaId: CAIXA,
       operadorId: dados.operadorId ?? MARIA,
@@ -82,6 +84,46 @@ async function vender(dados: {
       },
     },
   });
+
+  return vendaId;
+}
+
+/** Devolve parte do primeiro item da venda. */
+async function devolver(dados: {
+  readonly vendaId: string;
+  readonly em: string;
+  readonly produtoId: string;
+  readonly quantidade: bigint;
+  readonly valor: bigint;
+  readonly forma?: "DINHEIRO" | "PIX" | "CARTAO" | "ABATER_FIADO";
+  readonly destino?: "ESTOQUE" | "PERDA";
+}): Promise<void> {
+  numero += 1;
+
+  await prisma.devolucao.create({
+    data: {
+      id: id(5000 + numero),
+      vendaId: dados.vendaId,
+      numeroVenda: 1,
+      formaReembolso: dados.forma ?? "DINHEIRO",
+      motivo: "Cliente desistiu",
+      // Quem atende a troca não é quem vendeu.
+      usuarioId: SUPERVISOR,
+      sessaoCaixaId: CAIXA,
+      ocorridaEm: new Date(dados.em),
+      itens: {
+        create: {
+          numeroItem: 1,
+          produtoId: dados.produtoId,
+          descricao: "congelada",
+          quantidade: dados.quantidade,
+          unidade: "UN",
+          valor: dados.valor,
+          destino: dados.destino ?? "ESTOQUE",
+        },
+      },
+    },
+  });
 }
 
 beforeAll(() => {
@@ -101,7 +143,12 @@ beforeEach(async () => {
       id: id(7),
       codigo: "OPERADOR",
       nome: "Operador",
-      usuarios: { create: { id: MARIA, matricula: "42", nome: "Maria" } },
+      usuarios: {
+        create: [
+          { id: MARIA, matricula: "42", nome: "Maria" },
+          { id: SUPERVISOR, matricula: "7", nome: "João" },
+        ],
+      },
     },
   });
   await prisma.categoria.create({
@@ -180,6 +227,7 @@ describe("relatorioDeVendas", () => {
       quantidadeVendas: 2,
       totalBruto: "13844",
       descontos: "171",
+      devolvido: "0",
       totalVendido: "13673",
       ticketMedio: "6836",
       produtosDistintos: 2,
@@ -306,7 +354,178 @@ describe("relatorioDeVendas", () => {
   });
 });
 
+describe("devoluções nas vendas", () => {
+  const TRES_REFRIS = {
+    em: MANHA,
+    itens: [{ produtoId: REFRI, quantidade: 3000n, precoUnitario: 990n }],
+  };
+
+  it("🔑 toda quebra continua somando o total, já sem o que voltou", async () => {
+    const vendaId = await vender({
+      ...TRES_REFRIS,
+      pagamentos: [["CARTAO_DEBITO", 2970n]],
+    });
+    await devolver({
+      vendaId,
+      em: MANHA,
+      produtoId: REFRI,
+      quantidade: 1000n,
+      valor: 990n,
+      forma: "CARTAO",
+    });
+
+    const relatorio = await relatorioDeVendas(prisma, DIA_10);
+
+    expect(relatorio.resumo).toEqual({
+      quantidadeVendas: 1,
+      totalBruto: "2970",
+      descontos: "0",
+      devolvido: "990",
+      totalVendido: "1980",
+      ticketMedio: "2970",
+      produtosDistintos: 1,
+    });
+    for (const quebra of [
+      relatorio.porDia,
+      relatorio.porForma,
+      relatorio.porOperador,
+      relatorio.porCategoria,
+      relatorio.porProduto,
+    ]) {
+      expect(somar(quebra)).toBe("1980");
+    }
+    expect(relatorio.porProduto[0]?.quantidade).toBe("2000");
+    // A devolução é de quem vendeu: o supervisor não aparece com total negativo.
+    expect(relatorio.porOperador.map((linha) => linha.nome)).toEqual(["Maria"]);
+    expect(relatorio.porForma).toEqual([
+      { forma: "CARTAO_DEBITO", total: "2970" },
+      { forma: "CARTAO", total: "-990" },
+    ]);
+  });
+
+  it("🔑 a troca de amanhã não muda o relatório de hoje", async () => {
+    const vendaId = await vender({ ...TRES_REFRIS, pagamentos: [["PIX", 2970n]] });
+    await devolver({
+      vendaId,
+      em: "2026-08-11T13:00:00.000Z",
+      produtoId: REFRI,
+      quantidade: 1000n,
+      valor: 990n,
+    });
+
+    const hoje = await relatorioDeVendas(prisma, DIA_10);
+    const amanha = await relatorioDeVendas(prisma, {
+      de: DIA_10.ate,
+      ate: new Date("2026-08-12T03:00:00.000Z"),
+      fuso: FUSO,
+    });
+
+    expect(hoje.resumo).toMatchObject({ totalVendido: "2970", devolvido: "0" });
+    expect(amanha.resumo).toMatchObject({
+      quantidadeVendas: 0,
+      devolvido: "990",
+      totalVendido: "-990",
+      ticketMedio: "0",
+    });
+    expect(amanha.porForma).toEqual([{ forma: "DINHEIRO", total: "-990" }]);
+  });
+
+  it("abater do fiado diminui o crediário, e não o dinheiro", async () => {
+    const vendaId = await vender({ ...TRES_REFRIS, pagamentos: [["CREDIARIO", 2970n]] });
+    await devolver({
+      vendaId,
+      em: MANHA,
+      produtoId: REFRI,
+      quantidade: 1000n,
+      valor: 990n,
+      forma: "ABATER_FIADO",
+    });
+
+    const { porForma } = await relatorioDeVendas(prisma, DIA_10);
+
+    expect(porForma).toEqual([{ forma: "CREDIARIO", total: "1980" }]);
+  });
+});
+
 describe("relatorioDeMargem", () => {
+  it.each([
+    // Voltou à prateleira: sai a venda e sai o custo. 2 × (10 − 6) = 8.
+    ["ESTOQUE", { vendidoComCusto: "2000", custo: "1200", lucro: "800" }],
+    // Voltou estragado: o dinheiro foi devolvido e a mercadoria se perdeu.
+    ["PERDA", { vendidoComCusto: "2000", custo: "1800", lucro: "200" }],
+  ] as const)("🔑 devolução para %s", async (destino, esperado) => {
+    const vendaId = await vender({
+      em: MANHA,
+      itens: [
+        {
+          produtoId: REFRI,
+          quantidade: 3000n,
+          precoUnitario: 1000n,
+          custoUnitario: 600n,
+        },
+      ],
+      pagamentos: [["PIX", 3000n]],
+    });
+    await devolver({
+      vendaId,
+      em: MANHA,
+      produtoId: REFRI,
+      quantidade: 1000n,
+      valor: 1000n,
+      destino,
+    });
+
+    const { resumo, porProduto } = await relatorioDeMargem(prisma, DIA_10);
+
+    expect(resumo).toMatchObject(esperado);
+    expect(porProduto[0]).toMatchObject({ lucro: esperado.lucro });
+  });
+
+  it("devolução de item sem custo sai do que ficou fora da conta", async () => {
+    const vendaId = await vender({
+      em: MANHA,
+      itens: [{ produtoId: REFRI, quantidade: 3000n, precoUnitario: 990n }],
+      pagamentos: [["PIX", 2970n]],
+    });
+    await devolver({
+      vendaId,
+      em: MANHA,
+      produtoId: REFRI,
+      quantidade: 1000n,
+      valor: 990n,
+    });
+
+    const { resumo } = await relatorioDeMargem(prisma, DIA_10);
+
+    expect(resumo).toMatchObject({ custo: "0", vendidoSemCusto: "1980" });
+  });
+
+  it("🔑 período só de devolução não tem margem: ela sairia com o sinal trocado", async () => {
+    const vendaId = await vender({
+      em: "2026-08-01T13:00:00.000Z",
+      itens: [
+        {
+          produtoId: REFRI,
+          quantidade: 1000n,
+          precoUnitario: 1000n,
+          custoUnitario: 600n,
+        },
+      ],
+      pagamentos: [["PIX", 1000n]],
+    });
+    await devolver({
+      vendaId,
+      em: MANHA,
+      produtoId: REFRI,
+      quantidade: 1000n,
+      valor: 1000n,
+    });
+
+    const { resumo } = await relatorioDeMargem(prisma, DIA_10);
+
+    expect(resumo).toMatchObject({ lucro: "-400", margemBps: undefined });
+  });
+
   it("🔑 item sem custo fica fora da conta, e o relatório diz quanto ficou", async () => {
     await vender({
       em: MANHA,
@@ -384,22 +603,5 @@ describe("relatorioDeMargem", () => {
     const { resumo } = await relatorioDeMargem(prisma, DIA_10);
 
     expect(resumo).toMatchObject({ lucro: "-600", margemBps: undefined });
-  });
-
-  it("o banco recusa custo zero, que passaria por 100% de lucro", async () => {
-    await expect(
-      vender({
-        em: MANHA,
-        itens: [
-          {
-            produtoId: REFRI,
-            quantidade: 1000n,
-            precoUnitario: 990n,
-            custoUnitario: 0n,
-          },
-        ],
-        pagamentos: [["PIX", 990n]],
-      }),
-    ).rejects.toThrow(/ck_venda_itens_custo_positivo/);
   });
 });

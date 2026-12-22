@@ -44,9 +44,13 @@ git log --oneline origin/main..origin/<branch>   # o que ela tem a mais
 
 | Branch | Situação em 22/12/2026 | O que ela mexe |
 |---|---|---|
-| `claude/busy-knuth-nhll3x` | Aguardando merge | Relatórios (módulo 13), fuso da loja, retaguarda que abria em branco e dependências vulneráveis. Conflita com a branch abaixo em 17 arquivos: **a de baixo entra primeiro** |
-| `claude/jolly-planck-c0ues8` | **Aguardando PR e merge desde 18/10/2026** | A V1 do balcão: venda por peso, pagamento misto, desconto com liberação, devolução, configuração da loja, auditoria, cópias de segurança e treinamento. Também corrige a retaguarda em branco e as dependências. Usa os números 0026 a 0028 de ADR |
-| `claude/projeto-andamento-47iofe` | Já contida em `claude/jolly-planck-c0ues8` | Correções vindas das instalações reais no Windows em 02/08/2026 |
+| `claude/busy-knuth-nhll3x` | Aguardando merge (PR 15) | Relatórios (módulo 13), dia no fuso da loja, dependências. Já está por cima da V1. Ao mesclar, apague-a e esvazie esta tabela |
+
+> `claude/jolly-planck-c0ues8` (a V1 do balcão) entrou na `main` em 22/12/2026, pelo
+> PR 16, depois de **dois meses parada**. Nesse intervalo outra sessão partiu da
+> `main` e refez três correções que ela já tinha. `git branch -r` teria mostrado —
+> o comando acima não é formalidade. Ela e `claude/projeto-andamento-47iofe` podem ser
+> apagadas.
 
 > Já mescladas e apagadas: `claude/gestao-de-usuarios`, `claude/cadastro-de-empresa`,
 > `claude/agente-local`, `claude/pwa-e-quiosque`, `claude/financeiro` e
@@ -85,22 +89,29 @@ movimentação é o pior de resolver.
 | **Compras — entrada de mercadoria** | ✅ Completo, ponta a ponta | `domain/compras/`, `casos-de-uso/compras/`, `rotas/compras.ts`, `telas/Compras.tsx` |
 | Barreira de erro da retaguarda | ✅ Tela que quebra não derruba a página | `apps/web/src/BarreiraDeErro.tsx` |
 | Cupom ESC/POS e gaveta | ✅ Completo, sem hardware nativo | `packages/printing/src/` |
-| Pré-visualização e impressora virtual | ✅ Conferir o cupom sem impressora | `packages/printing/src/previsualizacao.ts`, `apps/pdv/src/ferramentas/` |
+| Pré-visualização e impressora virtual | ✅ Conferir o cupom sem impressora | `packages/printing/src/previsualizacao.ts`, `apps/agente/src/ferramentas/` (`pnpm --filter @erp/agente impressora:virtual`) |
 | Catálogo replicado na estação | ✅ `GET /api/catalogo/replica` → arquivo local | `packages/database/src/consultas/` |
 | **Agente Local** | ✅ Serviço HTTP em `127.0.0.1:9787` — impressão, fila offline e catálogo | `apps/agente/` |
 | Contrato tela ↔ Agente | ✅ Tipos e cliente HTTP compartilhados | `packages/agente-contrato/` |
 | **Contingência offline do PDV** | ✅ Completa, da fila à tela | `apps/pdv/src/principal/`, `vendaComQueda.ts` |
-| **Caixa — abertura, sangria, suprimento e fechamento** | ✅ Completo, com contagem às cegas | `casos-de-uso/caixa/`, `rotas/caixa.ts`, `telas/Fechamento.tsx` |
+| **Caixa — abertura e fechamento** | ✅ Completo, com contagem às cegas. Sangria e suprimento pela tela do caixa, com liberação do supervisor | `casos-de-uso/caixa/`, `rotas/caixa.ts`, `telas/Abertura.tsx`, `telas/Fechamento.tsx`, `componentes/ModalMovimento.tsx` |
+| **Configuração da loja** | ✅ Segmento, recursos, venda sem estoque, comprovante, balança e logotipo — ponta a ponta | `domain/configuracao/`, `rotas/configuracao.ts`, `telas/Configuracao.tsx` |
+| **Balcão da V1** | ✅ Peso, pagamento misto, troco, desconto autorizado, venda guardada, cancelamento e devolução | `apps/pdv/src/telas/TelaDeVenda.tsx`, `casos-de-uso/vendas/` |
+| **Auditoria** | ✅ Quem pediu, quem liberou, o quê — na retaguarda | `auditoria/`, `rotas/auditoria.ts`, `telas/Auditoria.tsx` |
+| **Cópias de segurança** | ✅ De hora em hora e no fechamento, toda cópia provada por restauração, retenção GFS, restauração pela retaguarda (ADR-0027) | `casos-de-uso/backup/`, `database/src/backup/`, `rotas/copias.ts`, `telas/CopiasDeSeguranca.tsx`, `docs/operacao/BACKUP.md` |
+| **Modo treinamento** | ✅ Segundo banco (`erp_pdv_treino`), as mesmas rotas sob `/treino`, loja de demonstração montada sozinha, "Treinar" na entrada do caixa, recomeçar pelo menu. Sem fila, sem gaveta, token e cookie próprios (ADR-0026) | `casos-de-uso/treinamento/`, `database/src/treinamento/`, `rotas/treinamento.ts`, `apps/pdv/src/modo.tsx` |
 | Conferência dos caixas na retaguarda | ✅ Lista com divergência por sessão | `consultas/sessoesDeCaixa.ts`, `apps/web/src/telas/Caixas.tsx` |
+| **Cenários de aceitação da V1** | ✅ Os 13 cenários do pedido do produto e os 3 exemplos de conferência, pela API contra o PostgreSQL real | `apps/server/src/testes/Aceitacao.test.ts` |
+| **Teste no navegador (E2E)** | ✅ Um dia de caixa no Chromium — os 3 exemplos, peso, fechamento às cegas — e o treino sem rastro na loja. Job próprio no CI | `apps/e2e/`, `pnpm e2e` |
 | **PWA do PDV** | ✅ Manifesto, ícones e service worker — a tela abre com o servidor da loja fora do ar | `apps/pdv/public/`, `apps/pdv/src/sw/` |
 | **Casca de quiosque** | ✅ Electron opcional, tela cheia, **sem lógica** (ADR-0023) | `apps/quiosque/` |
 | **Financeiro — contas a receber e a pagar** | ✅ Completo, ponta a ponta. O crediário da venda vira título na mesma transação (ADR-0025) | `domain/financeiro/`, `casos-de-uso/financeiro/`, `rotas/financeiro.ts`, `telas/Financeiro.tsx` |
-| **Relatórios — vendas e margem** | ✅ Completo, ponta a ponta. Por dia, forma, operador, categoria e produto, com planilha para o Excel. Margem com custo congelado (ADR-0026) | `consultas/relatorioDe*.ts`, `rotas/relatorios.ts`, `telas/Relatorios.tsx` |
+| **Relatórios — vendas e margem** | ✅ Completo, ponta a ponta. Por dia, forma, operador, categoria e produto, com planilha para o Excel. Já sem as devoluções; margem com custo congelado (ADR-0029) | `consultas/relatorioDe*.ts`, `rotas/relatorios.ts`, `telas/Relatorios.tsx` |
 | **Dia da loja** | ✅ Período de relatório, caixa e vencimento no fuso da loja (`FUSO_HORARIO`, padrão: o da máquina) | `apps/server/src/http/periodo.ts`, `apps/web/src/periodo.ts` |
 | **Servidor entrega as telas** | ✅ PDV na raiz, retaguarda em `/retaguarda`. **É o que faz o service worker registrar** | `apps/server/src/http/estaticos.ts` |
-| **Instalador Windows** | ⚠️ Workflow verde e `.exe` de 77 MB gerado; nunca instalado num Windows — ver §2.1.1 | `apps/instalador/`, `.github/workflows/instalador.yml` |
+| **Instalador Windows** | ⚠️ Instalado e reinstalado num Windows em 02/08/2026 (defeitos achados, corrigidos). **O instalador da V1 ainda não foi gerado nem instalado**, e ele não ativa o Agente Local — ver §2.1.1 | `apps/instalador/`, `.github/workflows/instalador.yml` |
 
-**2.776 testes passando.** Todos os portões do `CLAUDE.md` §7 verdes (22 tarefas).
+**3.715 testes passando**, e mais **10 no navegador** (`pnpm e2e`). Todos os portões do `CLAUDE.md` §7 verdes — o de E2E para venda completa e fechamento de caixa; o de emissão fiscal espera o fiscal.
 O grafo de dependências está **sem nenhum órfão**.
 
 Verificação completa em um comando:
@@ -132,7 +143,7 @@ pnpm verify     # format:check + lint + typecheck + arch + test:cov + audit --pr
   casa, não foram reescritos**. A casca Electron e a ponte IPC saíram; a tela
   fala HTTP pelo `@erp/agente-contrato`.
 
-### 2.1.1 ⬅️ PRÓXIMO — instalar numa máquina Windows de verdade
+### 2.1.1 ⬅️ PRÓXIMO — gerar o instalador da V1 e instalá-lo num Windows de teste
 
 O `instalador.yml` foi executado pela primeira vez em 02/08/2026 (run
 30744827814). Tudo até a compilação passou: as dependências, o build, a montagem
@@ -162,7 +173,8 @@ duplicada a cada reinstalação; e as portas nunca eram conferidas, apesar de
 | Servidor subindo pela carga do instalador | ✅ **Executado** — PDV, `sw.js`, manifesto e retaguarda respondendo 200, lendo o `.env` gerado, contra Postgres real |
 | Script NSIS | ✅ **Compila** — run 30746227226 |
 | Executável gerado | ✅ `erp-pdv-0.1.0-teste-instalador.exe`, **77,2 MB** (de 450,9 MB de carga) |
-| Instalação numa máquina Windows | ⚠️ **Nunca feita** — é o que falta |
+| Sequência completa ensaiada no Linux | ✅ `preparar` → `conferir` → `initdb` → `criar-banco` → `migrar` → `verificar`, com Postgres real, 27 tabelas, primeiro acesso e reinstalação por cima preservando os segredos |
+| Instalação numa máquina Windows | ✅ **Feita em 02/08/2026** (sete correções vindas dessas instalações, ver abaixo): falhou no `initdb`, depois no serviço, e a primeira instalação que chegou ao fim (`a28420a`) subiu o serviço e abriu o PDV. Reinstalação por cima também testada. O último build verde foi o run #10 (`fb755e0`). ⚠️ **Nada disso inclui a V1**: balcão completo, cópias de segurança, treino e as correções de 18/10 nunca foram instalados |
 
 **Por que o resto não foi executado:** o ambiente de desenvolvimento é Linux.
 Compilar NSIS e registrar serviço do Windows exige Windows. O `instalador.yml`
@@ -170,27 +182,50 @@ roda em `windows-latest` e é ali que a prova acontece — mas ele dispara **só
 manualmente ou em tag `v*`**, para não gastar minuto de runner Windows a cada
 commit.
 
-> 🔴 **Não use o `.exe` do run 30746227226.** Ele foi gerado antes da correção de
-> 22/12/2026: a retaguarda pedia os scripts em `/assets/`, que é a pasta do PDV, e
-> **abria em branco**. A verificação de agosto só olhou o código de resposta — era
-> 200, com o HTML do PDV no lugar do script. Rode o `instalador.yml` de novo
-> **depois do merge** e use o artefato novo.
+> 🔴 **Não use nenhum `.exe` de agosto.** Nenhum tem a V1, e o do run 30746227226 abre
+> a retaguarda **em branco**. Gere outro a partir da `main`.
 
-**O próximo passo é:** gerar um instalador novo pelo `instalador.yml`
-e executar o `.exe` numa máquina Windows real. É o único elo da corrente que
-ainda nunca rodou — e onde moram `initdb`, os dois serviços, o firewall e a
-verificação de saúde.
+**O que as instalações reais de 02/08/2026 acharam** (cada item virou um commit,
+todos já na `main`):
 
-**O que observar na primeira instalação**, em ordem de risco:
+| Commit | Achado numa máquina Windows de verdade |
+|---|---|
+| `984e7c2` | `initdb` falha em `Program Files`; acentos ilegíveis na tela do instalador |
+| `d9d057d`, `88e143b` | Serviço do Windows não subia: aspas do NSSM e `package.json` ausente da carga |
+| `a28420a` | 1ª instalação até o fim: o serviço subiu, o PDV abriu — e a retaguarda abriu **em branco** (assets pedidos na raiz) |
+| `6a4603e` | Administrador recém-criado entrava na retaguarda e **não no caixa**: faltava o PIN |
+| `31a5a9c` | Reinstalar por cima: uma caixa de erro por DLL, com o serviço do banco no ar |
+| `fb755e0` | O operador bipava e recebia "abra o caixa" — **sem tela de abertura** |
 
-1. o `initdb` com `--locale-provider=icu --icu-locale=pt-BR` aceita a locale na
-   máquina do cliente (nunca foi executado no Windows);
-2. o `nssm` sobe o serviço e o Node acha o `.env` ao lado do `index.js`;
-3. a migração roda pelo motor embarcado, **sem** tentar baixar nada;
-4. reinstalar por cima preserva os segredos e não recria o cluster.
+Em todas, o servidor era aberto por `localhost`. O que só aparece **na segunda
+origem** — o 2º computador, por `http://NOME:3000` — foi achado em 18/10/2026
+(ADR-0028).
+
+**O próximo passo é:**
+
+1. gerar o instalador da `main`: Actions → **Instalador Windows** → *Run
+   workflow* → escolher `main` e a versão; baixar o artefato `instalador-windows`
+   (vale 30 dias — o de agosto já expirou e **não tem a V1**);
+2. instalar num Windows **de teste**, não numa loja;
+3. seguir `docs/operacao/PRIMEIROS-PASSOS.md` e, depois, o roteiro de usabilidade.
+
+**O que observar**, em ordem de risco:
+
+1. a migração roda nos **dois** bancos (loja e treino) pelo motor embarcado, e o
+   treino aparece na entrada do caixa;
+2. a cópia de segurança roda com o `pg_dump` embarcado (`PASTA_BINARIOS_POSTGRES`),
+   e a restauração pela retaguarda funciona — nunca executadas no Windows;
+3. reinstalar por cima atualiza o `.env` (acrescenta `DATABASE_URL_TREINAMENTO`) e
+   preserva os segredos e o banco;
+4. um **segundo computador** na rede entra, mantém a sessão e vende (ADR-0028);
+5. a impressão do comprovante pelo navegador numa impressora térmica de verdade.
 
 O próximo módulo da ordem é o **Dashboard (14)**. As consultas de Relatórios já
 trazem quase tudo o que ele precisa mostrar.
+
+> ✅ **O servidor da loja serve a PWA** (`apps/server/src/http/estaticos.ts`): PDV na
+> raiz, retaguarda em `/retaguarda`, e o service worker registra porque a origem é a
+> mesma. O teste no navegador (`pnpm e2e`) usa exatamente esse caminho.
 
 ### 2.2 Módulos do ERP, na ordem pedida
 
@@ -198,22 +233,22 @@ trazem quase tudo o que ele precisa mostrar.
 |---|---|---|
 | 1 | Login | ✅ Pronto |
 | 2 | Usuários | ✅ Pronto — domínio, casos de uso, rotas, tela e **primeiro acesso da instalação** |
-| 3 | Empresas | ✅ Pronto — cadastro único por instalação, com aviso de aptidão a emitir. Falta só o logotipo, que entra com a impressão comum |
+| 3 | Empresas | ✅ Pronto — cadastro único por instalação, com aviso de aptidão a emitir. O logotipo mora na configuração da loja e sai no PDV e no comprovante |
 | 4 | Clientes | ✅ Pronto |
 | 5 | Fornecedores | ✅ Pronto |
 | 6 | Produtos | ✅ Pronto — cadastro, alteração, busca da retaguarda e correção de preço pelo supervisor |
 | 7 | Estoque | ✅ Movimento, saldo e extrato prontos. **Falta a contagem de inventário em lote** — ver §2.4 |
 | 8 | Compras | ✅ Nota de entrada, cancelamento com estorno e lista. **Falta o pedido de compra** — ver §2.4 |
 | 9 | Vendas | ✅ Pronto |
-| 10 | PDV | ⚠️ Já fala com o Agente por HTTP; **falta o manifesto PWA** (item 18) |
-| 11 | Caixa | ✅ Pronto, incluindo conferência na retaguarda |
+| 10 | PDV | ✅ A V1 do balcão completa, PWA servida pelo servidor da loja, modo treinamento — e testada no navegador (`pnpm e2e`) |
+| 11 | Caixa | ✅ Abertura, fechamento, conferência, sangria e suprimento |
 | 12 | Financeiro | ✅ Contas a receber e a pagar, baixa parcial, estorno, parcelamento, adiamento e cancelamento. **Falta a conciliação bancária** — ver §2.4 |
 | 13 | Relatórios | ✅ Vendas e margem por período, conferência de caixa e planilha para o Excel. **Faltam** curva ABC, giro de estoque e DRE — ver §2.4 |
 | 14 | **Dashboard** | ⬜ Nada existe |
-| 15 | **Backup** | ⬜ Nada existe |
-| 16 | Instalação | ⚠️ NSIS, PostgreSQL embarcado, dois serviços, firewall e verificação de saúde. Workflow **verde**, `.exe` gerado; **nunca instalado numa máquina Windows** — ver §2.1.1 |
+| 15 | **Backup** | ✅ Camada local completa (ADR-0027). **Faltam** a cópia externa automática e cifrada e o PITR — decisão de custo pendente |
+| 16 | Instalação | ⚠️ NSIS, PostgreSQL embarcado, dois serviços, firewall e verificação de saúde. Instalado e reinstalado num Windows em 02/08/2026; **a V1 ainda não foi instalada** — ver §2.1.1 |
 | 17 | **Atualização** | ⬜ Com PWA, a tela se atualiza sozinha; falta o Agente Local e o servidor |
-| 18 | PWA | ✅ Manifesto, ícones, service worker e instalação na área de trabalho. **Falta o servidor da loja entregar os arquivos** — módulo 16 |
+| 18 | PWA | ✅ Manifesto, ícones, service worker e instalação na área de trabalho, servidos pelo servidor da loja |
 | 19 | **Impressão comum** | ⬜ Impressora de folha A4, para relatórios e pedidos |
 | 20 | **Impressoras térmicas por marca** | ⚠️ ESC/POS genérico pronto no Agente; faltam Bematech, Elgin, Epson e Daruma |
 
@@ -243,10 +278,19 @@ não para uma loja operar legalmente.** Quem vender o produto precisa saber diss
   `@fastify/static`.
 - **`disableRequestLogging` do Fastify está obsoleto** e escreve um aviso na
   partida. Sai no Fastify 6; trocar por `logController` antes de atualizar.
-- **`sessoes_caixa.operador_id` não tem FK.** O papel do DBA tem veto sobre FK
-  ausente (`CLAUDE.md` §1), e esta escapou. A consulta de sessões já lida com o
-  caso (mostra `—`), mas a integridade real depende da migração. Fazer junto com
-  a próxima migração de caixa, no padrão expand-contract e com reversão testada.
+- ~~Sangria e suprimento não têm tela~~ ✅ **Resolvido**: o menu do caixa abre `ModalMovimento`, com a
+  liberação do supervisor quando a rota devolve `AUTORIZACAO_NECESSARIA`.
+- ~~`sessoes_caixa.operador_id` não tem FK~~ ✅ **Resolvido** na migração
+  `balcao_completo`, como `NOT VALID`: vale para toda linha nova, e as antigas
+  não são varridas na migração. **Gatilho:** um `VALIDATE CONSTRAINT` numa
+  migração futura, depois de conferir que nenhuma linha antiga aponta para
+  usuário inexistente.
+- **A restauração de cópia espera os caixas fecharem.** Venda que o Agente envia
+  e o servidor recusa sai da fila da estação (fica no log e no arquivo da fila).
+  Restaurar com caixa aberto depois da cópia faria isso com as vendas guardadas
+  durante a troca; por isso há trava, e a saída "mesmo assim" (ADR-0027).
+  **Gatilho:** se o Agente passar a guardar as recusadas para reenvio, a trava
+  pode virar aviso.
 - **Reabertura de caixa não existe.** A permissão `caixa:reabrir` está definida e
   não é usada por nada. Não foi implementada de propósito: reabrir invertendo o
   status é o `UPDATE` que o princípio 5 proíbe. Se o negócio precisar, o caminho é
@@ -254,29 +298,35 @@ não para uma loja operar legalmente.** Quem vender o produto precisa saber diss
 - ~~O servidor da loja não serve a PWA~~ ✅ **Resolvido.** `http/estaticos.ts`
   entrega o PDV na raiz e a retaguarda em `/retaguarda`, com `sw.js` sem cache e
   arquivo com hash cacheado por um ano.
-- **O instalador nunca foi executado numa máquina Windows.** Ver §2.1.1 — é a maior incerteza aberta
-  no projeto hoje.
+- **O instalador da V1 nunca foi executado.** As versões de 02/08/2026 foram
+  instaladas e reinstaladas num Windows (§2.1.1); a V1 do balcão, as cópias de
+  segurança e o treino, não. É a maior incerteza aberta no projeto hoje.
 - **O instalador não é assinado.** Decisão registrada: certificado custa de
   R$ 1.500 a R$ 5.000 por ano e exige token físico ou HSM desde 2023. O Windows
   mostra "Editor desconhecido"; o `docs/operacao/INSTALACAO.md` explica ao
   técnico o que fazer. Quando houver certificado, é um passo `signtool` no
   workflow — nada no produto muda.
 - **O modo "somente estação de caixa" não existe.** O instalador instala tudo.
-  A estação precisaria só do Agente Local (ADR-0023), e o `INSTALACAO.md` já
-  descreve o fluxo pretendido.
+  A estação precisaria só do Agente Local (ADR-0023).
+- **O Agente Local não é ativado pelo instalador.** O workflow copia `agente/`
+  para a carga, mas o NSIS não registra serviço nem o inicia — e a tela ainda o
+  autentica com um segredo provisório (`apps/pdv/src/balcao.ts`), porque a rota
+  que entregaria o segredo da instalação à PWA não existe. Efeito hoje:
+  comprovante pelo navegador, gaveta sem abertura automática, nenhuma venda sem
+  servidor. **Próximo passo da contingência**; só se valida num Windows, e o NSIS
+  já mordeu três vezes quem o alterou sem rodar (ver §3).
+- **O 2º computador funciona online, sem tela guardada** (ADR-0028): HTTP puro não
+  é contexto seguro. HTTPS na rede da loja foi adiado por custo de suporte; a
+  casca de quiosque pode marcar a origem como confiável.
 - **O ícone do PWA é provisório.** Gerado por `apps/pdv/scripts/gerar-icones.mjs`,
   um cupom estilizado sem tipografia. Serve para a instalabilidade; a marca do
   produto substitui os três PNG sem tocar em código.
 - **O segredo do Agente vem de `VITE_SEGREDO_AGENTE` no build da PWA.** É
   provisório e está marcado como tal em `balcao.ts`: o certo é o servidor da loja
   entregá-lo junto com a sessão, para não viajar dentro de um bundle público.
-- **Cancelar a venda não cancela os títulos dela.** Não existe caso de uso de
-  cancelar venda — o domínio tem `Venda.cancelar` e nada o chama —, então a
-  função de cancelamento em massa **não foi escrita**: código sem chamador é
-  código morto que ninguém mantém. **Gatilho:** quem escrever `CancelarVenda`
-  precisa alcançar `titulos.porDocumento(vendaId)` e cancelá-los, senão a dívida
-  sobrevive à venda e o cliente é cobrado por mercadoria devolvida. Título com
-  recebimento lançado não cancela — o caminho é estornar antes.
+- ~~Cancelar a venda não cancela os títulos dela~~ ✅ **Resolvido**:
+  `CancelarVenda` alcança
+  `titulos.porDocumento(vendaId)` na mesma transação.
 - **Conciliação bancária não existe.** A permissão `financeiro:conciliar` está
   definida e **não é usada por nada**, como `estoque:inventario` e
   `caixa:reabrir`. Conciliar exige importar extrato (OFX) e casar lançamentos —
@@ -334,9 +384,18 @@ Cada item abaixo custou tempo real. Estão aqui para não custar duas vezes.
 | **`pnpm deploy` não leva binário baixado** | `engine not found` na máquina do cliente | `deploy` remonta a árvore do armazém de pacotes; o que o `postinstall` baixou depois **não está lá**. Binário nativo de que a instalação depende é copiado explicitamente no workflow |
 | **`npx` numa instalação embarcada** | Falha na loja sem internet | A instalação embarca só o `node.exe`. Nada de `npm`, `npx` ou download em tempo de instalação: o que for preciso viaja dentro do instalador |
 | **Reinstalar regenerando segredo** | Vendas intactas e inalcançáveis | Instalador que gera senha nova por cima de banco existente destrói o **acesso** sem destruir o dado — nem o backup resolve. Segredo de instalação anterior é sempre preservado (`lerSegredosDoEnv`) |
+| **Reinstalar por cima de serviço no ar** | Enxurrada de "erro ao abrir o arquivo pra gravação", uma por DLL | O serviço do banco segura os próprios binários. Quem clica em "Ignorar" fica com **binários de duas versões misturados**, e o estrago aparece longe da causa. O NSIS para os dois serviços **antes** do `File /r` |
+| **API pronta sem tela que a chame** | Função "completa" que o usuário não alcança | `POST /api/caixa/abrir` existia desde sempre, testada, sem **nenhuma** tela chamando: o operador entrava, bipava e levava "abra o caixa antes de iniciar uma venda", sem lugar onde abrir. Achado na primeira instalação real. Ao dar um módulo por pronto, confira que cada rota tem quem a chame |
+| **200 no HTML não prova que a tela abre** | Página em branco, documento respondendo 200 | A retaguarda pedia `/assets/…` absoluto e recebia o 404 do PDV. Conferir o status do documento não pega: é preciso buscar **o que o HTML referencia**. O `base` do Vite é `/retaguarda/`, e o workflow reprova se o `index.html` apontar para a raiz |
+| **`nssm install` com caminho que tem espaço** | Serviço em laço de reinício, depois `Paused`; "o sistema não respondeu" | `nssm install <svc> <exe> <args>` junta os argumentos **sem re-aspar**: o Node recebia `C:\Program` e morria. O script vai em `AppParameters` com aspas literais (`$\"`) |
+| **Carga sem `package.json`** | Node sobe por detecção de sintaxe e procura configuração até `C:\` | `"type": "module"` precisa estar ao lado do `index.js`. O `package.json` do `pnpm deploy` viaja junto, e a conferência do workflow o exige |
+| **`initdb` em `Program Files`** | `alterando permissões no diretório existente … falha` | O `initdb` cria um **token restrito** sem o grupo Administradores e se re-executa; `Program Files` só dá escrita a esse grupo. Dado de serviço vai em `C:\ProgramData` |
+| **`.nsi` sem BOM** | `Anote o cÃ³digo 1` na tela do lojista | O `makensis` lê como ACP quando não há BOM UTF-8. O log do build diz qual usou: `(ACP)` contra `(UTF8)` |
 | **`.env` que ninguém lê** | Serviço morre na partida; verificação diz "não respondeu" | O Node **não** lê `.env` sozinho — exige `--env-file`, e o serviço sobe com `node index.js` e mais nada. `index.ts` chama `carregarArquivoDeAmbiente` ao lado do executável. Só apareceu porque a carga foi **executada**, não lida |
 | **Caminho longo do pnpm no Windows** | `File: failed opening file` no meio do NSIS | O armazém `.pnpm` põe o nome do pacote com hash no caminho e passa de 230 caracteres, contra o limite de 260. `NPM_CONFIG_NODE_LINKER=hoisted` no `deploy`, e o workflow reprova qualquer caminho relativo acima de 180 |
 | **Comparação de 32 bits no NSIS** | Recusa a máquina mais folgada | `${DriveSpace}` em kilobytes estoura em disco de 4 TB e vira negativo. Medir em megabytes |
+| **Banco em `Program Files`** | `initdb` falha em "alterando permissões no diretório existente" | Ao ver privilégio de administrador, o `initdb` cria um **token restrito** sem o grupo Administradores — justamente o único com escrita ali. Dado de serviço vai em `C:\ProgramData`, e a pasta do cluster é criada **pelo `initdb`**, nunca antes |
+| **`.nsi` UTF-8 sem BOM** | `código` vira `cÃ³digo` na tela do lojista | `Unicode true` diz respeito ao instalador gerado, não à leitura do script: sem BOM o `makensis` lê como ACP (o log do build diz `(ACP)`) |
 | **Aviso de commit "Unverified"** | Hook aponta `8ba140f` | Falso positivo: é o merge commit do próprio GitHub. **Não reescrever** — está em `main` e exigiria force-push |
 | **Dublê guarda referência, não cópia** | Teste de unicidade passa quando deveria falhar | O repositório em memória devolve a **mesma instância** que o caso de uso acabou de alterar. Verificação de duplicidade tem de vir **antes** da mutação — o que também é o certo contra o banco de verdade |
 | **`unbound-method` em fábrica de objeto de valor** | Lint reprova `interpretarOpcional(x, Telefone.criar, erros)` | Passar método estático solto desassocia o `this`. Embrulhe: `(valor) => Telefone.criar(valor)` |
@@ -357,6 +416,16 @@ Cada item abaixo custou tempo real. Estão aqui para não custar duas vezes.
 | **"Hoje" em UTC** | Depois das 21h a tela de Caixas abria em **amanhã**, vazia, na hora do fechamento | `toISOString().slice(0, 10)` é o dia de Greenwich. No servidor, `http/periodo.ts`; na tela, `diaLocal()`. Teste que não falseia a hora para as 22h30 nunca vê isto |
 | **200 com o conteúdo errado** | Retaguarda em branco com toda verificação verde | O servidor devolvia `index.html` no lugar do script que faltava. Tela construída se confere **abrindo num navegador**, não por código de resposta |
 | **403 confundido com 401** | Cliente tenta renovar token e joga o operador no login | Sem token é **401**; sem alçada é **403**. Trocar faz o operador achar que a sessão caiu |
+| **Dublê em memória escondendo o efeito no disco** | Restauração pela API falhando com `could not open input file` | A cópia "de antes de restaurar", feita na mesma hora, disparava a retenção, que apagava a cópia que ia ser restaurada. Os 70 testes com dublê passavam: a ferramenta falsa não confere se o arquivo existe. Só o teste ponta a ponta com `pg_dump` de verdade pegou. **Fluxo que mexe em arquivo tem ao menos um teste com o disco e a ferramenta reais** |
+| **`pg_dump` mais velho que o servidor** | `server version mismatch`, e nenhuma cópia sai | O `pg_dump` recusa servidor de versão mais nova. O instalador aponta `PASTA_BINARIOS_POSTGRES` para os que embarca; o CI instala o cliente 17 do repositório oficial |
+| **Nome grande na rota vira 414, não 400** | Teste esperava a recusa do Zod e recebeu 414 | O Fastify corta parâmetro de rota acima de 100 caracteres antes da validação. Esquema com `max(120)` num parâmetro é ramo morto |
+| **Tela inteira no jsdom estoura os 5 s do CI** | Verde aqui em 1,2 s, `Test timed out in 5000ms` no runner — duas execuções seguidas | Cada `getByRole` com nome custa de 50 a 130 ms num núcleo, e o runner é ~4 vezes mais lento com as suítes em paralelo. A retaguarda tem `testTimeout: 15_000` (guarda contra travamento, não meta); o teste que se aproximar dele fica mais leve: consulta dentro de `within(seção)`, `getByLabelText` para campo de formulário |
+| **Log do CI soterrado** | A suíte que falhou não aparece no log | O MCP do GitHub devolve só as últimas 5.000 linhas, e o servidor imprimia cada consulta do Prisma no teste. Consulta registrada só com `NODE_ENV=development` |
+| **`inject` dispara o `onReady`** | Relógio de fundo ligando no meio da suíte | Gancho de `onReady` roda em todo teste com `inject`. Relógio de fundo leva `unref()` e para no `onClose` |
+| **Proteção que outra camada esconde** | Teste de isolamento verde mesmo sem a proteção | O teste "o token do treino não abre a loja" passava **com o emissor igual nos dois modos**: a rota consultada procurava o usuário, que não existe no outro banco. Rotas que só exigem token (`/api/caixa/aberto`) ficariam abertas ao PIN público do treino. **Prove cada trava com uma mutação**: tire-a e veja o teste cair |
+| **Contingência atravessando o modo** | Venda de treino entregue ao banco da loja | No treino, a queda do servidor levava a venda para a fila do Agente — que a entrega ao servidor **de verdade**. Todo caminho que grava fora do servidor (fila, `localStorage`, gaveta) pergunta o modo antes (ADR-0026) |
+| **Testar só no servidor prova só o servidor** | Instalação testada cinco vezes, e o 2º computador **não entrava**: "Sem conexão com o servidor" com o servidor de pé; depois, sessão derrubada a cada 15 min | `localhost` é contexto seguro; `http://NOME:3000` não é. Lá faltam `crypto.randomUUID`, service worker, e o cookie `Secure` é descartado. Código de navegador não usa essas APIs (o lint reprova), `Secure` segue o protocolo, e o E2E abre o sistema **pelo IP da máquina** (ADR-0028). Teste novo de tela ou instalação passa também pela segunda origem |
+| **Prefixo novo de API fora das listas** | Resposta de API guardada no cache da PWA; HTML no lugar de JSON | `NUNCA_CACHEIA` (service worker) e `NAO_SAO_TELA` (servidor) só conheciam `/api/`. Prefixo novo de API — como `/treino/` — entra **nas duas** |
 
 ---
 
@@ -383,6 +452,11 @@ Resumo; a fonte é `CLAUDE.md` §5 e `docs/adr/`.
   detecta falta nenhuma.
 - Dinheiro em centavos `bigint` (ADR-0009). Quantidade em milésimos. Percentual em
   centésimos de por cento — 5% é `500`.
+- **A rede da loja é HTTP puro** (ADR-0028): nada de API de navegador que só existe
+  em HTTPS ou `localhost`, e `Secure` no cookie só quando a requisição veio por HTTPS.
+- **O treino mora noutro banco** (`erp_pdv_treino`), com as mesmas rotas sob
+  `/treino`, token e cookie próprios, **sem fila e sem gaveta**. O banco confere o
+  próprio nome antes de montar ou esvaziar (ADR-0026).
 
 ---
 
@@ -394,11 +468,19 @@ cp packages/database/.env.example packages/database/.env   # não vem do git
 pnpm db:up          # PostgreSQL 17 na porta 55432 (três bancos)
 pnpm db:deploy      # aplica migrações; `db:migrate` é interativo, ver §3
 pnpm verify         # suíte completa
+pnpm e2e            # o caixa no Chromium, contra o servidor e o banco de verdade
 
 pnpm --filter @erp/server dev   # API   → 3000
 pnpm --filter @erp/web dev      # web   → 5173
 pnpm --filter @erp/pdv dev      # PDV   → 5174
 ```
+
+**O teste no navegador** (`pnpm e2e`) constrói o servidor e a PWA do PDV, sobe o
+servidor de verdade na porta 3999 e recria do zero os bancos `erp_teste_e2e` e
+`erp_teste_e2e_treino` (`DATABASE_URL_E2E` troca o endereço). O Chromium vem do
+Playwright: no contêiner de desenvolvimento ele já está em `/opt/pw-browsers`; noutra
+máquina, `pnpm --filter @erp/e2e exec playwright install chromium`. Quando falha, o
+rastro de cada tela fica em `apps/e2e/test-results/` (`npx playwright show-trace`).
 
 **Se o Docker estiver morto** (acontece após reinício do contêiner):
 
@@ -429,8 +511,11 @@ DATABASE_URL="postgresql://erp:erp_dev_only@localhost:55432/erp_pdv" pnpm db:dep
 
 1. `CLAUDE.md` — diretrizes permanentes. **Prevalece sobre qualquer outra coisa.**
 2. Este arquivo — onde o trabalho parou.
-3. `docs/ARQUITETURA.md` — fonte da verdade técnica.
-4. `docs/adr/README.md` — por que cada decisão foi tomada.
+3. `docs/ENTREGA-V1.md` — o que a V1 entrega, como foi testada e o que falta.
+4. `docs/ARQUITETURA.md` — fonte da verdade técnica.
+5. `docs/adr/README.md` — por que cada decisão foi tomada.
+6. `docs/operacao/` — instalação, primeiros passos, manual do operador, backup e
+   roteiro de usabilidade: o que a loja lê.
 
 > **Manter este arquivo atualizado é parte da etapa 9 do fluxo** (`CLAUDE.md` §3:
 > "Documentar a etapa"). Uma sessão que avança e não atualiza o `ESTADO.md` recria
