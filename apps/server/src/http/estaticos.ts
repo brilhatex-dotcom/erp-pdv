@@ -51,6 +51,18 @@ export function ehCaminhoDeTela(caminho: string): boolean {
   return !NAO_SAO_TELA.some((prefixo) => caminho.startsWith(prefixo));
 }
 
+/**
+ * Arquivo construído que não existe é **404**, nunca a tela.
+ *
+ * Devolver o `index.html` no lugar de um script responde "200 OK" com o conteúdo
+ * errado: a página abre em branco e toda verificação por código de resposta diz
+ * que está tudo certo. Foi assim que a retaguarda chegou ao instalador sem abrir
+ * e sem ninguém perceber.
+ */
+export function ehArquivoConstruido(caminho: string): boolean {
+  return /^(\/retaguarda)?\/assets\//.test(caminho);
+}
+
 export async function registrarTelas(
   servidor: FastifyInstance,
   pastas: PastasDasTelas,
@@ -95,7 +107,11 @@ export async function registrarTelas(
    * interna cai em "não encontrado" — e a PWA nem chega a abrir do cache.
    */
   servidor.setNotFoundHandler((requisicao, resposta) => {
-    if (requisicao.method !== "GET" || !ehCaminhoDeTela(requisicao.url)) {
+    if (
+      requisicao.method !== "GET" ||
+      !ehCaminhoDeTela(requisicao.url) ||
+      ehArquivoConstruido(requisicao.url)
+    ) {
       return resposta.status(404).send({
         erro: { codigo: "NAO_ENCONTRADO", mensagem: "Recurso não encontrado." },
       });

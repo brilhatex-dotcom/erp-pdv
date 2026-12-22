@@ -2,7 +2,11 @@ import tailwind from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+  // Em produção o servidor da loja entrega a retaguarda neste prefixo, e a raiz
+  // é do PDV (`apps/server/src/http/estaticos.ts`). Sem isto o HTML pede
+  // `/assets/...`, que é a pasta do PDV, e a tela abre em branco.
+  base: command === "build" ? "/retaguarda/" : "/",
   plugins: [react(), tailwind()],
   server: {
     port: 5173,
@@ -15,4 +19,4 @@ export default defineConfig({
     },
   },
   build: { outDir: "dist", sourcemap: true },
-});
+}));

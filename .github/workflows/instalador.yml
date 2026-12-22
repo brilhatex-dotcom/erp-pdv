@@ -244,6 +244,12 @@ jobs:
             throw "Faltou no instalador:`n$($faltando -join "`n")"
           }
 
+          # Existir não basta: construída sem o prefixo, a retaguarda pede os
+          # scripts na pasta do PDV e abre em branco, com tudo respondendo 200.
+          if (-not (Select-String -Quiet -SimpleMatch 'src="/retaguarda/assets/' "$conteudo/telas/retaguarda/index.html")) {
+            throw "A retaguarda foi construída sem o prefixo /retaguarda/"
+          }
+
           # O motor de consulta do Prisma é nativo e tem o nome da plataforma no
           # arquivo; conferir por padrão em vez de por nome exato evita quebrar a
           # cada versão do Prisma que renomeia o binário.

@@ -144,6 +144,15 @@ describe("página única", () => {
     expect(resposta.json()).toMatchObject({ erro: { codigo: "NAO_ENCONTRADO" } });
   });
 
+  it("🔑 script que não existe é 404, e não uma página em branco com 200", async () => {
+    for (const caminho of [
+      "/assets/sumiu-a1b2c3d4.js",
+      "/retaguarda/assets/sumiu-a1b2c3d4.js",
+    ]) {
+      expect((await get(caminho)).statusCode).toBe(404);
+    }
+  });
+
   it("método que não é GET não recebe a tela", async () => {
     const resposta = await servidor.inject({ method: "POST", url: "/qualquer-coisa" });
 
