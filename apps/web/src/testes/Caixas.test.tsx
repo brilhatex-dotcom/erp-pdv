@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { diaLocal } from "../periodo.js";
 import { Caixas } from "../telas/Caixas.js";
 
 /**
@@ -140,7 +141,7 @@ describe("período", () => {
   it("🔑 abre no dia de hoje, não no histórico inteiro", async () => {
     // Numa loja com dois anos de operação, o padrão aberto traria centenas de
     // sessões para a tela montar.
-    const hoje = new Date().toISOString().slice(0, 10);
+    const hoje = diaLocal();
     const { urls } = montar([]);
 
     await screen.findByText("Nenhum caixa no período");
@@ -155,11 +156,13 @@ describe("período", () => {
     const usuario = userEvent.setup();
     await usuario.clear(screen.getByLabelText(/^De/));
     await usuario.type(screen.getByLabelText(/^De/), "2026-07-01");
+    await usuario.clear(screen.getByLabelText(/^Até/));
+    await usuario.type(screen.getByLabelText(/^Até/), "2026-07-31");
     await usuario.click(screen.getByRole("button", { name: "Buscar" }));
 
     await screen.findByText("Nenhum caixa no período");
 
-    expect(urls.some((url) => url.includes("de=2026-07-01"))).toBe(true);
+    expect(urls.some((url) => url.includes("de=2026-07-01&ate=2026-07-31"))).toBe(true);
   });
 
   it("falha do servidor vira mensagem, não tela em branco", async () => {

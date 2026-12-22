@@ -52,6 +52,15 @@ export {
   type SituacaoDeSaldo,
 } from "./consultas/estoque.js";
 export {
+  relatorioDeMargem,
+  type RelatorioDeMargem,
+} from "./consultas/relatorioDeMargem.js";
+export {
+  type FiltroRelatorio,
+  relatorioDeVendas,
+  type RelatorioDeVendas,
+} from "./consultas/relatorioDeVendas.js";
+export {
   type FiltroSessoes,
   type SessaoDeCaixa,
   sessoesDeCaixa,

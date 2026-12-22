@@ -15,6 +15,7 @@ import { rotasDeEmpresa } from "./rotas/empresa.js";
 import { rotasDeFinanceiro } from "./rotas/financeiro.js";
 import { rotasDeEstoque } from "./rotas/estoque.js";
 import { rotasDeProdutos } from "./rotas/produtos.js";
+import { rotasDeRelatorios } from "./rotas/relatorios.js";
 import { rotasDeSaude } from "./rotas/saude.js";
 import { rotasDeSincronizacao } from "./rotas/sincronizacao.js";
 import { rotasDeUsuarios } from "./rotas/usuarios.js";
@@ -85,6 +86,7 @@ export async function montarServidor(container: Container): Promise<FastifyInsta
   rotasDeCompras(servidor, container);
   rotasDeEmpresa(servidor, container);
   rotasDeFinanceiro(servidor, container);
+  rotasDeRelatorios(servidor, container);
 
   // Depois das rotas, sempre: o `notFound` das telas responde o que sobrar, e
   // registrá-lo antes engoliria as rotas de API declaradas depois dele.

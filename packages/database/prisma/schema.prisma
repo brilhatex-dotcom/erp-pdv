@@ -309,6 +309,9 @@ model VendaItem {
   desconto        BigInt @default(0)
   /// Centavos — parcela do desconto da venda que coube a este item.
   descontoRateado BigInt @default(0) @map("desconto_rateado")
+  /// Centavos — custo vigente na finalização (ADR-0026). NULL é "não informado",
+  /// e não zero: venda anterior a esta coluna ou produto sem custo conhecido.
+  custoUnitario   BigInt? @map("custo_unitario")
 
   venda   Venda   @relation(fields: [vendaId], references: [id], onDelete: Cascade)
   produto Produto @relation(fields: [produtoId], references: [id])

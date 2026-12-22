@@ -12,6 +12,8 @@ import {
 } from "@erp/ui";
 import { type ReactNode, type SyntheticEvent, useEffect, useRef, useState } from "react";
 
+import { diaLocal } from "../periodo.js";
+
 interface NotaNaLista {
   readonly id: string;
   readonly numero: string;
@@ -325,8 +327,8 @@ function Lancamento({
   const [fornecedorId, setFornecedorId] = useState("");
   const [numero, setNumero] = useState("");
   const [serie, setSerie] = useState("");
-  const [emitidaEm, setEmitidaEm] = useState(hoje());
-  const [recebidaEm, setRecebidaEm] = useState(hoje());
+  const [emitidaEm, setEmitidaEm] = useState(diaLocal());
+  const [recebidaEm, setRecebidaEm] = useState(diaLocal());
   const [totalDeclarado, setTotalDeclarado] = useState("");
   const [observacao, setObservacao] = useState("");
   const [linhas, setLinhas] = useState<readonly LinhaEmDigitacao[]>([]);
@@ -945,13 +947,4 @@ function paraMilesimos(texto: string): string | undefined {
 
   const [inteiro = "0", decimais = ""] = limpo.split(",");
   return (BigInt(inteiro) * 1000n + BigInt(decimais.padEnd(3, "0") || "0")).toString();
-}
-
-/** Data de hoje em `AAAA-MM-DD`, no fuso de quem está digitando. */
-function hoje(): string {
-  const agora = new Date();
-  const mes = String(agora.getMonth() + 1).padStart(2, "0");
-  const dia = String(agora.getDate()).padStart(2, "0");
-
-  return `${String(agora.getFullYear())}-${mes}-${dia}`;
 }

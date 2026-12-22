@@ -51,6 +51,7 @@ export function paraDominio(linha: VendaCompleta): Venda {
           },
           paraDinheiro(item.desconto),
           paraDinheiro(item.descontoRateado),
+          item.custoUnitario === null ? undefined : paraDinheiro(item.custoUnitario),
         ),
       ),
     pagamentos: [...linha.pagamentos]
@@ -98,6 +99,7 @@ export function itensParaLinhas(venda: Venda): ItemLinha[] {
     precoUnitario: item.precoUnitario.centavos,
     desconto: item.desconto.centavos,
     descontoRateado: item.descontoRateado.centavos,
+    custoUnitario: ouNulo(item.custoUnitario?.centavos),
   }));
 }
 

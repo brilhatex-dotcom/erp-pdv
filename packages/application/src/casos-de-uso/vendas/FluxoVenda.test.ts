@@ -4,6 +4,7 @@ import {
   Dinheiro,
   Identificador,
   LAYOUT_BALANCA_PADRAO,
+  MovimentoEstoque,
   Produto,
   Quantidade,
   SessaoCaixa,
@@ -788,5 +789,58 @@ describe("Fluxo de venda — balança com preço embutido", () => {
       expect(resultado.error.codigo).toBe("BALANCA_QUANTIDADE_INDETERMINADA");
       expect(resultado.error.mensagem).toContain("manualmente");
     }
+  });
+});
+
+describe("Custo congelado na venda (ADR-0026)", () => {
+  async function vender(codigo: string) {
+    const venda = (
+      await sistema.iniciarVenda.executar({ estacaoId: ESTACAO, operadorId: OPERADOR })
+    ).unwrap();
+    await sistema.adicionarItem.executar({ vendaId: venda.id, codigo });
+    await sistema.registrarPagamento.executar({
+      vendaId: venda.id,
+      forma: "DINHEIRO",
+      valor: reais("200,00"),
+    });
+    const fechada = await sistema.finalizarVenda.executar({ vendaId: venda.id });
+
+    return fechada.unwrap().venda.itens[0]!;
+  }
+
+  async function comprar(custo: string) {
+    await sistema.estoque.registrar(
+      MovimentoEstoque.criar({
+        id: sistema.geradorId.proximo(),
+        produtoId: REFRI_ID,
+        tipo: "ENTRADA",
+        quantidade: Quantidade.de("10", "UN").unwrap(),
+        origem: { tipo: "COMPRA" },
+        usuarioId: OPERADOR,
+        ocorridoEm: AGORA,
+        custoUnitario: reais(custo),
+      }).unwrap(),
+    );
+  }
+
+  it("🔑 usa o custo médio, e a compra de amanhã não mexe na venda de hoje", async () => {
+    await comprar("7,00");
+    const item = await vender("REF001");
+
+    await comprar("9,00");
+
+    expect(item.custoUnitario?.formatar()).toBe("R$ 7,00");
+  });
+
+  it("sem nota de entrada, vale o custo do cadastro", async () => {
+    const item = await vender("REF001");
+
+    expect(item.custoUnitario?.formatar()).toBe("R$ 6,50");
+  });
+
+  it("🔑 sem custo nenhum a venda fecha, e o custo fica desconhecido — não zero", async () => {
+    const item = await vender("CAR010");
+
+    expect(item.custoUnitario).toBeUndefined();
   });
 });

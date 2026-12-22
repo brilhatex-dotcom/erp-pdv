@@ -35,6 +35,7 @@ export class VendaItem {
   readonly #precoUnitario: Dinheiro;
   #desconto: Dinheiro;
   #descontoRateado: Dinheiro;
+  #custoUnitario: Dinheiro | undefined;
 
   private constructor(numero: number, dados: DadosItemVenda) {
     this.#numero = numero;
@@ -90,10 +91,12 @@ export class VendaItem {
     dados: DadosItemVenda,
     desconto: Dinheiro,
     descontoRateado: Dinheiro,
+    custoUnitario?: Dinheiro,
   ): VendaItem {
     const item = new VendaItem(numero, dados);
     item.#desconto = desconto;
     item.#descontoRateado = descontoRateado;
+    item.#custoUnitario = custoUnitario;
     return item;
   }
 
@@ -127,6 +130,17 @@ export class VendaItem {
   /** Parcela do desconto da venda que coube a este item. */
   get descontoRateado(): Dinheiro {
     return this.#descontoRateado;
+  }
+
+  /**
+   * Quanto a loja pagou por unidade, congelado na finalização (ADR-0026).
+   *
+   * `undefined` significa **não informado** — produto sem nota de entrada e sem
+   * custo no cadastro. Nunca vira zero: custo zero faria a venda parecer 100%
+   * lucro, e o erro que melhora o número é o que ninguém confere.
+   */
+  get custoUnitario(): Dinheiro | undefined {
+    return this.#custoUnitario;
   }
 
   /** Preço × quantidade, antes de qualquer desconto. */
@@ -207,5 +221,15 @@ export class VendaItem {
   /** Define a parcela do desconto da venda. Chamado apenas pelo agregado. */
   definirDescontoRateado(valor: Dinheiro): void {
     this.#descontoRateado = valor;
+  }
+
+  /**
+   * Congela o custo vigente no instante da venda.
+   *
+   * Zero e negativo são descartados: no cadastro e na projeção de estoque, zero
+   * quer dizer "ninguém informou", e guardá-lo aqui o transformaria em fato.
+   */
+  congelarCusto(custo: Dinheiro): void {
+    this.#custoUnitario = custo.ehPositivo() ? custo : undefined;
   }
 }

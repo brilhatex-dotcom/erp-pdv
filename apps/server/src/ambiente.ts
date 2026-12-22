@@ -2,6 +2,15 @@ import { existsSync } from "node:fs";
 
 import { z } from "zod";
 
+function ehFusoConhecido(nome: string): boolean {
+  try {
+    new Intl.DateTimeFormat("pt-BR", { timeZone: nome });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Configuração do servidor, validada na **partida**.
  *
@@ -63,6 +72,19 @@ const esquema = z.object({
    */
   PASTA_PDV: z.string().default(""),
   PASTA_RETAGUARDA: z.string().default(""),
+
+  /**
+   * Fuso da loja, em nome IANA (`America/Sao_Paulo`, `America/Manaus`).
+   *
+   * Decide em que **dia** uma venda cai. O padrão é o da própria máquina, que
+   * fica dentro da loja; a variável existe para quem roda o servidor em outro
+   * lugar, onde o relógio costuma ser UTC. Nome errado derruba a partida em vez
+   * de virar relatório errado.
+   */
+  FUSO_HORARIO: z
+    .string()
+    .default(() => new Intl.DateTimeFormat().resolvedOptions().timeZone)
+    .refine(ehFusoConhecido, "FUSO_HORARIO não é um fuso conhecido"),
 });
 
 export type Ambiente = Readonly<z.infer<typeof esquema>> & {

@@ -47,7 +47,7 @@ export interface SaidaFinalizarVenda {
  * É o caso de uso que costura o sistema, e tudo acontece **numa transação só**:
  *
  * 1. a venda é finalizada (o desconto é rateado entre os itens);
- * 2. cada item gera um movimento de saída de estoque;
+ * 2. cada item guarda o custo vigente e gera um movimento de saída de estoque;
  * 3. o caixa registra os valores por forma de pagamento;
  * 4. o crediário, se houver, vira conta a receber;
  * 5. os eventos vão para a outbox.
@@ -114,6 +114,8 @@ export class FinalizarVenda {
       const finalizada = venda.finalizar(agora);
       if (finalizada.isErr()) return err(finalizada.error);
 
+      await this.#congelarCustos(repositorios, venda);
+
       const baixa = await this.#baixarEstoque(repositorios, venda, agora);
       /* v8 ignore next -- inalcançável: item de venda garante quantidade positiva */
       if (baixa.isErr()) return err(baixa.error);
@@ -147,6 +149,31 @@ export class FinalizarVenda {
 
       return ok({ venda, troco: venda.troco, titulos: titulos.unwrap() });
     });
+  }
+
+  /**
+   * Grava em cada item quanto a mercadoria custou **hoje** (ADR-0026).
+   *
+   * O custo médio do estoque vem primeiro, porque reflete o que foi pago de
+   * fato; o custo do cadastro é o recurso de quem ainda não lança nota de
+   * entrada. Sem nenhum dos dois a venda **segue**: relatório de margem
+   * incompleto é incômodo, balcão parado é prejuízo (princípio 1).
+   */
+  async #congelarCustos(repositorios: Repositorios, venda: Venda): Promise<void> {
+    for (const item of venda.itens) {
+      const { custoMedio } = await repositorios.estoque.saldo(
+        item.produtoId,
+        item.quantidade.unidade.codigo,
+      );
+
+      if (custoMedio.ehPositivo()) {
+        item.congelarCusto(custoMedio);
+        continue;
+      }
+
+      const produto = await repositorios.produtos.porId(item.produtoId);
+      if (produto !== undefined) item.congelarCusto(produto.custo);
+    }
   }
 
   /** Gera um movimento de saída por item vendido. */

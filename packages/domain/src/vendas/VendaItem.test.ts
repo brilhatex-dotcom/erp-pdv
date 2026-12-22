@@ -218,3 +218,30 @@ describe("VendaItem — reconstituição", () => {
     expect(item.descricao).toBe("");
   });
 });
+
+describe("VendaItem — custo congelado", () => {
+  const dados = {
+    produtoId: Identificador.criar("018f3a2b-7c1d-7e4f-8a9b-1c2d3e4f5a6b").unwrap(),
+    descricao: "Pão francês",
+    quantidade: Quantidade.de("1", "UN").unwrap(),
+    precoUnitario: Dinheiro.deCentavos(100n).unwrap(),
+  };
+
+  it("nasce sem custo, porque ele só é conhecido na finalização", () => {
+    expect(VendaItem.criar(1, dados).unwrap().custoUnitario).toBeUndefined();
+  });
+
+  it("guarda o custo informado", () => {
+    const item = VendaItem.criar(1, dados).unwrap();
+    item.congelarCusto(Dinheiro.deCentavos(40n).unwrap());
+
+    expect(item.custoUnitario?.centavos).toBe(40n);
+  });
+
+  it("🔑 zero é 'não informado', e não mercadoria de graça", () => {
+    const item = VendaItem.criar(1, dados).unwrap();
+    item.congelarCusto(Dinheiro.zero());
+
+    expect(item.custoUnitario).toBeUndefined();
+  });
+});
