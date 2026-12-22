@@ -7,3 +7,15 @@ packages:
 # aprovado conscientemente (defesa contra supply chain — CLAUDE.md §1, papel 5).
 onlyBuiltDependencies:
   - esbuild
+
+# Versões forçadas de dependência transitiva com vulnerabilidade **alta** que o
+# pacote de cima ainda não corrigiu. Cada linha é uma dívida: quando o pai
+# atualizar sozinho, a linha sai — mantê-la esquecida prenderia a versão velha.
+#
+# `effect` e `deepmerge-ts` vêm fixados pelo `@prisma/config` 6.19.3, que é o
+# último Prisma 6. O CLI que os usa roda na loja, durante a migração.
+overrides:
+  "brace-expansion@>=4.0.0 <5.0.12": "^5.0.12"
+  "source-map-js@<1.2.2": "^1.2.2"
+  "effect@<=3.22.0": "^3.22.1"
+  "deepmerge-ts@<8.0.0": "^8.0.0"

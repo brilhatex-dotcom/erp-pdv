@@ -13,8 +13,8 @@
     "test:cov": "vitest run --coverage"
   },
   "dependencies": {
-    "prisma": "^6.19.1",
-    "zod": "^4.1.13"
+    "prisma": "^6.19.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@erp/config": "workspace:*",
