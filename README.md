@@ -28,7 +28,8 @@ testado**, o que depende de integração externa e as limitações conhecidas �
 | Cópias de segurança e restauração | ✅ Pronto ([ADR-0027](docs/adr/0027-copias-de-seguranca-da-v1.md)) |
 | Modo treinamento | ✅ Pronto ([ADR-0026](docs/adr/0026-modo-treinamento-em-banco-separado.md)) |
 | Instalador Windows | ⚠️ As versões de agosto foram instaladas e reinstaladas num Windows; **o instalador da V1 ainda não foi gerado nem instalado** (ver [`ESTADO.md`](ESTADO.md) §2.1.1) |
-| Relatórios de vendas e painel | ⬜ Só a conferência dos caixas |
+| Relatórios de vendas e margem | ✅ Pronto, com planilha para o Excel ([ADR-0029](docs/adr/0029-custo-e-devolucao-no-relatorio-de-margem.md)) |
+| Painel (dashboard) | ⬜ Próximo da ordem |
 | Fiscal (NFC-e) | ⬜ Provedor simulado ([ADR-0022](docs/adr/0022-fiscal-fora-do-caminho-critico.md)) — **não serve para a loja operar legalmente** |
 
 ### Para quem vai usar

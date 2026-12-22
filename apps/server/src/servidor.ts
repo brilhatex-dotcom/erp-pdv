@@ -22,6 +22,7 @@ import { rotasDeImagens } from "./rotas/imagens.js";
 import { rotasDoPdv } from "./rotas/pdv.js";
 import { rotasDePosVenda } from "./rotas/posVenda.js";
 import { rotasDeProdutos } from "./rotas/produtos.js";
+import { rotasDeRelatorios } from "./rotas/relatorios.js";
 import { rotasDeSaude } from "./rotas/saude.js";
 import { rotasDeSincronizacao } from "./rotas/sincronizacao.js";
 import { rotasDeTreinamento } from "./rotas/treinamento.js";
@@ -156,4 +157,5 @@ function rotasDaLoja(servidor: FastifyInstance, container: Container): void {
   rotasDeCompras(servidor, container);
   rotasDeEmpresa(servidor, container);
   rotasDeFinanceiro(servidor, container);
+  rotasDeRelatorios(servidor, container);
 }

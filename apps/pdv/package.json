@@ -14,15 +14,15 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@erp/agente-contrato": "workspace:*",
     "@erp/cliente-api": "workspace:*",
+    "@erp/domain": "workspace:*",
+    "@erp/printing": "workspace:*",
     "@erp/ui": "workspace:*",
+    "@erp/utils": "workspace:*",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "@erp/printing": "workspace:*",
-    "zod": "^4.1.13",
-    "@erp/utils": "workspace:*",
-    "@erp/domain": "workspace:*",
-    "@erp/agente-contrato": "workspace:*"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@erp/config": "workspace:*",

@@ -9,6 +9,8 @@ import {
 } from "@erp/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import { diaLocal } from "../periodo.js";
+
 /**
  * Conferência dos caixas — o que o gerente olha no fim do dia.
  *
@@ -55,15 +57,11 @@ type Estado =
   | { readonly fase: "PRONTO"; readonly sessoes: readonly SessaoDeCaixa[] }
   | { readonly fase: "FALHOU"; readonly mensagem: string };
 
-function hojeEmTexto(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
 export function Caixas(): ReactNode {
   const { cliente: api } = useSessao();
   const [estado, setEstado] = useState<Estado>({ fase: "CARREGANDO" });
-  const [de, setDe] = useState(hojeEmTexto);
-  const [ate, setAte] = useState(hojeEmTexto);
+  const [de, setDe] = useState(() => diaLocal());
+  const [ate, setAte] = useState(() => diaLocal());
   const jaCarregou = useRef(false);
 
   async function carregar(inicio: string, fim: string): Promise<void> {

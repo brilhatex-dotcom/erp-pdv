@@ -11,6 +11,8 @@ import {
 } from "@erp/ui";
 import { type ReactNode, type SyntheticEvent, useEffect, useRef, useState } from "react";
 
+import { diaLocal } from "../periodo.js";
+
 /**
  * Contas a receber e a pagar.
  *
@@ -85,7 +87,10 @@ export function Financeiro(): ReactNode {
   async function carregar(tipo: Aba = aba, vencidos = apenasVencidos): Promise<void> {
     setEstado({ fase: "CARREGANDO" });
 
-    const hoje = new Date().toISOString();
+    // O vencimento é gravado ao meio-dia, e "vencido" é o que venceu **antes** de
+    // hoje. Mandar o instante atual listava como atrasada, a partir das 9h, a
+    // conta que ainda vence hoje.
+    const hoje = `${diaLocal()}T00:00:00.000Z`;
     const filtroVencidos = vencidos ? `&vencidosAte=${encodeURIComponent(hoje)}` : "";
 
     try {
@@ -322,18 +327,15 @@ function Situacao({ titulo }: { readonly titulo: TituloDaLista }): ReactNode {
  */
 function diasAte(vencimento: string): number {
   const alvo = new Date(vencimento);
-  const hoje = new Date();
 
   const meiaNoiteAlvo = Date.UTC(
     alvo.getUTCFullYear(),
     alvo.getUTCMonth(),
     alvo.getUTCDate(),
   );
-  const meiaNoiteHoje = Date.UTC(
-    hoje.getUTCFullYear(),
-    hoje.getUTCMonth(),
-    hoje.getUTCDate(),
-  );
+  // O dia do vencimento é o UTC, porque é assim que ele é gravado; o de hoje é o
+  // da parede. Usar UTC nos dois dizia "vence hoje" na noite da véspera.
+  const meiaNoiteHoje = Date.parse(diaLocal());
 
   return Math.round((meiaNoiteAlvo - meiaNoiteHoje) / (24 * 60 * 60 * 1000));
 }

@@ -141,6 +141,25 @@ describe("carregamento do arquivo de configuração", () => {
   });
 });
 
+describe("fuso da loja", () => {
+  const minimo = {
+    DATABASE_URL: "postgresql://localhost/erp",
+    SEGREDO_TOKEN: "x".repeat(32),
+  };
+
+  it("sem configuração, usa o relógio da máquina, que fica dentro da loja", () => {
+    expect(carregarAmbiente(minimo).FUSO_HORARIO).toBe(
+      new Intl.DateTimeFormat().resolvedOptions().timeZone,
+    );
+  });
+
+  it("🔑 nome errado derruba a partida, em vez de virar relatório errado", () => {
+    expect(() =>
+      carregarAmbiente({ ...minimo, FUSO_HORARIO: "America/Brasilia" }),
+    ).toThrow(/FUSO_HORARIO/);
+  });
+});
+
 describe("O banco do treinamento (ADR-0026)", () => {
   const LOJA = "postgresql://erp:senha@localhost:5432/erp_pdv";
 

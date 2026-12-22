@@ -11,6 +11,7 @@ import { z } from "zod";
 import type { Container } from "../composicao/container.js";
 import { exigirAutenticacao, exigirPermissao } from "../http/autenticacao.js";
 import { responderErro } from "../http/erros.js";
+import { consultaPeriodo, interpretarPeriodo } from "../http/periodo.js";
 
 /**
  * Abertura e consulta do caixa da estação.
@@ -49,9 +50,7 @@ const corpoMovimento = z.object({
  * com dois anos de histórico devolveria centenas de sessões para a tela montar,
  * e ninguém abre esta tela querendo 2024.
  */
-const consultaSessoes = z.object({
-  de: z.iso.date().optional(),
-  ate: z.iso.date().optional(),
+const consultaSessoes = consultaPeriodo.extend({
   estacaoId: z.uuid().optional(),
 });
 
@@ -195,11 +194,16 @@ export function rotasDeCaixa(servidor: FastifyInstance, container: Container): v
       const entrada = consultaSessoes.safeParse(requisicao.query);
       if (!entrada.success) return recusar(resposta, "Período inválido.");
 
-      const { de, ate } = intervalo(entrada.data, container.relogio.agora());
+      const periodo = interpretarPeriodo(
+        entrada.data,
+        container.relogio.agora(),
+        container.ambiente.FUSO_HORARIO,
+      );
+      if (periodo === undefined) return recusar(resposta, "Período inválido.");
 
       const sessoes = await sessoesDeCaixa(container.prisma, {
-        de,
-        ate,
+        de: periodo.de,
+        ate: periodo.ate,
         estacaoId: entrada.data.estacaoId,
       });
 
@@ -264,28 +268,6 @@ function apresentar(caixa: {
     quantidadeVendas: caixa.quantidadeVendas,
     abertaEm: caixa.abertaEm.toISOString(),
   };
-}
-
-/**
- * Converte o período pedido em instantes.
- *
- * O fim é **exclusivo e no dia seguinte**: `ate=2026-08-01` precisa incluir as
- * vendas das 23h daquele dia. Comparar com a meia-noite do próprio dia
- * esconderia o expediente inteiro da data que o usuário digitou — o defeito de
- * relatório mais comum que existe.
- */
-function intervalo(
-  pedido: { readonly de?: string | undefined; readonly ate?: string | undefined },
-  agora: Date,
-): { readonly de: Date; readonly ate: Date } {
-  const hoje = agora.toISOString().slice(0, 10);
-
-  const de = new Date(`${pedido.de ?? hoje}T00:00:00.000Z`);
-  const fim = new Date(`${pedido.ate ?? pedido.de ?? hoje}T00:00:00.000Z`);
-
-  fim.setUTCDate(fim.getUTCDate() + 1);
-
-  return { de, ate: fim };
 }
 
 function apresentarMovimento(movimento: {

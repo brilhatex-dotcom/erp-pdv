@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { Container } from "../composicao/container.js";
 import { exigirAutenticacao, exigirPermissao } from "../http/autenticacao.js";
 import { recusar } from "../http/entrada.js";
+import { consultaPeriodo, interpretarPeriodo } from "../http/periodo.js";
 
 /**
  * O que foi feito, por quem e com a liberação de quem.
@@ -13,9 +14,7 @@ import { recusar } from "../http/entrada.js";
  * cancelamentos de cada operador, e quem pode lê-la pode cobrar por eles.
  */
 
-const consulta = z.object({
-  de: z.iso.date().optional(),
-  ate: z.iso.date().optional(),
+const consulta = consultaPeriodo.extend({
   acao: z
     .string()
     .regex(/^[A-Z_]{3,40}$/)
@@ -39,17 +38,21 @@ export function rotasDeAuditoria(servidor: FastifyInstance, container: Container
 
       // O padrão é **hoje**: ninguém abre a auditoria querendo o ano inteiro,
       // e a consulta sem filtro numa loja com dois anos de uso seria lenta.
-      const hoje = container.relogio.agora().toISOString().slice(0, 10);
-      const de = new Date(`${entrada.data.de ?? hoje}T00:00:00.000Z`);
-      const ate = new Date(
-        `${entrada.data.ate ?? entrada.data.de ?? hoje}T00:00:00.000Z`,
+      const periodo = interpretarPeriodo(
+        entrada.data,
+        container.relogio.agora(),
+        container.ambiente.FUSO_HORARIO,
       );
-      // Fim exclusivo e no dia seguinte: `ate=2026-08-01` inclui as 23h do dia.
-      ate.setUTCDate(ate.getUTCDate() + 1);
+      if (periodo === undefined) {
+        return recusar(
+          resposta,
+          "Confira as datas: a primeira vem antes da última, e o limite é um ano.",
+        );
+      }
 
       const registros = await registrosDeAuditoria(container.prisma, {
-        de,
-        ate,
+        de: periodo.de,
+        ate: periodo.ate,
         acao: entrada.data.acao,
         usuarioId: entrada.data.usuarioId,
         limite: entrada.data.limite,

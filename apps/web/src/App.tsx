@@ -18,6 +18,7 @@ import { Fornecedores } from "./telas/Fornecedores.js";
 import { Login } from "./telas/Login.js";
 import { PrimeiroAcesso } from "./telas/PrimeiroAcesso.js";
 import { Produtos } from "./telas/Produtos.js";
+import { Relatorios } from "./telas/Relatorios.js";
 import { Usuarios } from "./telas/Usuarios.js";
 
 /**
@@ -105,6 +106,7 @@ const SECOES = [
   { chave: "CATEGORIAS", rotulo: "Categorias", permissao: "categoria:gerenciar" },
   { chave: "USUARIOS", rotulo: "Usuários", permissao: "usuario:criar" },
   { chave: "CAIXAS", rotulo: "Caixas", permissao: "relatorio:vendas" },
+  { chave: "RELATORIOS", rotulo: "Relatórios", permissao: "relatorio:vendas" },
   { chave: "FINANCEIRO", rotulo: "Financeiro", permissao: "financeiro:ver" },
   // Sem permissão declarada: todo mundo consulta o cabeçalho da loja, que sai
   // impresso em cada cupom. Só o `PUT` exige `config:empresa`, no servidor.
@@ -129,7 +131,10 @@ function Retaguarda(): ReactNode {
     <div className="min-h-screen">
       <header className="border-b border-borda bg-papel">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <nav className="flex items-center gap-2" aria-label="Seções da retaguarda">
+          <nav
+            className="flex flex-wrap items-center gap-2"
+            aria-label="Seções da retaguarda"
+          >
             {visiveis.map((atual) => (
               <Botao
                 key={atual.chave}
@@ -182,6 +187,8 @@ function Conteudo({ secao }: { readonly secao: Secao }): ReactNode {
       return <Usuarios />;
     case "CAIXAS":
       return <Caixas />;
+    case "RELATORIOS":
+      return <Relatorios />;
     case "FINANCEIRO":
       return <Financeiro />;
     case "EMPRESA":

@@ -2,6 +2,8 @@ import { mensagemDe, useSessao } from "@erp/cliente-api";
 import { Botao, CampoSelecao, CampoTexto, Carregando, ErroDeTela, Vazio } from "@erp/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import { diaLocal } from "../periodo.js";
+
 /**
  * Quem fez o quê: cancelamentos, descontos, itens tirados, sangrias, preços,
  * estoque e configuração.
@@ -51,17 +53,10 @@ type Estado =
   | { readonly fase: "PRONTO"; readonly registros: readonly Registro[] }
   | { readonly fase: "FALHOU"; readonly mensagem: string };
 
-/** A data de hoje no relógio da loja — e não no de Greenwich. */
-export function hojeNaLoja(agora = new Date()): string {
-  return new Date(agora.getTime() - agora.getTimezoneOffset() * 60_000)
-    .toISOString()
-    .slice(0, 10);
-}
-
 export function Auditoria(): ReactNode {
   const { cliente: api } = useSessao();
-  const [de, setDe] = useState(hojeNaLoja());
-  const [ate, setAte] = useState(hojeNaLoja());
+  const [de, setDe] = useState(diaLocal());
+  const [ate, setAte] = useState(diaLocal());
   const [acao, setAcao] = useState("");
   const [estado, setEstado] = useState<Estado>({ fase: "CARREGANDO" });
   const jaCarregou = useRef(false);

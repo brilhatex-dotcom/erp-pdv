@@ -19,7 +19,7 @@
     "@erp/domain": "workspace:*",
     "@erp/printing": "workspace:*",
     "@erp/utils": "workspace:*",
-    "zod": "^4.1.13"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@erp/config": "workspace:*",

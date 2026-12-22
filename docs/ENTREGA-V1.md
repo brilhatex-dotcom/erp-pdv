@@ -62,7 +62,7 @@
 | Devoluções, inclusive parciais | ✅ Pelo supervisor, para o estoque ou como perda, com reembolso por forma |
 | Clientes, fornecedores, fiado | ✅ |
 | Despesas | ✅ Contas a pagar no Financeiro, com baixa parcial, estorno e parcelas |
-| Relatórios | ⚠️ Conferência dos caixas por período, saldos e extrato de estoque, contas a receber e a pagar, auditoria. ⬜ Vendas por período, por produto e margem |
+| Relatórios | ⚠️ Conferência dos caixas por período, saldos e extrato de estoque, contas a receber e a pagar, auditoria. Vendas por período, por produto e margem **entraram depois**, em 22/12/2026 |
 
 ### Segurança dos dados
 
@@ -157,7 +157,7 @@ O CI repete tudo a cada envio, com PostgreSQL 17 — a versão que vai na loja.
 
 | Limitação | Consequência | Contorno até resolver |
 |---|---|---|
-| Relatórios de vendas (por período, produto, margem) e painel | O dono não vê a venda do mês numa tela | Conferência dos caixas por período |
+| Painel (dashboard) | O dono abre Relatórios para ver o dia | Retaguarda → Relatórios |
 | Alerta de estoque mínimo | Ninguém é avisado do que está acabando | Estoque → saldos zerados e negativos |
 | Cópia externa automática e PITR | Proteção contra roubo e incêndio depende do pendrive semanal | Rotina combinada na implantação (`BACKUP.md`) |
 | Agente Local ativo na instalação | O instalador copia, mas não registra nem inicia o Agente: comprovante pelo navegador, gaveta sem abertura automática, nenhuma venda sem servidor | Impressora com a gaveta ligada ao driver do Windows; servidor sempre no ar |

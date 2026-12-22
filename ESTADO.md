@@ -3,7 +3,7 @@
 > **Leia este arquivo primeiro.** Ele existe para que qualquer sessão nova de
 > desenvolvimento continue de onde a anterior parou, sem reimplementar o que já existe.
 >
-> Última atualização: **17/10/2026** · Ramo de referência: **`main`**
+> Última atualização: **22/12/2026** · Ramo de referência: **`main`**
 >
 > ⚠️ **Há trabalho vivo fora de `main`.** Confira a §0.1 antes de começar qualquer coisa
 > que toque o PDV, a impressão ou a contingência offline.
@@ -42,10 +42,15 @@ git branch -r                       # o que existe
 git log --oneline origin/main..origin/<branch>   # o que ela tem a mais
 ```
 
-| Branch | Situação em 17/10/2026 | O que ela mexe |
+| Branch | Situação em 22/12/2026 | O que ela mexe |
 |---|---|---|
-| `claude/jolly-planck-c0ues8` | **Aguardando PR e merge** | A V1 do balcão: configuração da loja por segmento (padaria, mercadinho, frutaria, misto), venda por peso e pela etiqueta da balança, pagamento misto e troco, desconto com alçada e liberação do supervisor, venda guardada, cancelamento e devolução com motivo e responsável, sangria e suprimento na tela do caixa, comprovante não fiscal 58/80 mm, auditoria, **cópias de segurança** (ADR-0027) e **modo treinamento** num segundo banco (ADR-0026). Migrações `balcao_completo` e `backup_agenda`, com reversão testada. Os cenários pedidos estão validados pela API e no navegador (`pnpm e2e`). **Ainda falta**: o manual do operador |
-| `claude/projeto-andamento-47iofe` | Aguardando merge — **já contida em `claude/jolly-planck-c0ues8`** | Correções do `instalador.yml` achadas nas instalações reais de 02/08/2026 (NSIS, migração pelo CLI embarcado, `initdb` fora de `Program Files`, serviço do NSSM, retaguarda com os próprios assets, parar serviços antes de reinstalar). O merge da branch da V1 leva os 7 commits; depois, apague as duas e esvazie esta tabela |
+| `claude/busy-knuth-nhll3x` | Aguardando merge (PR 15) | Relatórios (módulo 13), dia no fuso da loja, dependências. Já está por cima da V1. Ao mesclar, apague-a e esvazie esta tabela |
+
+> `claude/jolly-planck-c0ues8` (a V1 do balcão) entrou na `main` em 22/12/2026, pelo
+> PR 16, depois de **dois meses parada**. Nesse intervalo outra sessão partiu da
+> `main` e refez três correções que ela já tinha. `git branch -r` teria mostrado —
+> o comando acima não é formalidade. Ela e `claude/projeto-andamento-47iofe` podem ser
+> apagadas.
 
 > Já mescladas e apagadas: `claude/gestao-de-usuarios`, `claude/cadastro-de-empresa`,
 > `claude/agente-local`, `claude/pwa-e-quiosque`, `claude/financeiro` e
@@ -90,21 +95,23 @@ movimentação é o pior de resolver.
 | Contrato tela ↔ Agente | ✅ Tipos e cliente HTTP compartilhados | `packages/agente-contrato/` |
 | **Contingência offline do PDV** | ✅ Completa, da fila à tela | `apps/pdv/src/principal/`, `vendaComQueda.ts` |
 | **Caixa — abertura e fechamento** | ✅ Completo, com contagem às cegas. Sangria e suprimento pela tela do caixa, com liberação do supervisor | `casos-de-uso/caixa/`, `rotas/caixa.ts`, `telas/Abertura.tsx`, `telas/Fechamento.tsx`, `componentes/ModalMovimento.tsx` |
-| **Configuração da loja** | ✅ Segmento, recursos, venda sem estoque, comprovante, balança e logotipo — ponta a ponta *(ramo `claude/jolly-planck-c0ues8`)* | `domain/configuracao/`, `rotas/configuracao.ts`, `telas/Configuracao.tsx` |
-| **Balcão da V1** | ✅ Peso, pagamento misto, troco, desconto autorizado, venda guardada, cancelamento e devolução *(mesmo ramo)* | `apps/pdv/src/telas/TelaDeVenda.tsx`, `casos-de-uso/vendas/` |
-| **Auditoria** | ✅ Quem pediu, quem liberou, o quê — na retaguarda *(mesmo ramo)* | `auditoria/`, `rotas/auditoria.ts`, `telas/Auditoria.tsx` |
-| **Cópias de segurança** | ✅ De hora em hora e no fechamento, toda cópia provada por restauração, retenção GFS, restauração pela retaguarda (ADR-0027) *(mesmo ramo)* | `casos-de-uso/backup/`, `database/src/backup/`, `rotas/copias.ts`, `telas/CopiasDeSeguranca.tsx`, `docs/operacao/BACKUP.md` |
-| **Modo treinamento** | ✅ Segundo banco (`erp_pdv_treino`), as mesmas rotas sob `/treino`, loja de demonstração montada sozinha, "Treinar" na entrada do caixa, recomeçar pelo menu. Sem fila, sem gaveta, token e cookie próprios (ADR-0026) *(mesmo ramo)* | `casos-de-uso/treinamento/`, `database/src/treinamento/`, `rotas/treinamento.ts`, `apps/pdv/src/modo.tsx` |
+| **Configuração da loja** | ✅ Segmento, recursos, venda sem estoque, comprovante, balança e logotipo — ponta a ponta | `domain/configuracao/`, `rotas/configuracao.ts`, `telas/Configuracao.tsx` |
+| **Balcão da V1** | ✅ Peso, pagamento misto, troco, desconto autorizado, venda guardada, cancelamento e devolução | `apps/pdv/src/telas/TelaDeVenda.tsx`, `casos-de-uso/vendas/` |
+| **Auditoria** | ✅ Quem pediu, quem liberou, o quê — na retaguarda | `auditoria/`, `rotas/auditoria.ts`, `telas/Auditoria.tsx` |
+| **Cópias de segurança** | ✅ De hora em hora e no fechamento, toda cópia provada por restauração, retenção GFS, restauração pela retaguarda (ADR-0027) | `casos-de-uso/backup/`, `database/src/backup/`, `rotas/copias.ts`, `telas/CopiasDeSeguranca.tsx`, `docs/operacao/BACKUP.md` |
+| **Modo treinamento** | ✅ Segundo banco (`erp_pdv_treino`), as mesmas rotas sob `/treino`, loja de demonstração montada sozinha, "Treinar" na entrada do caixa, recomeçar pelo menu. Sem fila, sem gaveta, token e cookie próprios (ADR-0026) | `casos-de-uso/treinamento/`, `database/src/treinamento/`, `rotas/treinamento.ts`, `apps/pdv/src/modo.tsx` |
 | Conferência dos caixas na retaguarda | ✅ Lista com divergência por sessão | `consultas/sessoesDeCaixa.ts`, `apps/web/src/telas/Caixas.tsx` |
-| **Cenários de aceitação da V1** | ✅ Os 13 cenários do pedido do produto e os 3 exemplos de conferência, pela API contra o PostgreSQL real *(mesmo ramo)* | `apps/server/src/testes/Aceitacao.test.ts` |
-| **Teste no navegador (E2E)** | ✅ Um dia de caixa no Chromium — os 3 exemplos, peso, fechamento às cegas — e o treino sem rastro na loja. Job próprio no CI *(mesmo ramo)* | `apps/e2e/`, `pnpm e2e` |
+| **Cenários de aceitação da V1** | ✅ Os 13 cenários do pedido do produto e os 3 exemplos de conferência, pela API contra o PostgreSQL real | `apps/server/src/testes/Aceitacao.test.ts` |
+| **Teste no navegador (E2E)** | ✅ Um dia de caixa no Chromium — os 3 exemplos, peso, fechamento às cegas — e o treino sem rastro na loja. Job próprio no CI | `apps/e2e/`, `pnpm e2e` |
 | **PWA do PDV** | ✅ Manifesto, ícones e service worker — a tela abre com o servidor da loja fora do ar | `apps/pdv/public/`, `apps/pdv/src/sw/` |
 | **Casca de quiosque** | ✅ Electron opcional, tela cheia, **sem lógica** (ADR-0023) | `apps/quiosque/` |
 | **Financeiro — contas a receber e a pagar** | ✅ Completo, ponta a ponta. O crediário da venda vira título na mesma transação (ADR-0025) | `domain/financeiro/`, `casos-de-uso/financeiro/`, `rotas/financeiro.ts`, `telas/Financeiro.tsx` |
+| **Relatórios — vendas e margem** | ✅ Completo, ponta a ponta. Por dia, forma, operador, categoria e produto, com planilha para o Excel. Já sem as devoluções; margem com custo congelado (ADR-0029) | `consultas/relatorioDe*.ts`, `rotas/relatorios.ts`, `telas/Relatorios.tsx` |
+| **Dia da loja** | ✅ Período de relatório, caixa e vencimento no fuso da loja (`FUSO_HORARIO`, padrão: o da máquina) | `apps/server/src/http/periodo.ts`, `apps/web/src/periodo.ts` |
 | **Servidor entrega as telas** | ✅ PDV na raiz, retaguarda em `/retaguarda`. **É o que faz o service worker registrar** | `apps/server/src/http/estaticos.ts` |
 | **Instalador Windows** | ⚠️ Instalado e reinstalado num Windows em 02/08/2026 (defeitos achados, corrigidos). **O instalador da V1 ainda não foi gerado nem instalado**, e ele não ativa o Agente Local — ver §2.1.1 | `apps/instalador/`, `.github/workflows/instalador.yml` |
 
-**3.649 testes passando** no ramo `claude/jolly-planck-c0ues8` (18/10/2026), e mais **10 no navegador** (`pnpm e2e`). Todos os portões do `CLAUDE.md` §7 verdes — o de E2E para venda completa e fechamento de caixa; o de emissão fiscal espera o fiscal.
+**3.715 testes passando**, e mais **10 no navegador** (`pnpm e2e`). Todos os portões do `CLAUDE.md` §7 verdes — o de E2E para venda completa e fechamento de caixa; o de emissão fiscal espera o fiscal.
 O grafo de dependências está **sem nenhum órfão**.
 
 Verificação completa em um comando:
@@ -175,8 +182,11 @@ roda em `windows-latest` e é ali que a prova acontece — mas ele dispara **só
 manualmente ou em tag `v*`**, para não gastar minuto de runner Windows a cada
 commit.
 
+> 🔴 **Não use nenhum `.exe` de agosto.** Nenhum tem a V1, e o do run 30746227226 abre
+> a retaguarda **em branco**. Gere outro a partir da `main`.
+
 **O que as instalações reais de 02/08/2026 acharam** (cada item virou um commit,
-todos já em `claude/jolly-planck-c0ues8`):
+todos já na `main`):
 
 | Commit | Achado numa máquina Windows de verdade |
 |---|---|
@@ -193,8 +203,8 @@ origem** — o 2º computador, por `http://NOME:3000` — foi achado em 18/10/20
 
 **O próximo passo é:**
 
-1. gerar o instalador desta branch: Actions → **Instalador Windows** → *Run
-   workflow* → escolher a branch e a versão; baixar o artefato `instalador-windows`
+1. gerar o instalador da `main`: Actions → **Instalador Windows** → *Run
+   workflow* → escolher `main` e a versão; baixar o artefato `instalador-windows`
    (vale 30 dias — o de agosto já expirou e **não tem a V1**);
 2. instalar num Windows **de teste**, não numa loja;
 3. seguir `docs/operacao/PRIMEIROS-PASSOS.md` e, depois, o roteiro de usabilidade.
@@ -210,7 +220,8 @@ origem** — o 2º computador, por `http://NOME:3000` — foi achado em 18/10/20
 4. um **segundo computador** na rede entra, mantém a sessão e vende (ADR-0028);
 5. a impressão do comprovante pelo navegador numa impressora térmica de verdade.
 
-Depois disso, o próximo módulo da ordem é **Relatórios (13)**.
+O próximo módulo da ordem é o **Dashboard (14)**. As consultas de Relatórios já
+trazem quase tudo o que ele precisa mostrar.
 
 > ✅ **O servidor da loja serve a PWA** (`apps/server/src/http/estaticos.ts`): PDV na
 > raiz, retaguarda em `/retaguarda`, e o service worker registra porque a origem é a
@@ -232,7 +243,7 @@ Depois disso, o próximo módulo da ordem é **Relatórios (13)**.
 | 10 | PDV | ✅ A V1 do balcão completa, PWA servida pelo servidor da loja, modo treinamento — e testada no navegador (`pnpm e2e`) |
 | 11 | Caixa | ✅ Abertura, fechamento, conferência, sangria e suprimento |
 | 12 | Financeiro | ✅ Contas a receber e a pagar, baixa parcial, estorno, parcelamento, adiamento e cancelamento. **Falta a conciliação bancária** — ver §2.4 |
-| 13 | Relatórios | ⚠️ Conferência dos caixas, saldos e extrato de estoque, contas a receber e a pagar, auditoria. **Faltam** vendas por período e por produto, e margem |
+| 13 | Relatórios | ✅ Vendas e margem por período, conferência de caixa e planilha para o Excel. **Faltam** curva ABC, giro de estoque e DRE — ver §2.4 |
 | 14 | **Dashboard** | ⬜ Nada existe |
 | 15 | **Backup** | ✅ Camada local completa (ADR-0027). **Faltam** a cópia externa automática e cifrada e o PITR — decisão de custo pendente |
 | 16 | Instalação | ⚠️ NSIS, PostgreSQL embarcado, dois serviços, firewall e verificação de saúde. Instalado e reinstalado num Windows em 02/08/2026; **a V1 ainda não foi instalada** — ver §2.1.1 |
@@ -251,8 +262,23 @@ não para uma loja operar legalmente.** Quem vender o produto precisa saber diss
 
 ### 2.4 Dívidas conhecidas, pequenas e nomeadas
 
-- ~~Sangria e suprimento não têm tela~~ ✅ **Resolvido** no ramo
-  `claude/jolly-planck-c0ues8`: o menu do caixa abre `ModalMovimento`, com a
+- **Venda offline entra no dia em que sincronizou, não no dia em que foi feita.**
+  A estação manda `registradaEm`, a rota valida e **ignora**: a venda recebe a hora
+  do servidor. Só aparece quando a loja sincroniza depois da meia-noite, e aí o
+  relatório dos dois dias sai errado. Corrigir exige decidir até onde confiar no
+  relógio da estação (`ARQUITETURA.md` §11.5) — é ADR.
+- **Crediário vendido depois das 21h vence um dia depois.** O vencimento soma dias
+  ao instante em UTC. Erra a favor do cliente, e corrigir passa por levar o fuso
+  até `planoDeParcelas`, no domínio.
+- **Relatórios que faltam:** curva ABC, giro de estoque e DRE. Os dois primeiros
+  saem dos dados que já existem; o DRE depende de classificar as contas a pagar.
+- **Quatro versões forçadas em `pnpm-workspace.yaml`** (`overrides`), por
+  vulnerabilidade alta. Duas vêm do Prisma 6, que não terá correção: o destino é
+  migrar para o Prisma 7. Sobram 4 avisos **moderados** em `glob` e `minimatch`, via
+  `@fastify/static`.
+- **`disableRequestLogging` do Fastify está obsoleto** e escreve um aviso na
+  partida. Sai no Fastify 6; trocar por `logController` antes de atualizar.
+- ~~Sangria e suprimento não têm tela~~ ✅ **Resolvido**: o menu do caixa abre `ModalMovimento`, com a
   liberação do supervisor quando a rota devolve `AUTORIZACAO_NECESSARIA`.
 - ~~`sessoes_caixa.operador_id` não tem FK~~ ✅ **Resolvido** na migração
   `balcao_completo`, como `NOT VALID`: vale para toda linha nova, e as antigas
@@ -298,8 +324,8 @@ não para uma loja operar legalmente.** Quem vender o produto precisa saber diss
 - **O segredo do Agente vem de `VITE_SEGREDO_AGENTE` no build da PWA.** É
   provisório e está marcado como tal em `balcao.ts`: o certo é o servidor da loja
   entregá-lo junto com a sessão, para não viajar dentro de um bundle público.
-- ~~Cancelar a venda não cancela os títulos dela~~ ✅ **Resolvido** no ramo
-  `claude/jolly-planck-c0ues8`: `CancelarVenda` alcança
+- ~~Cancelar a venda não cancela os títulos dela~~ ✅ **Resolvido**:
+  `CancelarVenda` alcança
   `titulos.porDocumento(vendaId)` na mesma transação.
 - **Conciliação bancária não existe.** A permissão `financeiro:conciliar` está
   definida e **não é usada por nada**, como `estoque:inventario` e
@@ -387,6 +413,8 @@ Cada item abaixo custou tempo real. Estão aqui para não custar duas vezes.
 | **Formulário grande digitado tecla a tecla estoura o CI** | Verde local, `Test timed out in 5000ms` no runner — e o estouro **contamina os casos seguintes**, que falham com valor de outro teste | `userEvent.type` re-renderiza o formulário a cada caractere. Em tela com mais de dez campos, preencha com `fireEvent.change` e guarde o teclado para o campo que o caso investiga (máscara, atalho). O sintoma enganoso é o teste **vizinho** falhando |
 | **Componente de design system criado duas vezes** | Conflito `add/add` no merge, com duas APIs para a mesma coisa | Em 01/08/2026 duas sessões criaram `CampoSelecao` — uma com `value`/`onChange`, outra com `valor`/`aoMudar`. Antes de criar componente em `packages/ui`, rode `git log origin/main --oneline -20` e `ls packages/ui/src/componentes`. Quem chega depois **adota o que está em `main`** e estende, em vez de defender o seu |
 | **`corpos[0]` capturando a chamada errada** | Teste "não chamou nada" falha sem motivo aparente | `ProvedorSessao` consulta `/api/acesso/eu` ao montar. Filtre o dublê de `fetch` pela rota que interessa |
+| **"Hoje" em UTC** | Depois das 21h a tela de Caixas abria em **amanhã**, vazia, na hora do fechamento | `toISOString().slice(0, 10)` é o dia de Greenwich. No servidor, `http/periodo.ts`; na tela, `diaLocal()`. Teste que não falseia a hora para as 22h30 nunca vê isto |
+| **200 com o conteúdo errado** | Retaguarda em branco com toda verificação verde | O servidor devolvia `index.html` no lugar do script que faltava. Tela construída se confere **abrindo num navegador**, não por código de resposta |
 | **403 confundido com 401** | Cliente tenta renovar token e joga o operador no login | Sem token é **401**; sem alçada é **403**. Trocar faz o operador achar que a sessão caiu |
 | **Dublê em memória escondendo o efeito no disco** | Restauração pela API falhando com `could not open input file` | A cópia "de antes de restaurar", feita na mesma hora, disparava a retenção, que apagava a cópia que ia ser restaurada. Os 70 testes com dublê passavam: a ferramenta falsa não confere se o arquivo existe. Só o teste ponta a ponta com `pg_dump` de verdade pegou. **Fluxo que mexe em arquivo tem ao menos um teste com o disco e a ferramenta reais** |
 | **`pg_dump` mais velho que o servidor** | `server version mismatch`, e nenhuma cópia sai | O `pg_dump` recusa servidor de versão mais nova. O instalador aponta `PASTA_BINARIOS_POSTGRES` para os que embarca; o CI instala o cliente 17 do repositório oficial |

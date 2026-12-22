@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../App.js";
-import { hojeNaLoja } from "../telas/Auditoria.js";
+import { diaLocal } from "../periodo.js";
 import { formatarTamanho, haQuantoTempo } from "../telas/CopiasDeSeguranca.js";
 
 /**
@@ -573,8 +573,8 @@ describe("auditoria", () => {
     const consulta = chamadas.find(
       (chamada) => chamada.caminho === "/api/auditoria",
     )?.consulta;
-    expect(consulta?.get("de")).toBe(hojeNaLoja());
-    expect(consulta?.get("ate")).toBe(hojeNaLoja());
+    expect(consulta?.get("de")).toBe(diaLocal());
+    expect(consulta?.get("ate")).toBe(diaLocal());
     expect(consulta?.has("acao")).toBe(false);
   });
 
@@ -629,10 +629,6 @@ describe("auditoria", () => {
 
     await screen.findByRole("button", { name: "Produtos" });
     expect(screen.queryByRole("button", { name: "Auditoria" })).not.toBeInTheDocument();
-  });
-
-  it("hoje na loja é a data do relógio local, no formato do campo", () => {
-    expect(hojeNaLoja(new Date("2026-10-17T15:00:00.000Z"))).toMatch(/^2026-10-1[67]$/);
   });
 });
 

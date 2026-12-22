@@ -135,7 +135,11 @@ jobs:
   # a falha dele diz "a tela não fecha o dia", não "algum teste falhou".
   ponta-a-ponta:
     name: Ponta a ponta (navegador)
-    runs-on: ubuntu-latest
+    # Versão fixa, e não `latest`: o Playwright só instala o navegador nos
+    # sistemas que ele conhece. Em 12/2026 o `latest` virou Ubuntu 26.04 e este
+    # job parou sem que nada no repositório tivesse mudado. Suba junto com o
+    # `@playwright/test`.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     services:

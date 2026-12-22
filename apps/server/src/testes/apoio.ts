@@ -67,6 +67,9 @@ export async function montarServidorDeTeste(
     // O limite continua valendo em produção e tem teste próprio — travá-lo aqui
     // só mediria a velocidade do Vitest.
     LIMITE_LOGIN_MINUTO: "1000",
+    // Fixo, para a suíte dar o mesmo resultado em qualquer máquina e hora. Quem
+    // testa a virada do dia sobrescreve com um fuso do Brasil.
+    FUSO_HORARIO: "UTC",
     ...sobrescritas,
   });
 

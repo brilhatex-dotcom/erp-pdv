@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { Container } from "../composicao/container.js";
 import { exigirAutenticacao, exigirPermissao } from "../http/autenticacao.js";
 import { responderErro } from "../http/erros.js";
+import { meioDiaCivil } from "../http/periodo.js";
 
 /**
  * Contas a receber e a pagar.
@@ -68,6 +69,10 @@ const consultaTitulos = z.object({
 export function rotasDeFinanceiro(servidor: FastifyInstance, container: Container): void {
   const autenticado = exigirAutenticacao(container);
 
+  /** O dia da loja, na mesma convenção com que o vencimento é gravado. */
+  const hoje = (): Date =>
+    meioDiaCivil(container.relogio.agora(), container.ambiente.FUSO_HORARIO);
+
   const protegida = (permissao: Parameters<typeof exigirPermissao>[1]) => ({
     preHandler: [autenticado, exigirPermissao(container, permissao)],
   });
@@ -96,7 +101,7 @@ export function rotasDeFinanceiro(servidor: FastifyInstance, container: Containe
         limite: consulta.data.limite,
       });
 
-      const agora = container.relogio.agora();
+      const agora = hoje();
 
       return resposta.send({ itens: achados.map((titulo) => apresentar(titulo, agora)) });
     },
@@ -112,7 +117,7 @@ export function rotasDeFinanceiro(servidor: FastifyInstance, container: Containe
       const titulo = await container.leitura.titulos.porId(id);
       if (titulo === undefined) return naoEncontrado(resposta);
 
-      return resposta.send(apresentar(titulo, container.relogio.agora(), true));
+      return resposta.send(apresentar(titulo, hoje(), true));
     },
   );
 
@@ -139,7 +144,7 @@ export function rotasDeFinanceiro(servidor: FastifyInstance, container: Containe
 
       if (resultado.isErr()) return responderErro(resposta, resultado.error);
 
-      const agora = container.relogio.agora();
+      const agora = hoje();
 
       return resposta
         .status(201)
@@ -171,9 +176,7 @@ export function rotasDeFinanceiro(servidor: FastifyInstance, container: Containe
 
       if (resultado.isErr()) return responderErro(resposta, resultado.error);
 
-      return resposta.send(
-        apresentar(resultado.unwrap(), container.relogio.agora(), true),
-      );
+      return resposta.send(apresentar(resultado.unwrap(), hoje(), true));
     },
   );
 
@@ -206,9 +209,7 @@ export function rotasDeFinanceiro(servidor: FastifyInstance, container: Containe
 
       if (resultado.isErr()) return responderErro(resposta, resultado.error);
 
-      return resposta.send(
-        apresentar(resultado.unwrap(), container.relogio.agora(), true),
-      );
+      return resposta.send(apresentar(resultado.unwrap(), hoje(), true));
     },
   );
 
@@ -230,7 +231,7 @@ export function rotasDeFinanceiro(servidor: FastifyInstance, container: Containe
 
       if (resultado.isErr()) return responderErro(resposta, resultado.error);
 
-      return resposta.send(apresentar(resultado.unwrap(), container.relogio.agora()));
+      return resposta.send(apresentar(resultado.unwrap(), hoje()));
     },
   );
 
@@ -251,7 +252,7 @@ export function rotasDeFinanceiro(servidor: FastifyInstance, container: Containe
 
       if (resultado.isErr()) return responderErro(resposta, resultado.error);
 
-      return resposta.send(apresentar(resultado.unwrap(), container.relogio.agora()));
+      return resposta.send(apresentar(resultado.unwrap(), hoje()));
     },
   );
 
@@ -283,7 +284,7 @@ export function rotasDeFinanceiro(servidor: FastifyInstance, container: Containe
         tipo,
       );
 
-      const agora = container.relogio.agora();
+      const agora = hoje();
 
       const total = titulos.reduce((soma, titulo) => soma + titulo.saldo.centavos, 0n);
       const vencido = titulos

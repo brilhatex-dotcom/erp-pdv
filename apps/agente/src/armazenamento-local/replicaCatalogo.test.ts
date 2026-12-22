@@ -260,13 +260,22 @@ describe("Volume", () => {
 
     const medir = (replica: ReplicaCatalogo, codigo: string) => {
       const inicio = performance.now();
-      for (let i = 0; i < 10_000; i += 1) replica.porCodigo(codigo);
+      for (let i = 0; i < 1_000; i += 1) replica.porCodigo(codigo);
 
       return performance.now() - inicio;
     };
 
-    const noGrande = medir(grande, "7890000049999");
-    const noPequeno = medir(pequeno, "7890000000009");
+    // O menor de várias rodadas alternadas, e não uma medição só. Pausa do
+    // coletor ou do sistema só **acrescenta** tempo, então o mínimo é o que mais
+    // se aproxima do custo real. Com uma medida única, a primeira ainda pagava a
+    // compilação do código sozinha, e o CI reprovou assim um `Map` correto.
+    let noGrande = Number.POSITIVE_INFINITY;
+    let noPequeno = Number.POSITIVE_INFINITY;
+
+    for (let rodada = 0; rodada < 7; rodada += 1) {
+      noGrande = Math.min(noGrande, medir(grande, "7890000049999"));
+      noPequeno = Math.min(noPequeno, medir(pequeno, "7890000000009"));
+    }
 
     // Vinte vezes é folga enorme para ruído de medição e continua reprovando
     // qualquer coisa que cresça com o tamanho do catálogo.
