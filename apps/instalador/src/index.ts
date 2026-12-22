@@ -1,14 +1,17 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
-import { join } from "node:path";
+import path, { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
   argumentosDaConsultaDeBanco,
+  NOME_DO_BANCO,
+  NOME_DO_BANCO_DE_TREINO,
   argumentosDoCreatedb,
   bancoExiste,
 } from "./banco.js";
+import { caminhosDeDados, PASTA_DE_DADOS_PADRAO } from "./caminhos.js";
 import {
   conteudoDoEnv,
   gerarSegredos,
@@ -17,7 +20,12 @@ import {
   PORTA_SERVIDOR_PADRAO,
   type Segredos,
 } from "./configuracao.js";
-import { acharSchema, ambienteDoPrisma, argumentosDaMigracao } from "./migrar.js";
+import {
+  acharSchema,
+  ambienteDoPrisma,
+  argumentosDaMigracao,
+  bancosParaMigrar,
+} from "./migrar.js";
 import { esperarServidor, portaLivre, resumir } from "./verificacao.js";
 
 /**
@@ -48,6 +56,16 @@ function caminhoDoEnv(raiz: string): string {
 }
 
 /**
+ * Onde o serviço escreve.
+ *
+ * Fora de `Program Files`, por decisão registrada em `caminhos.ts`: é o token
+ * restrito do `initdb` que obriga a isso.
+ */
+function caminhosDaInstalacao(): ReturnType<typeof caminhosDeDados> {
+  return caminhosDeDados(argumento("dados", PASTA_DE_DADOS_PADRAO), path);
+}
+
+/**
  * Os segredos desta instalação.
  *
  * Preserva os de uma instalação anterior; só gera quando não há o que
@@ -72,14 +90,21 @@ function preparar(): void {
     argumento("porta-postgres", String(PORTA_POSTGRES_PADRAO)),
   );
 
-  for (const pasta of ["log", "backup", "telas"]) {
-    mkdirSync(join(raiz, pasta), { recursive: true });
+  const caminhos = caminhosDaInstalacao();
+
+  // O cluster **não** entra aqui: quem o cria é o `initdb`, e é preciso que o
+  // token restrito dele seja o dono da pasta. Criá-la antes, com o instalador
+  // elevado, é o que produz o "alterando permissões no diretório existente"
+  // seguido de falha.
+  for (const pasta of [caminhos.log, caminhos.backup]) {
+    mkdirSync(pasta, { recursive: true });
   }
 
   const segredos = segredosDaInstalacao(raiz);
 
   const env = conteudoDoEnv({
     raiz,
+    pastaDeCopias: caminhos.backup,
     portaServidor,
     portaPostgres,
     segredos,
@@ -93,9 +118,7 @@ function preparar(): void {
   // O `initdb` lê a senha daqui — ele não a aceita por argumento, de propósito:
   // argumento aparece na lista de processos da máquina. O NSIS apaga o arquivo
   // assim que o `initdb` termina.
-  writeFileSync(join(raiz, "senha-inicial.txt"), segredos.senhaBanco, {
-    mode: 0o600,
-  });
+  writeFileSync(caminhos.senhaInicial, segredos.senhaBanco, { mode: 0o600 });
 }
 
 /**
@@ -133,19 +156,33 @@ function criarBanco(): void {
   const porta = Number(argumento("porta-postgres", String(PORTA_POSTGRES_PADRAO)));
   const senha = segredosGravados(raiz).senhaBanco;
 
-  const consulta = executarPostgres(
-    raiz,
-    "psql.exe",
-    argumentosDaConsultaDeBanco(porta),
-    senha,
-  );
+  const criar = (banco: string): void => {
+    const consulta = executarPostgres(
+      raiz,
+      "psql.exe",
+      argumentosDaConsultaDeBanco(porta, banco),
+      senha,
+    );
 
-  if (bancoExiste(consulta)) {
-    process.stdout.write("O banco já existe; mantido como está.\n");
-    return;
+    if (bancoExiste(consulta)) {
+      process.stdout.write(`O banco ${banco} já existe; mantido como está.\n`);
+      return;
+    }
+
+    executarPostgres(raiz, "createdb.exe", argumentosDoCreatedb(porta, banco), senha);
+  };
+
+  criar(NOME_DO_BANCO);
+
+  // O treino nunca impede a loja de abrir (ADR-0026): sem o banco dele, o
+  // servidor sobe sem o treino e avisa no log.
+  try {
+    criar(NOME_DO_BANCO_DE_TREINO);
+  } catch {
+    process.stdout.write(
+      "Aviso: o banco do treinamento não pôde ser criado. O caixa funciona normalmente; o treino fica indisponível.\n",
+    );
   }
-
-  executarPostgres(raiz, "createdb.exe", argumentosDoCreatedb(porta), senha);
 }
 
 function migrar(): void {
@@ -164,12 +201,30 @@ function migrar(): void {
 
   const cli = join(aqui, "node_modules", "prisma", "build", "index.js");
   const motor = join(aqui, "engines", "schema-engine-windows.exe");
+  const ambiente = ambienteDoPrisma(process.env, motor, existsSync);
+  const bancos = bancosParaMigrar(readFileSync(caminhoDoEnv(raiz), "utf8"));
 
-  execFileSync(process.execPath, [...argumentosDaMigracao(cli, schema)], {
-    cwd: join(raiz, "servidor"),
-    env: ambienteDoPrisma(process.env, motor, existsSync),
-    stdio: "inherit",
-  });
+  const migrarBanco = (url: string): void => {
+    execFileSync(process.execPath, [...argumentosDaMigracao(cli, schema)], {
+      cwd: join(raiz, "servidor"),
+      env: { ...ambiente, DATABASE_URL: url },
+      stdio: "inherit",
+    });
+  };
+
+  migrarBanco(bancos.loja);
+
+  // As mesmas migrações no banco do treino, depois do da loja e sem poder
+  // derrubá-lo: o treino que não migrou fica indisponível, e só ele.
+  if (bancos.treino !== undefined) {
+    try {
+      migrarBanco(bancos.treino);
+    } catch {
+      process.stdout.write(
+        "Aviso: o banco do treinamento não pôde ser atualizado. O caixa funciona normalmente; o treino fica indisponível.\n",
+      );
+    }
+  }
 }
 
 /**

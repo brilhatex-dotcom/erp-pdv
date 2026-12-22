@@ -50,7 +50,128 @@ export {
 export {
   AdicionarItemPorCodigo,
   type EntradaAdicionarItem,
+  type SaidaAdicionarItem,
 } from "./casos-de-uso/vendas/AdicionarItemPorCodigo.js";
+export {
+  type AlvoDesconto,
+  AplicarDesconto,
+  type EntradaAplicarDesconto,
+} from "./casos-de-uso/vendas/AplicarDesconto.js";
+export {
+  CancelarVenda,
+  type EntradaCancelarVenda,
+  type EstornoAoCliente,
+  type SaidaCancelarVenda,
+} from "./casos-de-uso/vendas/CancelarVenda.js";
+export {
+  AlterarQuantidadeItem,
+  type EntradaAlterarQuantidade,
+  type EntradaRemoverItem,
+  type EntradaRemoverPagamento,
+  RemoverItem,
+  RemoverPagamento,
+} from "./casos-de-uso/vendas/CorrigirVenda.js";
+export {
+  type EntradaRetomarVenda,
+  type EntradaSuspenderVenda,
+  RetomarVenda,
+  SuspenderVenda,
+} from "./casos-de-uso/vendas/GuardarVenda.js";
+export {
+  type EntradaIdentificarCliente,
+  IdentificarCliente,
+} from "./casos-de-uso/vendas/IdentificarCliente.js";
+export {
+  type EntradaRegistrarDevolucao,
+  RegistrarDevolucao,
+} from "./casos-de-uso/vendas/RegistrarDevolucao.js";
+export {
+  configuracaoDaLoja,
+  custoNoMomento,
+  formatarPercentual,
+  resumoParaCaixa,
+} from "./casos-de-uso/vendas/apoio.js";
+
+// ── Cópias de segurança ─────────────────────────────────────────────────
+export {
+  type ConferenciaDaCopia,
+  ConferirCopiaDeSeguranca,
+  descreverCopia,
+  type EntradaFazerCopia,
+  type EntradaRestaurarCopia,
+  FazerCopiaDeSeguranca,
+  formatarTamanho,
+  PALAVRA_DE_CONFIRMACAO,
+  RestaurarCopiaDeSeguranca,
+  type SaidaRestaurarCopia,
+  TravaDeCopias,
+} from "./casos-de-uso/backup/CopiasDeSeguranca.js";
+export {
+  AgendaDeCopias,
+  ConsultarCopiasDeSeguranca,
+  copiaAutomaticaDevida,
+  DefinirConfiguracaoDeBackup,
+  type EntradaDefinirConfiguracaoDeBackup,
+  type MarcosDaAgenda,
+  proximaCopiaAutomatica,
+  type SituacaoDasCopias,
+} from "./casos-de-uso/backup/AgendaDeCopias.js";
+export {
+  CONFIGURACAO_DE_BACKUP_PADRAO,
+  INTERVALOS_DE_BACKUP,
+} from "./casos-de-uso/backup/configuracao.js";
+export type {
+  ArquivoGerado,
+  CopiaGuardada,
+  FerramentaDeBackup,
+  Manutencao,
+  PastaDeCopias,
+  ProvaDaCopia,
+  ResumoDoBanco,
+} from "./casos-de-uso/backup/portas.js";
+export type {
+  BackupRepository,
+  ConfiguracaoDeBackup,
+  ExecucaoDeBackup,
+  OperacaoDeBackup,
+  OrigemDaCopia,
+  SituacaoDaExecucao,
+} from "./portas/repositorios/RepositoriosBackup.js";
+export {
+  copiasParaApagar,
+  type PoliticaDeRetencao,
+  RETENCAO_PADRAO,
+  semanaIso,
+} from "./casos-de-uso/backup/retencao.js";
+
+// ── Configuração, imagens e auditoria ───────────────────────────────────
+export {
+  DefinirConfiguracaoLoja,
+  type EntradaDefinirConfiguracao,
+  ObterConfiguracaoLoja,
+} from "./casos-de-uso/configuracao/ConfigurarLoja.js";
+export {
+  detectarTipoImagem,
+  GuardarImagem,
+  type ResumoDeConteudo,
+  TAMANHO_MAXIMO_IMAGEM,
+  type TipoImagem,
+} from "./casos-de-uso/imagens/GuardarImagem.js";
+export {
+  type AcaoAuditada,
+  ACOES_AUDITADAS,
+  auditar,
+  type DadoAuditado,
+  ehAcaoAuditada,
+  type RegistroAuditoria,
+} from "./auditoria/RegistroAuditoria.js";
+export type {
+  AuditoriaRepository,
+  ConfiguracaoLojaRepository,
+  DevolucaoRepository,
+  ImagemParaGravar,
+  ImagemRepository,
+} from "./portas/repositorios/RepositoriosBalcao.js";
 export {
   type EntradaFinalizarVenda,
   FinalizarVenda,
@@ -62,6 +183,7 @@ export {
 } from "./casos-de-uso/vendas/IniciarVenda.js";
 export {
   type EntradaRegistrarPagamento,
+  type OpcoesRegistrarPagamento,
   RegistrarPagamento,
   type SaidaRegistrarPagamento,
 } from "./casos-de-uso/vendas/RegistrarPagamento.js";
@@ -82,6 +204,7 @@ export {
   vencimento,
 } from "./casos-de-uso/acesso/Autenticar.js";
 export {
+  type Autorizacao,
   AutorizarOperacao,
   type CredencialSupervisor,
   type EntradaAutorizar,
@@ -182,3 +305,21 @@ export {
   CadastrarFornecedor,
   type EntradaCadastrarFornecedor,
 } from "./casos-de-uso/cadastros/CadastrarFornecedor.js";
+
+// ── Treinamento (ADR-0026) ──────────────────────────────────────────────
+export {
+  type BancoDeTreinamento,
+  LojaDeTreinamento,
+} from "./casos-de-uso/treinamento/LojaDeTreinamento.js";
+export {
+  CATEGORIAS_DE_TREINO,
+  type CategoriaDeTreino,
+  CLIENTES_DE_TREINO,
+  type ClienteDeTreino,
+  type ExemploDeCodigo,
+  exemplosDeCodigo,
+  PESSOAS_DE_TREINO,
+  type PessoaDeTreino,
+  PRODUTOS_DE_TREINO,
+  type ProdutoDeTreino,
+} from "./casos-de-uso/treinamento/lojaDeTreino.js";

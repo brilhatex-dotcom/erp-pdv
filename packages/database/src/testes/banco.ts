@@ -21,19 +21,29 @@ export function urlBancoDeTeste(): string {
   return process.env["DATABASE_URL_TESTE"] ?? URL_PADRAO;
 }
 
-/** Aplica as migrações no banco de teste. Idempotente. */
-export function prepararBanco(): void {
-  const schema = fileURLToPath(new URL("../../prisma/schema.prisma", import.meta.url));
+/** O mesmo servidor de banco, noutro banco — o de uma suíte que precisa do seu. */
+export function urlComBanco(banco: string, url = urlBancoDeTeste()): string {
+  const endereco = new URL(url);
+  endereco.pathname = `/${banco}`;
+  return endereco.toString();
+}
 
+/** O esquema do Prisma; as migrações ficam na pasta ao lado dele. */
+export const ESQUEMA_PRISMA = fileURLToPath(
+  new URL("../../prisma/schema.prisma", import.meta.url),
+);
+
+/** Aplica as migrações no banco de teste. Idempotente. */
+export function prepararBanco(url = urlBancoDeTeste(), schema = ESQUEMA_PRISMA): void {
   execFileSync("npx", ["prisma", "migrate", "deploy", "--schema", schema], {
-    env: { ...process.env, DATABASE_URL: urlBancoDeTeste() },
+    env: { ...process.env, DATABASE_URL: url },
     stdio: "pipe",
   });
 }
 
-export function criarClienteDeTeste(): PrismaClient {
+export function criarClienteDeTeste(url = urlBancoDeTeste()): PrismaClient {
   return new PrismaClient({
-    datasources: { db: { url: urlBancoDeTeste() } },
+    datasources: { db: { url } },
     // Sem `error`: boa parte destes testes **espera** que a consulta falhe, e
     // registrar cada rejeição prevista esconderia a falha de verdade no meio.
     log: ["warn"],
@@ -51,6 +61,12 @@ export function criarClienteDeTeste(): PrismaClient {
 export async function limparBanco(prisma: PrismaClient): Promise<void> {
   await prisma.$executeRawUnsafe(`
     TRUNCATE TABLE
+      "registros_auditoria",
+      "devolucao_itens",
+      "devolucoes",
+      "execucoes_backup",
+      "configuracao_backup",
+      "configuracao_loja",
       "baixas_titulo",
       "titulos",
       "itens_nota_compra",
@@ -75,7 +91,37 @@ export async function limparBanco(prisma: PrismaClient): Promise<void> {
       "categorias",
       "clientes",
       "fornecedores",
-      "empresas"
+      "empresas",
+      "imagens"
     RESTART IDENTITY CASCADE
   `);
+}
+
+/** Papel mínimo dos usuários de teste. Só existe para satisfazer a chave estrangeira. */
+const PAPEL_DE_TESTE = "018f3a2b-7c1d-7e4f-8a9b-00000000fffe";
+
+/**
+ * Garante que o operador existe como **usuário de verdade**.
+ *
+ * As sessões de caixa têm chave estrangeira para `usuarios` desde a migração
+ * `balcao_completo`: o banco recusa caixa aberto por alguém que não existe.
+ * Os testes que só queriam um identificador qualquer de operador passam por
+ * aqui — e deixam de afirmar, sem querer, que o banco aceita o que não deveria.
+ */
+export async function garantirUsuario(
+  prisma: PrismaClient,
+  id: string,
+  matricula = "999",
+): Promise<void> {
+  await prisma.papel.upsert({
+    where: { id: PAPEL_DE_TESTE },
+    create: { id: PAPEL_DE_TESTE, codigo: "TESTE", nome: "Papel de teste" },
+    update: {},
+  });
+
+  await prisma.usuario.upsert({
+    where: { id },
+    create: { id, matricula, nome: "Operador de teste", papelId: PAPEL_DE_TESTE },
+    update: {},
+  });
 }

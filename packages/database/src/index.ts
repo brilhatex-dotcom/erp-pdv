@@ -12,12 +12,20 @@ export {
   UnitOfWorkPrisma,
 } from "./UnitOfWorkPrisma.js";
 
+// ── Cópias de segurança ─────────────────────────────────────────────────
+export {
+  FerramentaPostgres,
+  type OpcoesFerramentaPostgres,
+} from "./backup/FerramentaPostgres.js";
+export { PastaDeCopiasNoDisco } from "./backup/PastaDeCopiasNoDisco.js";
+
 // ── Repositórios ────────────────────────────────────────────────────────
 export {
   PapelRepositorioPrisma,
   SessaoAcessoRepositorioPrisma,
   UsuarioRepositorioPrisma,
 } from "./repositorios/AcessoRepositorioPrisma.js";
+export { BackupRepositorioPrisma } from "./repositorios/BackupRepositorioPrisma.js";
 export { CaixaRepositorioPrisma } from "./repositorios/CaixaRepositorioPrisma.js";
 export { CompraRepositorioPrisma } from "./repositorios/CompraRepositorioPrisma.js";
 export {
@@ -56,3 +64,20 @@ export {
   type SessaoDeCaixa,
   sessoesDeCaixa,
 } from "./consultas/sessoesDeCaixa.js";
+export {
+  type FiltroAuditoria,
+  type FiltroVendasRecentes,
+  type FiltroProdutosDoBalcao,
+  imagemParaServir,
+  maisVendidos,
+  type ProdutoDoBalcao,
+  type ProdutoMaisVendido,
+  produtosDoBalcao,
+  type RegistroNaLista,
+  registrosDeAuditoria,
+  type VendaComNomes,
+  vendasRecentes,
+} from "./consultas/balcao.js";
+
+// ── Treinamento (ADR-0026) ──────────────────────────────────────────────
+export { BancoDeTreinamentoPrisma } from "./treinamento/BancoDeTreinamentoPrisma.js";

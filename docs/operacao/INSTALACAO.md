@@ -16,7 +16,8 @@ Um executável só. Ele:
    com gerador criptográfico, diferentes em cada instalação;
 4. inicializa o banco numa **porta dedicada** (55433), isolado de qualquer
    PostgreSQL que já exista na máquina;
-5. cria o banco e aplica as migrações;
+5. cria o banco da loja e o do treinamento (`erp_pdv_treino`) e aplica as
+   migrações nos dois;
 6. registra dois serviços do Windows e os inicia;
 7. **confere que o sistema respondeu** antes de dizer "concluído".
 
@@ -72,17 +73,30 @@ mesmo**.
 ### O que fica na máquina
 
 ```
-C:\Program Files\ERP PDV\
+C:\Program Files\ERP PDV\          ← o programa (só leitura em uso)
 ├── node\            Node.js embarcado
 ├── postgres\        PostgreSQL embarcado
-├── dados\           ⚠️ O BANCO DA LOJA. Nunca apagar.
 ├── servidor\        A aplicação e o .env gerado
 ├── instalador\      Configuração, migrações e verificação
 ├── agente\          Agente Local, para quando o servidor também é caixa
-├── telas\           PDV e retaguarda
+└── telas\           PDV e retaguarda
+
+C:\ProgramData\ERP PDV\            ← o que o serviço escreve
+├── dados\           ⚠️ O BANCO DA LOJA. Nunca apagar.
 ├── log\             servidor.log, com rotação a cada 10 MB
 └── backup\
 ```
+
+**Por que o banco não fica junto do programa.** `Program Files` concede escrita
+apenas a Administradores e ao SYSTEM. Isso parece bastar num instalador que roda
+elevado — e não basta: ao perceber privilégio administrativo, o `initdb` cria um
+**token restrito**, sem o grupo Administradores, e se re-executa com ele, para
+que o cluster não pertença a um administrador. O processo que de fato cria o
+banco perdeu exatamente o grupo que dava acesso à pasta.
+
+`C:\ProgramData` existe para isto, e é a convenção do Windows: em `Program
+Files` fica o que só é lido; o que muda mora fora. Vale também para `log\` e
+`backup\`.
 
 A pasta `instalador\` **fica na máquina** de propósito: é ela que aplica as
 migrações na próxima atualização de versão. Ela carrega o CLI do Prisma e o
@@ -120,21 +134,30 @@ usuários do balcão.
 
 ---
 
-## Instalar uma estação de caixa
+## Usar um segundo computador (estação de caixa)
 
-A estação **não** recebe o sistema inteiro. Ela precisa só do **Agente Local**,
-que é quem fala com a impressora e guarda a fila offline (ADR-0023).
+Hoje não há instalação separada para a estação: o instalador instala tudo, no
+servidor. Os demais computadores só **abrem o sistema pelo navegador**.
 
 Na estação:
 
-1. rode o instalador escolhendo **"Somente estação de caixa"**;
-2. informe o **nome do servidor** da loja;
-3. abra `http://NOME-DO-SERVIDOR:3000/` no Chrome ou Edge;
-4. instale como aplicativo: menu **⋮ → Instalar**.
+1. confira que ela enxerga o servidor (`ping NOME-DO-SERVIDOR`);
+2. abra `http://NOME-DO-SERVIDOR:3000/` no Chrome ou Edge;
+3. entre com a matrícula e o PIN, como no servidor.
 
-A partir daí a tela abre como programa, em tela cheia, e **funciona com o
-servidor fora do ar** — o service worker guarda a tela e o Agente guarda as
-vendas até a rede voltar.
+**Funciona online**, igual ao computador do servidor: venda, pagamento, fechamento
+de caixa e a retaguarda (`/retaguarda/`). O comprovante sai pela impressão do
+navegador.
+
+**O que a estação não tem** (ADR-0028, `docs/adr/`):
+
+| Falta | Por quê | Efeito |
+|---|---|---|
+| "Instalar como aplicativo" e tela guardada | O navegador só libera isso em HTTPS ou em `localhost`, e a loja fala HTTP | Com o servidor desligado e a página recarregada, a tela não abre |
+| Fila de vendas offline, impressão direta e gaveta | Dependem do **Agente Local**, que o instalador **ainda não instala nem inicia** — nem no servidor | Sem servidor, a venda para; o comprovante sai pelo navegador |
+
+Quando o instalador ativar o Agente, a estação passa a ter a contingência; o
+modo "somente estação" também está previsto e não implementado (ADR-0023).
 
 ---
 
@@ -150,7 +173,7 @@ Windows (`services.msc`) e veja `ERP PDV — Servidor`:
 | Parado | Clique com o botão direito → **Iniciar**. Se voltar a parar, veja o log |
 | Em execução | O sistema deve estar no ar. Tente `http://localhost:3000/` |
 
-O log fica em `C:\Program Files\ERP PDV\log\servidor.log`. As últimas linhas
+O log fica em `C:\ProgramData\ERP PDV\log\servidor.log`. As últimas linhas
 dizem o que houve.
 
 ### A estação não enxerga o servidor
@@ -176,12 +199,44 @@ ou reinstale escolhendo outra porta.
 
 ### Preciso reinstalar
 
-Desinstale pelo Painel de Controle. **A pasta `dados` não é apagada** — o
-desinstalador a mantém de propósito, porque ela contém todas as vendas da loja.
-Reinstalar por cima reaproveita o banco.
+Desinstale pelo Painel de Controle. **Nada em `C:\ProgramData\ERP PDV` é
+apagado** — o desinstalador mantém banco, log e backups de propósito, porque ali
+estão todas as vendas da loja. Reinstalar por cima reaproveita o banco e
+preserva os segredos.
 
-Para começar do zero — e **perder tudo** —, apague `dados` à mão antes de
-reinstalar.
+Para começar do zero — e **perder tudo** —, apague `C:\ProgramData\ERP PDV` à
+mão antes de reinstalar.
+
+### Treinamento
+
+A entrada do caixa tem o botão **Treinar, sem valer de verdade**. Ele abre o
+mesmo caixa sobre um **banco separado** (`erp_pdv_treino`), com uma loja de
+demonstração pronta — produtos por unidade, por peso e com código de barras,
+clientes com fiado — e três pessoas de treino:
+
+| Matrícula | PIN | Quem é |
+|---|---|---|
+| 901 | 121212 | Operador |
+| 902 | 232323 | Supervisor (libera desconto, cancela, devolve) |
+| 903 | 343434 | Gerente |
+
+Nada do que acontece no treino chega à loja: outro banco, outro login, e a
+gaveta não abre. **Recomeçar o treino** (menu do caixa, opção 8) volta tudo ao
+começo. O treino não entra nas cópias de segurança.
+
+Se o banco do treino falhar, o caixa de verdade funciona normalmente e o botão
+some da entrada; o log do servidor diz o motivo. Para **desligar** o treino,
+apague a linha `DATABASE_URL_TREINAMENTO` do `servidor\.env` e reinicie o
+serviço do servidor — mas a instalação e a atualização regravam esse arquivo, e
+a linha volta.
+
+### Cópias de segurança
+
+O sistema copia e confere o banco sozinho, de hora em hora e a cada fechamento
+de caixa, em `C:\ProgramData\ERP PDV\backup`. Na implantação, mostre ao dono a
+tela **Cópias de segurança** e combine com ele a cópia semanal para um pendrive
+guardado fora da loja: é a única proteção contra roubo e incêndio nesta versão.
+Restaurar, pela tela ou sem ela: `docs/operacao/BACKUP.md`.
 
 ---
 
@@ -189,12 +244,14 @@ reinstalar.
 
 Registrado com honestidade, para o técnico não procurar o que não há:
 
-- **Backup automático.** A pasta existe e nada a preenche ainda (módulo 15).
-  Até lá, copie `C:\Program Files\ERP PDV\dados` com o serviço parado.
 - **Atualização automática.** Atualizar hoje é rodar o instalador da versão
   nova por cima (módulo 17).
 - **Instalação da estação em modo separado.** O instalador ainda instala tudo;
   o modo "somente estação" está previsto e não implementado.
+- **Agente Local ativo.** O instalador copia `agente\`, mas não registra nem
+  inicia o serviço, e a tela ainda fala com ele por um segredo provisório. Sem
+  ele: comprovante pelo navegador, gaveta sem abertura automática e nenhuma venda
+  sem servidor. É o próximo passo da contingência, e só se valida num Windows.
 - **Emissão fiscal.** O produto usa provedor simulado (ADR-0022). **Serve para
   demonstração, homologação e implantação — não para uma loja operar
   legalmente.**
