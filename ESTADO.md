@@ -44,11 +44,13 @@ git log --oneline origin/main..origin/<branch>   # o que ela tem a mais
 
 | Branch | Situação em 22/12/2026 | O que ela mexe |
 |---|---|---|
-| `claude/busy-knuth-nhll3x` | Aguardando merge | Relatórios (módulo 13), fuso da loja, retaguarda que abria em branco e dependências vulneráveis. Ao mesclar, apague-a e esvazie esta tabela |
+| `claude/busy-knuth-nhll3x` | Aguardando merge | Relatórios (módulo 13), fuso da loja, retaguarda que abria em branco e dependências vulneráveis. Conflita com a branch abaixo em 17 arquivos: **a de baixo entra primeiro** |
+| `claude/jolly-planck-c0ues8` | **Aguardando PR e merge desde 18/10/2026** | A V1 do balcão: venda por peso, pagamento misto, desconto com liberação, devolução, configuração da loja, auditoria, cópias de segurança e treinamento. Também corrige a retaguarda em branco e as dependências. Usa os números 0026 a 0028 de ADR |
+| `claude/projeto-andamento-47iofe` | Já contida em `claude/jolly-planck-c0ues8` | Correções vindas das instalações reais no Windows em 02/08/2026 |
 
 > Já mescladas e apagadas: `claude/gestao-de-usuarios`, `claude/cadastro-de-empresa`,
-> `claude/agente-local`, `claude/pwa-e-quiosque`, `claude/financeiro`,
-> `claude/instalacao` e `claude/projeto-andamento-47iofe`.
+> `claude/agente-local`, `claude/pwa-e-quiosque`, `claude/financeiro` e
+> `claude/instalacao`.
 
 **Se o seu trabalho encosta em PDV, impressão ou contingência**, fale com essa branch
 antes: ou espere o merge, ou parta dela. Começar de `main` e mexer nos mesmos arquivos
