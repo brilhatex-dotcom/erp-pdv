@@ -154,6 +154,29 @@ describe("sessoesDeCaixa", () => {
     expect(linha?.divergenciaEmDinheiro).toBe("0");
   });
 
+  it("🔑 devolução em dinheiro sai do esperado, e não vira falta do operador", async () => {
+    // 350 na gaveta menos os 20 devolvidos em espécie. Os 30 estornados no PIX
+    // nunca estiveram nela.
+    const sessao = comVenda();
+    for (const [valor, emDinheiro] of [
+      ["20,00", true],
+      ["30,00", false],
+    ] as const) {
+      expect(sessao.registrarDevolucao({ valor: reais(valor), emDinheiro }).isOk()).toBe(
+        true,
+      );
+    }
+    const esperado = sessao.esperadoEmDinheiro.centavos.toString();
+    sessao.fechar(reais("330,00"), FECHAMENTO);
+    await gravar(sessao);
+
+    const [linha] = await sessoesDeCaixa(prisma, DIA);
+
+    expect(linha?.esperadoEmDinheiro).toBe(esperado);
+    expect(linha?.devolvidoEmDinheiro).toBe("2000");
+    expect(linha?.divergenciaEmDinheiro).toBe("0");
+  });
+
   it("🔑 sessão aberta não inventa divergência", async () => {
     // Ninguém contou ainda. Calcular a diferença contra contagem nenhuma
     // acusaria uma falta do tamanho da gaveta em todo caixa aberto.

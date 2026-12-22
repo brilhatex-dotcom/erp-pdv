@@ -26,6 +26,7 @@ const ABERTA = {
   trocoDevolvido: "5000",
   suprimentos: "0",
   sangrias: "0",
+  devolvidoEmDinheiro: "0",
   esperadoEmDinheiro: "35000",
   totalVendido: "25000",
   quantidadeVendas: 1,

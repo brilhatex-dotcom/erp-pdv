@@ -14,9 +14,9 @@ import type { PrismaClient } from "../gerado/index.js";
  * ### A divergência é recalculada, não lida
  *
  * A tabela guarda o contado; o esperado sai da mesma conta que o domínio faz —
- * fundo + recebido em dinheiro − troco + suprimentos − sangrias. Guardar a
- * divergência como coluna criaria um segundo lugar onde ela existe, e o segundo
- * lugar diverge no primeiro `UPDATE` esquecido.
+ * fundo + recebido em dinheiro − troco + suprimentos − sangrias − devolvido em
+ * dinheiro. Guardar a divergência como coluna criaria um segundo lugar onde ela
+ * existe, e o segundo lugar diverge no primeiro `UPDATE` esquecido.
  *
  * ### Sessão aberta aparece, e sem divergência
  *
@@ -39,6 +39,8 @@ export interface SessaoDeCaixa {
   readonly trocoDevolvido: string;
   readonly suprimentos: string;
   readonly sangrias: string;
+  /** Só a parte reembolsada em espécie: PIX e cartão não saem da gaveta. */
+  readonly devolvidoEmDinheiro: string;
   readonly esperadoEmDinheiro: string;
   /** Ausente enquanto a sessão está aberta: ninguém contou ainda. */
   readonly contadoEmDinheiro?: string | undefined;
@@ -95,7 +97,8 @@ export async function sessoesDeCaixa(
       recebidoEmDinheiro -
       linha.trocoDevolvido +
       suprimentos -
-      sangrias;
+      sangrias -
+      linha.devolvidoEmDinheiro;
 
     const conferida = linha.contadoEmDinheiro !== null;
 
@@ -112,6 +115,7 @@ export async function sessoesDeCaixa(
       trocoDevolvido: linha.trocoDevolvido.toString(),
       suprimentos: suprimentos.toString(),
       sangrias: sangrias.toString(),
+      devolvidoEmDinheiro: linha.devolvidoEmDinheiro.toString(),
       esperadoEmDinheiro: esperado.toString(),
       contadoEmDinheiro: conferida ? linha.contadoEmDinheiro?.toString() : undefined,
       divergenciaEmDinheiro: conferida
@@ -140,7 +144,7 @@ function somar(
  * N+1 clássico, que só aparece quando a loja tem histórico e a tela já está em
  * produção.
  */
-async function nomesDosOperadores(
+export async function nomesDosOperadores(
   prisma: PrismaClient,
   ids: readonly string[],
 ): Promise<Map<string, string>> {

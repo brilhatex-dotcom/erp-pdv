@@ -45,6 +45,7 @@ interface SessaoDeCaixa {
   readonly trocoDevolvido: string;
   readonly suprimentos: string;
   readonly sangrias: string;
+  readonly devolvidoEmDinheiro: string;
   readonly esperadoEmDinheiro: string;
   readonly contadoEmDinheiro?: string;
   readonly divergenciaEmDinheiro?: string;
@@ -162,6 +163,7 @@ function Sessao({ sessao }: { readonly sessao: SessaoDeCaixa }): ReactNode {
         <Dado rotulo="Troco" valor={sessao.trocoDevolvido} />
         <Dado rotulo="Suprimentos" valor={sessao.suprimentos} />
         <Dado rotulo="Sangrias" valor={sessao.sangrias} />
+        <Dado rotulo="Devolvido em dinheiro" valor={sessao.devolvidoEmDinheiro} />
         <Dado rotulo="Esperado" valor={sessao.esperadoEmDinheiro} />
       </dl>
 
