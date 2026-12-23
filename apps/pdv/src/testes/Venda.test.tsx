@@ -8,6 +8,7 @@ import {
   campoDeCodigo,
   CREDENCIAL,
   ID,
+  REFRI,
   montar,
   pularOrientacao,
   recusa,
@@ -523,6 +524,25 @@ describe("botões rápidos", () => {
       within(categorias).getByRole("button", { name: "Mais vendidos" }),
     );
     expect(await screen.findByRole("button", { name: /REFRI COLA 2L/ })).toBeVisible();
+  });
+
+  it("produto sem foto mostra o desenho da categoria, e nunca um quadrado vazio", async () => {
+    montar();
+
+    const refri = await screen.findByRole("button", { name: /REFRI COLA 2L/ });
+    expect(refri).toHaveTextContent("🥤");
+    // A Padaria do teste não tem desenho.
+    expect(screen.getByRole("button", { name: /QUEIJO MUSSARELA/ })).toHaveTextContent(
+      "⚖",
+    );
+  });
+
+  it("produto sem foto e sem categoria mostra uma caixa", async () => {
+    montar({ produtos: [{ ...REFRI, categoriaId: ID(999) }] });
+
+    expect(
+      await screen.findByRole("button", { name: /REFRI COLA 2L/ }),
+    ).toHaveTextContent("📦");
   });
 
   it("categoria vazia, ou que falhou, diz que não há produto", async () => {

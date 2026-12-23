@@ -15,6 +15,9 @@ Na primeira abertura, a retaguarda pede para **criar o administrador**: seu
 nome, uma matrícula, uma senha (de no mínimo 12 caracteres) e, se você também
 vai operar o caixa, um PIN de 6 números.
 
+Abriu o **Caixa** antes? Ele avisa que ninguém está cadastrado ainda, e o botão
+**Criar o primeiro acesso** traz para cá.
+
 Não existe usuário nem senha de fábrica. Guarde a senha: sem ela, ninguém
 administra a instalação.
 
@@ -72,7 +75,8 @@ desconto e quem liberou — e esse registro só vale se ninguém empresta o PIN.
 Para cada produto: descrição, preço, custo, **unidade** (unidade ou quilo) e,
 quando tiver, o **código de barras**. Produto de balança leva o **código da
 balança** — o mesmo cadastrado nela. Categoria (com um emoji, como 🍞), foto e
-"botão rápido" fazem o produto aparecer nos botões do caixa.
+"botão rápido" fazem o produto aparecer nos botões do caixa. Sem foto, o botão
+mostra o emoji da categoria.
 
 Para começar, cadastre o que mais vende. O resto entra aos poucos.
 

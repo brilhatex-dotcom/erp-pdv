@@ -4,6 +4,7 @@ export {
   type TamanhoBotao,
   type TomBotao,
 } from "./componentes/Botao.js";
+export { CampoPin, type PropsCampoPin, somenteDigitos } from "./componentes/CampoPin.js";
 export {
   CampoSelecao,
   type OpcaoDeSelecao,

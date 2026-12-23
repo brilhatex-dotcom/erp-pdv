@@ -416,6 +416,11 @@ export class ServidorFalso {
       ],
       ["POST", "/api/acesso/sair", () => json(204)],
 
+      [
+        "GET",
+        "/api/instalacao/situacao",
+        () => json(200, { precisaConfiguracao: false }),
+      ],
       ["GET", "/api/treinamento", () => json(200, TREINO)],
       [
         "POST",

@@ -49,6 +49,12 @@ test("entrar com matrícula e PIN, e abrir o caixa com R$ 100,00", async () => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Caixa" })).toBeVisible();
 
+  // Fora do gerenciador de senhas, e ainda assim escondido: o computador do
+  // caixa é de todos (`CampoPin`). Só o navegador de verdade sabe se mascara.
+  const pin = page.getByLabel(/PIN/);
+  await expect(pin).toHaveAttribute("type", "text");
+  await expect(pin).toHaveCSS("-webkit-text-security", "disc");
+
   await entrar(page, OPERADORA.matricula, OPERADORA.pin);
   await abrirOCaixa(page, "10000");
 

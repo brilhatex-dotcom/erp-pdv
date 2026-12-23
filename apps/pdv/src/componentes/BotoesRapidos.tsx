@@ -76,7 +76,7 @@ export function BotoesRapidos(props: {
               >
                 {produto.imagemId === undefined ? (
                   <span aria-hidden="true" className="text-2xl text-tinta-suave">
-                    {produto.tipo === "PESAVEL" ? "⚖" : "▢"}
+                    {desenhoDe(produto, props.categorias)}
                   </span>
                 ) : (
                   <img
@@ -99,6 +99,20 @@ export function BotoesRapidos(props: {
       )}
     </section>
   );
+}
+
+/**
+ * O que aparece no produto sem foto: o desenho da categoria dele.
+ *
+ * Um quadrado vazio, que era o que havia, parece figura que não carregou.
+ */
+function desenhoDe(
+  produto: ProdutoDoBalcao,
+  categorias: readonly CategoriaDoBalcao[],
+): string {
+  const categoria = categorias.find((outra) => outra.id === produto.categoriaId);
+
+  return categoria?.icone ?? (produto.tipo === "PESAVEL" ? "⚖" : "📦");
 }
 
 function Chip(props: {

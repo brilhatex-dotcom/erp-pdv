@@ -1,5 +1,5 @@
 import { ErroDaApi } from "@erp/cliente-api";
-import { Botao, CampoTexto } from "@erp/ui";
+import { Botao, CampoPin, CampoTexto, somenteDigitos } from "@erp/ui";
 import { type ReactNode, useCallback, useRef, useState } from "react";
 
 import type { CredencialSupervisor } from "../api/tipos.js";
@@ -161,19 +161,10 @@ export function ModalSupervisor(props: {
           numerico
           value={matricula}
           onChange={(evento) => {
-            setMatricula(evento.target.value);
+            setMatricula(somenteDigitos(evento.target.value));
           }}
         />
-        <CampoTexto
-          rotulo="PIN do supervisor"
-          type="password"
-          numerico
-          autoComplete="off"
-          value={pin}
-          onChange={(evento) => {
-            setPin(evento.target.value);
-          }}
-        />
+        <CampoPin rotulo="PIN do supervisor" valor={pin} aoMudar={setPin} />
         <div className="flex gap-3">
           <Botao type="submit" ocupado={props.pedido.ocupado} rotuloOcupado="Conferindo…">
             Liberar

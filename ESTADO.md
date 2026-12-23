@@ -107,9 +107,9 @@ movimentação é o pior de resolver.
 | **Relatórios — vendas e margem** | ✅ Completo, ponta a ponta. Por dia, forma, operador, categoria e produto, com planilha para o Excel. Já sem as devoluções; margem com custo congelado (ADR-0029) | `consultas/relatorioDe*.ts`, `rotas/relatorios.ts`, `telas/Relatorios.tsx` |
 | **Dia da loja** | ✅ Período de relatório, caixa e vencimento no fuso da loja (`FUSO_HORARIO`, padrão: o da máquina) | `apps/server/src/http/periodo.ts`, `apps/web/src/periodo.ts` |
 | **Servidor entrega as telas** | ✅ PDV na raiz, retaguarda em `/retaguarda`. **É o que faz o service worker registrar** | `apps/server/src/http/estaticos.ts` |
-| **Instalador Windows** | ⚠️ Instalado e reinstalado num Windows em 02/08/2026 (defeitos achados, corrigidos). **O da V1 ainda não foi instalado.** O `0.4.0-teste` (23/12/2026) é o primeiro que ativa o Agente Local — ver §2.1.1 | `apps/instalador/`, `.github/workflows/instalador.yml` |
+| **Instalador Windows** | ⚠️ Instalado e reinstalado num Windows em 02/08/2026 (defeitos achados, corrigidos). A V1 foi instalada pela primeira vez em 23/12/2026 (`0.4.0-teste`): o caixa e o treino abrem; falta o roteiro completo — ver §2.1.1 | `apps/instalador/`, `.github/workflows/instalador.yml` |
 
-**3.882 testes passando**, e mais **16 no navegador** (`pnpm e2e`). Todos os portões do `CLAUDE.md` §7 verdes — o de E2E para venda completa e fechamento de caixa; o de emissão fiscal espera o fiscal.
+**3.892 testes passando**, e mais **16 no navegador** (`pnpm e2e`). Todos os portões do `CLAUDE.md` §7 verdes — o de E2E para venda completa e fechamento de caixa; o de emissão fiscal espera o fiscal.
 O grafo de dependências está **sem nenhum órfão**.
 
 Verificação completa em um comando:
@@ -175,7 +175,7 @@ duplicada a cada reinstalação; e as portas nunca eram conferidas, apesar de
 | Script NSIS | ✅ **Compila** — run 30746227226 |
 | Executável gerado | ✅ `erp-pdv-0.4.0-teste-instalador.exe`, **78,2 MB** (de 466,2 MB de carga) — run 51354144890, de `d095102`, com a V1, os Relatórios, o Início e o Agente Local. O workflow ligou o Agente a partir da carga, no Windows do runner, e ele respondeu |
 | Sequência completa ensaiada no Linux | ✅ `preparar` → `conferir` → `initdb` → `criar-banco` → `migrar` → `verificar`, com Postgres real, 27 tabelas, primeiro acesso e reinstalação por cima preservando os segredos |
-| Instalação numa máquina Windows | ✅ **Feita em 02/08/2026** (sete correções vindas dessas instalações, ver abaixo): falhou no `initdb`, depois no serviço, e a primeira instalação que chegou ao fim (`a28420a`) subiu o serviço e abriu o PDV. Reinstalação por cima também testada. O último build verde foi o run #10 (`fb755e0`). ⚠️ **Nada disso inclui a V1**: balcão completo, cópias de segurança, treino e as correções de 18/10 nunca foram instalados |
+| Instalação numa máquina Windows | ✅ **Feita em 02/08/2026** (sete correções vindas dessas instalações, ver abaixo): falhou no `initdb`, depois no serviço, e a primeira instalação que chegou ao fim (`a28420a`) subiu o serviço e abriu o PDV. Reinstalação por cima também testada. O último build verde foi o run #10 (`fb755e0`). A V1 (`0.4.0-teste`) foi instalada em 23/12/2026: servidor no ar, caixa e modo treinamento abrindo. ⚠️ **Ainda não exercitados no Windows**: venda na loja, cópias de segurança e a queda do servidor |
 
 **Por que o resto não foi executado:** o ambiente de desenvolvimento é Linux.
 Compilar NSIS e registrar serviço do Windows exige Windows. O `instalador.yml`
@@ -207,13 +207,22 @@ origem** — o 2º computador, por `http://NOME:3000` — foi achado em 18/10/20
 1. ~~gerar o instalador~~ ✅ feito em 23/12/2026 (`0.4.0-teste`). Baixar o
    artefato `instalador-windows` do run 51354144890 — **expira em 22/01/2027**; depois
    disso, Actions → **Instalador Windows** → *Run workflow* em `main`;
-2. instalar num Windows **de teste**, não numa loja;
+2. ~~instalar num Windows **de teste**~~ ✅ feito em 23/12/2026;
 3. seguir `docs/operacao/PRIMEIROS-PASSOS.md` e, depois, o roteiro de usabilidade.
+
+**O que a instalação de 23/12/2026 achou** — corrigido depois do `0.4.0-teste`,
+que ainda tem os três:
+
+| Achado | Correção |
+|---|---|
+| O Chrome preencheu a entrada do caixa com o acesso de outro sistema aberto antes em `localhost` | `CampoPin`: o PIN saiu do gerenciador de senhas; matrícula e PIN só aceitam números. Provado num Chromium com senha guardada: o campo antigo era preenchido, o novo não |
+| O atalho abre o caixa, e nada dizia onde criar o primeiro acesso | A entrada avisa que ninguém está cadastrado e leva à retaguarda |
+| Produto sem foto mostrava "▢" e parecia figura quebrada | Aparece o desenho da categoria |
 
 **O que observar**, em ordem de risco:
 
-1. a migração roda nos **dois** bancos (loja e treino) pelo motor embarcado, e o
-   treino aparece na entrada do caixa;
+1. ~~a migração roda nos **dois** bancos (loja e treino) pelo motor embarcado, e o
+   treino aparece na entrada do caixa~~ ✅ 23/12/2026;
 2. a cópia de segurança roda com o `pg_dump` embarcado (`PASTA_BINARIOS_POSTGRES`),
    e a restauração pela retaguarda funciona — nunca executadas no Windows;
 3. reinstalar por cima atualiza o `.env` (acrescenta `DATABASE_URL_TREINAMENTO`) e
@@ -257,7 +266,7 @@ serviços, e há mais a observar no Windows:
 | 13 | Relatórios | ✅ Vendas e margem por período, conferência de caixa e planilha para o Excel. **Faltam** curva ABC, giro de estoque e DRE — ver §2.4 |
 | 14 | **Dashboard** | ✅ Pronto — tela **Início** da retaguarda (`/api/painel`): o dia contra o mesmo dia da semana passada até a mesma hora, o mês, 14 dias em gráfico, caixas abertos e avisos que levam à lista já filtrada |
 | 15 | **Backup** | ✅ Camada local completa (ADR-0027). **Faltam** a cópia externa automática e cifrada e o PITR — decisão de custo pendente |
-| 16 | Instalação | ⚠️ NSIS, PostgreSQL embarcado, três serviços, firewall e verificação de saúde. Instalado e reinstalado num Windows em 02/08/2026; **a V1 ainda não foi instalada** — ver §2.1.1 |
+| 16 | Instalação | ⚠️ NSIS, PostgreSQL embarcado, três serviços, firewall e verificação de saúde. Instalado e reinstalado num Windows em 02/08/2026; a V1, em 23/12/2026, com o roteiro ainda por fazer — ver §2.1.1 |
 | 17 | **Atualização** | ⬜ Com PWA, a tela se atualiza sozinha; falta o Agente Local e o servidor, que se atualizam rodando o instalador por cima |
 | 18 | PWA | ✅ Manifesto, ícones, service worker e instalação na área de trabalho, servidos pelo servidor da loja |
 | 19 | **Impressão comum** | ⬜ Impressora de folha A4, para relatórios e pedidos |
