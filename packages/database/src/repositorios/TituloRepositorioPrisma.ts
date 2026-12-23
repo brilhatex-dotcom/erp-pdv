@@ -7,6 +7,7 @@ import {
   Titulo,
 } from "@erp/domain";
 
+import { titulosEmAberto } from "../consultas/titulosEmAberto.js";
 import type { Prisma, PrismaClient } from "../gerado/index.js";
 import { ouNulo, paraDinheiro, paraId, paraIdOpcional } from "../mapeadores/comuns.js";
 
@@ -68,13 +69,21 @@ export class TituloRepositorioPrisma implements TituloRepository {
   }
 
   async buscar(filtro: FiltroTitulos): Promise<readonly Titulo[]> {
+    // O banco escolhe **quais** ainda devem; quanto devem continua vindo do
+    // agregado. Descartar os quitados depois do limite escondia a conta vencida
+    // atrás de meses de fiado já pago.
+    const emAberto =
+      filtro.apenasEmAberto === true
+        ? await titulosEmAberto(this.prisma, filtro)
+        : undefined;
+
     const linhas = await this.prisma.titulo.findMany({
       where: {
+        ...(emAberto === undefined ? {} : { id: { in: [...emAberto] } }),
         ...(filtro.tipo === undefined ? {} : { tipo: filtro.tipo }),
         ...(filtro.contraparteId === undefined
           ? {}
           : { contraparteId: filtro.contraparteId.valor }),
-        ...(filtro.apenasEmAberto === true ? { canceladoEm: null } : {}),
         ...(filtro.vencidosAte === undefined
           ? {}
           : { vencimento: { lt: filtro.vencidosAte }, canceladoEm: null }),
@@ -84,19 +93,10 @@ export class TituloRepositorioPrisma implements TituloRepository {
       // há mais tempo. O id desempata — dois títulos da mesma nota vencem no
       // mesmo dia, e sem desempate a lista muda de ordem entre atualizações.
       orderBy: [{ vencimento: "asc" }, { id: "asc" }],
-      // Busca mais do que o pedido porque o filtro de saldo é aplicado fora do
-      // banco: sem folga, uma página cheia de quitados devolveria lista vazia.
-      take: filtro.apenasEmAberto === true ? filtro.limite * 4 : filtro.limite,
+      take: filtro.limite,
     });
 
-    const titulos = linhas.map(paraTitulo);
-
-    const filtrados =
-      filtro.apenasEmAberto === true
-        ? titulos.filter((titulo) => !titulo.estaQuitado)
-        : titulos;
-
-    return filtrados.slice(0, filtro.limite);
+    return linhas.map(paraTitulo);
   }
 
   async salvar(titulo: Titulo): Promise<void> {

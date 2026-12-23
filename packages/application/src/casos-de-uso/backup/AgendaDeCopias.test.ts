@@ -4,8 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ANA, montarCopias, segurar } from "../../testes/backup.js";
 import {
   copiaAutomaticaDevida,
+  copiasPedemAtencao,
   DefinirConfiguracaoDeBackup,
   proximaCopiaAutomatica,
+  type SituacaoDasCopias,
 } from "./AgendaDeCopias.js";
 import { CONFIGURACAO_DE_BACKUP_PADRAO } from "./configuracao.js";
 
@@ -68,6 +70,86 @@ describe("quando sai a próxima cópia automática", () => {
   it("a agenda desligada pelo suporte nunca copia sozinha", () => {
     expect(proximaCopiaAutomatica({ intervaloHoras: 0 })).toBeUndefined();
     expect(copiaAutomaticaDevida({ intervaloHoras: 0 }, AGORA)).toBe(false);
+  });
+});
+
+describe("quando o dono precisa olhar as cópias", () => {
+  const LIGADO_HA_DIAS = horasAntes(100);
+
+  function situacao(dados: {
+    readonly boaHa?: number;
+    readonly reprovadaHa?: number;
+    readonly intervaloHoras?: number;
+    readonly falhou?: boolean;
+  }): SituacaoDasCopias {
+    const copia = (horas: number, restaurou: boolean) => ({
+      nome: `copia-${String(horas)}`,
+      criadaEm: horasAntes(horas),
+      origem: "AUTOMATICA" as const,
+      tamanhoBytes: 1,
+      sha256: "0",
+      prova: restaurou
+        ? {
+            restaurou,
+            resumo: { versao: "1", produtos: 0, clientes: 0, usuarios: 0, vendas: 0 },
+          }
+        : { restaurou, motivo: "não restaurou" },
+    });
+
+    return {
+      copias: [
+        ...(dados.reprovadaHa === undefined ? [] : [copia(dados.reprovadaHa, false)]),
+        ...(dados.boaHa === undefined ? [] : [copia(dados.boaHa, true)]),
+      ],
+      configuracao: {
+        ...CONFIGURACAO_DE_BACKUP_PADRAO,
+        intervaloHoras: dados.intervaloHoras ?? 1,
+      },
+      emAndamento: false,
+      ultimaTentativa: {
+        id: ANA,
+        operacao: "BACKUP",
+        origem: "AUTOMATICA",
+        situacao: dados.falhou === true ? "FALHOU" : "CONCLUIDO",
+        iniciadaEm: horasAntes(1),
+      },
+    } as SituacaoDasCopias;
+  }
+
+  it("em dia não incomoda; duas voltas da agenda sem cópia boa, sim", () => {
+    expect(copiasPedemAtencao(situacao({ boaHa: 2 }), AGORA, LIGADO_HA_DIAS)).toBe(false);
+    expect(copiasPedemAtencao(situacao({ boaHa: 2.1 }), AGORA, LIGADO_HA_DIAS)).toBe(
+      true,
+    );
+  });
+
+  it("🔑 a loja que acabou de abrir não é avisada da cópia de ontem à noite", () => {
+    expect(copiasPedemAtencao(situacao({ boaHa: 12 }), AGORA, horasAntes(0.1))).toBe(
+      false,
+    );
+  });
+
+  it("🔑 cópia que não restaura não conta como cópia", () => {
+    expect(
+      copiasPedemAtencao(situacao({ boaHa: 9, reprovadaHa: 0.5 }), AGORA, LIGADO_HA_DIAS),
+    ).toBe(true);
+    expect(copiasPedemAtencao(situacao({}), AGORA, LIGADO_HA_DIAS)).toBe(true);
+  });
+
+  it("a última tentativa que falhou avisa na hora", () => {
+    expect(
+      copiasPedemAtencao(situacao({ boaHa: 0.5, falhou: true }), AGORA, LIGADO_HA_DIAS),
+    ).toBe(true);
+  });
+
+  it("agenda desligada pelo suporte não atrasa", () => {
+    expect(
+      copiasPedemAtencao(
+        situacao({ boaHa: 99, intervaloHoras: 0 }),
+        AGORA,
+        LIGADO_HA_DIAS,
+      ),
+    ).toBe(false);
   });
 });
 

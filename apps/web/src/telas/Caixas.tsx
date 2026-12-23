@@ -45,6 +45,7 @@ interface SessaoDeCaixa {
   readonly trocoDevolvido: string;
   readonly suprimentos: string;
   readonly sangrias: string;
+  readonly devolvidoEmDinheiro: string;
   readonly esperadoEmDinheiro: string;
   readonly contadoEmDinheiro?: string;
   readonly divergenciaEmDinheiro?: string;
@@ -57,10 +58,15 @@ type Estado =
   | { readonly fase: "PRONTO"; readonly sessoes: readonly SessaoDeCaixa[] }
   | { readonly fase: "FALHOU"; readonly mensagem: string };
 
-export function Caixas(): ReactNode {
+export function Caixas({
+  desde,
+}: {
+  /** Primeiro dia da busca ao abrir. Sem ele, hoje. */
+  readonly desde?: string | undefined;
+}): ReactNode {
   const { cliente: api } = useSessao();
   const [estado, setEstado] = useState<Estado>({ fase: "CARREGANDO" });
-  const [de, setDe] = useState(() => diaLocal());
+  const [de, setDe] = useState(() => desde ?? diaLocal());
   const [ate, setAte] = useState(() => diaLocal());
   const jaCarregou = useRef(false);
 
@@ -162,6 +168,7 @@ function Sessao({ sessao }: { readonly sessao: SessaoDeCaixa }): ReactNode {
         <Dado rotulo="Troco" valor={sessao.trocoDevolvido} />
         <Dado rotulo="Suprimentos" valor={sessao.suprimentos} />
         <Dado rotulo="Sangrias" valor={sessao.sangrias} />
+        <Dado rotulo="Devolvido em dinheiro" valor={sessao.devolvidoEmDinheiro} />
         <Dado rotulo="Esperado" valor={sessao.esperadoEmDinheiro} />
       </dl>
 

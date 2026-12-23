@@ -60,6 +60,16 @@ export {
   type SituacaoDeSaldo,
 } from "./consultas/estoque.js";
 export {
+  type CaixaAberto,
+  caixasAbertos,
+  estoquePedindoAtencao,
+  painelDeVendas,
+  type PainelDeVendas,
+  type PeriodosDoPainel,
+  type VendidoNoPeriodo,
+} from "./consultas/painel.js";
+export { type ContasDoDia, contasDoDia } from "./consultas/titulosEmAberto.js";
+export {
   relatorioDeMargem,
   type RelatorioDeMargem,
 } from "./consultas/relatorioDeMargem.js";

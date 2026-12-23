@@ -12,6 +12,8 @@ import {
 } from "@erp/ui";
 import { type ReactNode, type SyntheticEvent, useEffect, useRef, useState } from "react";
 
+import type { SituacaoDeEstoque } from "../destino.js";
+
 interface SaldoDeProduto {
   readonly produtoId: string;
   readonly sku: string;
@@ -19,6 +21,8 @@ interface SaldoDeProduto {
   readonly unidade: string;
   /** Milésimos em texto, com sinal. */
   readonly milesimos: string;
+  /** Milésimos em texto. Ausente em produto que a loja não acompanha. */
+  readonly estoqueMinimo?: string;
   readonly custoMedio?: string;
   readonly valorEmEstoque?: string;
   readonly ativo: boolean;
@@ -42,8 +46,6 @@ interface EmbalagemDoProduto {
   readonly fator: string;
 }
 
-type Situacao = "TODOS" | "COM_SALDO" | "ZERADO" | "NEGATIVO";
-
 type Tela =
   | { readonly fase: "LISTA" }
   | { readonly fase: "LANCANDO"; readonly produto: SaldoDeProduto }
@@ -53,6 +55,12 @@ type Estado =
   | { readonly fase: "BUSCANDO" }
   | { readonly fase: "PRONTO"; readonly itens: readonly SaldoDeProduto[] }
   | { readonly fase: "FALHOU"; readonly mensagem: string };
+
+const VAZIOS: Partial<Record<SituacaoDeEstoque, string>> = {
+  NEGATIVO: "Nenhum produto com saldo negativo. É o resultado que se quer.",
+  ABAIXO_DO_MINIMO:
+    "Nenhum produto abaixo do mínimo. O mínimo de cada um é definido no cadastro do produto.",
+};
 
 /**
  * Estoque.
@@ -75,10 +83,14 @@ type Estado =
  * sem sair do caixa — e a conferência do mês não distinguiria isso de furto.
  * Quem precisa registrar quebra usa **perda**, que exige justificativa.
  */
-export function Estoque(): ReactNode {
+export function Estoque({
+  situacaoInicial = "TODOS",
+}: {
+  readonly situacaoInicial?: SituacaoDeEstoque | undefined;
+}): ReactNode {
   const { cliente: api, pode } = useSessao();
   const [termo, setTermo] = useState("");
-  const [situacao, setSituacao] = useState<Situacao>("TODOS");
+  const [situacao, setSituacao] = useState<SituacaoDeEstoque>(situacaoInicial);
   const [estado, setEstado] = useState<Estado>({ fase: "BUSCANDO" });
   const [tela, setTela] = useState<Tela>({ fase: "LISTA" });
   const campoBusca = useRef<HTMLInputElement>(null);
@@ -87,7 +99,10 @@ export function Estoque(): ReactNode {
   const podeVerCusto = pode("produto:ver_custo");
   const podeLancar = pode("estoque:entrada") || pode("estoque:ajuste");
 
-  async function buscar(procurado = termo, filtro: Situacao = situacao): Promise<void> {
+  async function buscar(
+    procurado = termo,
+    filtro: SituacaoDeEstoque = situacao,
+  ): Promise<void> {
     setEstado({ fase: "BUSCANDO" });
 
     try {
@@ -104,7 +119,7 @@ export function Estoque(): ReactNode {
   useEffect(() => {
     if (jaBuscou.current) return;
     jaBuscou.current = true;
-    void buscar("", "TODOS");
+    void buscar("", situacaoInicial);
   });
 
   if (tela.fase === "LANCANDO") {
@@ -178,6 +193,7 @@ export function Estoque(): ReactNode {
         {(
           [
             ["TODOS", "Todos"],
+            ["ABAIXO_DO_MINIMO", "Para repor"],
             ["NEGATIVO", "Negativos"],
             ["ZERADO", "Zerados"],
             ["COM_SALDO", "Com saldo"],
@@ -206,11 +222,7 @@ export function Estoque(): ReactNode {
       {estado.fase === "PRONTO" && estado.itens.length === 0 && (
         <Vazio
           titulo="Nada para mostrar"
-          descricao={
-            situacao === "NEGATIVO"
-              ? "Nenhum produto com saldo negativo. É o resultado que se quer."
-              : "Nenhum produto encontrado com este filtro."
-          }
+          descricao={VAZIOS[situacao] ?? "Nenhum produto encontrado com este filtro."}
         />
       )}
 
@@ -253,6 +265,16 @@ export function Estoque(): ReactNode {
                     {item.milesimos.startsWith("-") && (
                       // Cor não é a única pista.
                       <span className="ml-2 text-xs">negativo</span>
+                    )}
+                    {item.estoqueMinimo !== undefined && (
+                      <span className="block text-xs text-tinta-suave">
+                        mínimo {formatarQuantidade(item.estoqueMinimo)}
+                        {/* Só na lista de reposição: é a conta que vira pedido. */}
+                        {situacao === "ABAIXO_DO_MINIMO" &&
+                          ` · faltam ${formatarQuantidade(
+                            BigInt(item.estoqueMinimo) - BigInt(item.milesimos),
+                          )}`}
+                      </span>
                     )}
                   </td>
                   {podeVerCusto && (

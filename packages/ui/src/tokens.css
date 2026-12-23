@@ -26,6 +26,9 @@
   --color-acao: oklch(0.52 0.16 253);
   --color-acao-forte: oklch(0.44 0.17 253);
   --color-acao-suave: oklch(0.96 0.02 253);
+  /* Só para gráfico: os dias que dão contexto ao de hoje. 3:1 sobre o papel, o
+   * mínimo para uma forma que carrega informação (WCAG 1.4.11). */
+  --color-acao-media: oklch(0.65 0.08 253);
 
   /* Verde de confirmação — usado com moderação, senão perde o significado. */
   --color-ok: oklch(0.55 0.14 155);

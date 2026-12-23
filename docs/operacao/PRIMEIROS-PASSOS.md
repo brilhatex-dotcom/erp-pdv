@@ -81,7 +81,8 @@ Para começar, cadastre o que mais vende. O resto entra aos poucos.
 - **Compras → Nota de entrada:** o que chegou do fornecedor, com quantidade e
   custo. É assim que o estoque sobe no dia a dia.
 - **Estoque:** o saldo de cada produto, o extrato de cada movimento e os
-  ajustes (perda, contagem).
+  ajustes (perda, contagem). O filtro **Para repor** lista o que está abaixo do
+  estoque mínimo, com quanto falta — o mínimo é definido no cadastro do produto.
 
 O estoque é uma soma de movimentos: nada se apaga, e cada número tem de onde
 veio.

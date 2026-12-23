@@ -119,6 +119,21 @@ function copiar(cabecalho: Cabecalho) {
   });
 }
 
+describe("o aviso no Início", () => {
+  it("🔑 some quando há uma cópia boa", async () => {
+    const gerente = await entrar("GERENTE");
+    expect((await copiar(gerente)).statusCode).toBe(201);
+
+    const painel = await servidor.inject({
+      method: "GET",
+      url: "/api/painel",
+      headers: gerente,
+    });
+
+    expect(painel.json()).toMatchObject({ avisos: [] });
+  });
+});
+
 describe("quem pode o quê", () => {
   it("🔑 o operador nem vê; o gerente vê e copia; só o administrador mexe na agenda e restaura", async () => {
     const operador = await entrar("OPERADOR_CAIXA");
@@ -659,6 +674,14 @@ describe("quando a cópia não dá certo", () => {
       expect(vista.json()).toMatchObject({
         erro: { codigo: "PASTA_DE_COPIAS_INACESSIVEL" },
       });
+
+      // E o dono fica sabendo no Início, sem precisar abrir a tela de cópias.
+      const painel = await servidor.inject({
+        method: "GET",
+        url: "/api/painel",
+        headers: gerente,
+      });
+      expect(painel.json()).toMatchObject({ avisos: [{ tipo: "COPIA_DE_SEGURANCA" }] });
     } finally {
       await servidor.close();
       await container.encerrar();

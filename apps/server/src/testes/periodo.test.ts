@@ -5,6 +5,7 @@ import {
   inicioDoDia,
   interpretarPeriodo,
   meioDiaCivil,
+  periodosDoPainel,
 } from "../http/periodo.js";
 
 const BRASILIA = "America/Sao_Paulo";
@@ -76,5 +77,50 @@ describe("interpretarPeriodo", () => {
     expect(
       interpretarPeriodo({ de: "2026-01-01", ate: "2027-01-02" }, NOITE, BRASILIA),
     ).toBeUndefined();
+  });
+});
+
+describe("periodosDoPainel", () => {
+  it("🔑 às 22h30 ainda é o dia 10, e compara com a segunda passada até 22h30", () => {
+    const periodos = periodosDoPainel(NOITE, BRASILIA);
+
+    expect(periodos.hoje).toEqual({
+      de: new Date("2026-08-10T03:00:00.000Z"),
+      ate: new Date("2026-08-11T03:00:00.000Z"),
+    });
+    expect(periodos.semanaPassada).toEqual({
+      de: new Date("2026-08-03T03:00:00.000Z"),
+      ate: new Date("2026-08-04T01:30:00.000Z"),
+    });
+    expect(periodos.mesPassado).toEqual({
+      de: new Date("2026-07-01T03:00:00.000Z"),
+      ate: new Date("2026-07-11T01:30:00.000Z"),
+    });
+    expect(periodos.dias).toHaveLength(14);
+    expect(periodos.dias[0]).toBe("2026-07-28");
+    expect(periodos.dias.at(-1)).toBe("2026-08-10");
+    expect(periodos.inicioDoGrafico).toEqual(new Date("2026-07-28T03:00:00.000Z"));
+  });
+
+  it("🔑 dia 31 de março compara com fevereiro inteiro, sem invadir março", () => {
+    const { mes, mesPassado } = periodosDoPainel(
+      new Date("2026-03-31T15:00:00.000Z"),
+      BRASILIA,
+    );
+
+    expect(mesPassado.de).toEqual(new Date("2026-02-01T03:00:00.000Z"));
+    expect(mesPassado.ate).toEqual(mes.de);
+  });
+
+  it("janeiro compara com dezembro do ano anterior", () => {
+    const { mesPassado } = periodosDoPainel(
+      new Date("2027-01-05T15:00:00.000Z"),
+      BRASILIA,
+    );
+
+    expect(mesPassado).toEqual({
+      de: new Date("2026-12-01T03:00:00.000Z"),
+      ate: new Date("2026-12-05T15:00:00.000Z"),
+    });
   });
 });

@@ -157,8 +157,7 @@ O CI repete tudo a cada envio, com PostgreSQL 17 — a versão que vai na loja.
 
 | Limitação | Consequência | Contorno até resolver |
 |---|---|---|
-| Painel (dashboard) | O dono abre Relatórios para ver o dia | Retaguarda → Relatórios |
-| Alerta de estoque mínimo | Ninguém é avisado do que está acabando | Estoque → saldos zerados e negativos |
+| Alerta de estoque mínimo fora da retaguarda | O aviso aparece no Início, para quem vê o faturamento; o estoquista não o recebe | Estoque → **Para repor** |
 | Cópia externa automática e PITR | Proteção contra roubo e incêndio depende do pendrive semanal | Rotina combinada na implantação (`BACKUP.md`) |
 | Agente Local ativo na instalação | O instalador copia, mas não registra nem inicia o Agente: comprovante pelo navegador, gaveta sem abertura automática, nenhuma venda sem servidor | Impressora com a gaveta ligada ao driver do Windows; servidor sempre no ar |
 | 2º computador sem tela guardada (HTTP, ADR-0028) | Funciona online; com o servidor desligado e a página recarregada, não abre | — |

@@ -42,9 +42,7 @@ git branch -r                       # o que existe
 git log --oneline origin/main..origin/<branch>   # o que ela tem a mais
 ```
 
-| Branch | Situação em 22/12/2026 | O que ela mexe |
-|---|---|---|
-| `claude/busy-knuth-nhll3x` | Aguardando merge (PR 15) | Relatórios (módulo 13), dia no fuso da loja, dependências. Já está por cima da V1. Ao mesclar, apague-a e esvazie esta tabela |
+Nada em 22/12/2026: a V1 do balcão (PR 16) e os Relatórios (PR 15) já entraram.
 
 > `claude/jolly-planck-c0ues8` (a V1 do balcão) entrou na `main` em 22/12/2026, pelo
 > PR 16, depois de **dois meses parada**. Nesse intervalo outra sessão partiu da
@@ -109,7 +107,7 @@ movimentação é o pior de resolver.
 | **Relatórios — vendas e margem** | ✅ Completo, ponta a ponta. Por dia, forma, operador, categoria e produto, com planilha para o Excel. Já sem as devoluções; margem com custo congelado (ADR-0029) | `consultas/relatorioDe*.ts`, `rotas/relatorios.ts`, `telas/Relatorios.tsx` |
 | **Dia da loja** | ✅ Período de relatório, caixa e vencimento no fuso da loja (`FUSO_HORARIO`, padrão: o da máquina) | `apps/server/src/http/periodo.ts`, `apps/web/src/periodo.ts` |
 | **Servidor entrega as telas** | ✅ PDV na raiz, retaguarda em `/retaguarda`. **É o que faz o service worker registrar** | `apps/server/src/http/estaticos.ts` |
-| **Instalador Windows** | ⚠️ Instalado e reinstalado num Windows em 02/08/2026 (defeitos achados, corrigidos). **O instalador da V1 ainda não foi gerado nem instalado**, e ele não ativa o Agente Local — ver §2.1.1 | `apps/instalador/`, `.github/workflows/instalador.yml` |
+| **Instalador Windows** | ⚠️ Instalado e reinstalado num Windows em 02/08/2026 (defeitos achados, corrigidos). **O da V1 foi gerado em 22/12/2026 e ainda não foi instalado**, e ele não ativa o Agente Local — ver §2.1.1 | `apps/instalador/`, `.github/workflows/instalador.yml` |
 
 **3.715 testes passando**, e mais **10 no navegador** (`pnpm e2e`). Todos os portões do `CLAUDE.md` §7 verdes — o de E2E para venda completa e fechamento de caixa; o de emissão fiscal espera o fiscal.
 O grafo de dependências está **sem nenhum órfão**.
@@ -172,7 +170,7 @@ duplicada a cada reinstalação; e as portas nunca eram conferidas, apesar de
 | Montagem do conteúdo no runner Windows | ✅ **Executada** |
 | Servidor subindo pela carga do instalador | ✅ **Executado** — PDV, `sw.js`, manifesto e retaguarda respondendo 200, lendo o `.env` gerado, contra Postgres real |
 | Script NSIS | ✅ **Compila** — run 30746227226 |
-| Executável gerado | ✅ `erp-pdv-0.1.0-teste-instalador.exe`, **77,2 MB** (de 450,9 MB de carga) |
+| Executável gerado | ✅ `erp-pdv-0.2.0-teste-instalador.exe`, **78,1 MB** (de 459,6 MB de carga) — run 51089490348, de `94f5145`, o primeiro com a V1 e os Relatórios |
 | Sequência completa ensaiada no Linux | ✅ `preparar` → `conferir` → `initdb` → `criar-banco` → `migrar` → `verificar`, com Postgres real, 27 tabelas, primeiro acesso e reinstalação por cima preservando os segredos |
 | Instalação numa máquina Windows | ✅ **Feita em 02/08/2026** (sete correções vindas dessas instalações, ver abaixo): falhou no `initdb`, depois no serviço, e a primeira instalação que chegou ao fim (`a28420a`) subiu o serviço e abriu o PDV. Reinstalação por cima também testada. O último build verde foi o run #10 (`fb755e0`). ⚠️ **Nada disso inclui a V1**: balcão completo, cópias de segurança, treino e as correções de 18/10 nunca foram instalados |
 
@@ -183,7 +181,7 @@ manualmente ou em tag `v*`**, para não gastar minuto de runner Windows a cada
 commit.
 
 > 🔴 **Não use nenhum `.exe` de agosto.** Nenhum tem a V1, e o do run 30746227226 abre
-> a retaguarda **em branco**. Gere outro a partir da `main`.
+> a retaguarda **em branco**. O primeiro que serve é o `0.2.0-teste`.
 
 **O que as instalações reais de 02/08/2026 acharam** (cada item virou um commit,
 todos já na `main`):
@@ -203,9 +201,9 @@ origem** — o 2º computador, por `http://NOME:3000` — foi achado em 18/10/20
 
 **O próximo passo é:**
 
-1. gerar o instalador da `main`: Actions → **Instalador Windows** → *Run
-   workflow* → escolher `main` e a versão; baixar o artefato `instalador-windows`
-   (vale 30 dias — o de agosto já expirou e **não tem a V1**);
+1. ~~gerar o instalador da `main`~~ ✅ feito em 22/12/2026 (`0.2.0-teste`). Baixar o
+   artefato `instalador-windows` do run 51089490348 — **expira em 21/01/2027**; depois
+   disso, Actions → **Instalador Windows** → *Run workflow* em `main`;
 2. instalar num Windows **de teste**, não numa loja;
 3. seguir `docs/operacao/PRIMEIROS-PASSOS.md` e, depois, o roteiro de usabilidade.
 
@@ -220,8 +218,12 @@ origem** — o 2º computador, por `http://NOME:3000` — foi achado em 18/10/20
 4. um **segundo computador** na rede entra, mantém a sessão e vende (ADR-0028);
 5. a impressão do comprovante pelo navegador numa impressora térmica de verdade.
 
-O próximo módulo da ordem é o **Dashboard (14)**. As consultas de Relatórios já
-trazem quase tudo o que ele precisa mostrar.
+O instalador `0.2.0-teste` **não tem o Início** nem as duas correções de 22/12/2026:
+devolução em dinheiro aparecia como falta na conferência de caixa, e a lista do
+Financeiro escondia contas vencidas atrás das já quitadas. Gere outro depois do merge.
+
+Depois do instalador, o próximo passo recomendado é **ativar o Agente Local na
+instalação**: sem ele, a loja para de vender quando o servidor desliga.
 
 > ✅ **O servidor da loja serve a PWA** (`apps/server/src/http/estaticos.ts`): PDV na
 > raiz, retaguarda em `/retaguarda`, e o service worker registra porque a origem é a
@@ -244,7 +246,7 @@ trazem quase tudo o que ele precisa mostrar.
 | 11 | Caixa | ✅ Abertura, fechamento, conferência, sangria e suprimento |
 | 12 | Financeiro | ✅ Contas a receber e a pagar, baixa parcial, estorno, parcelamento, adiamento e cancelamento. **Falta a conciliação bancária** — ver §2.4 |
 | 13 | Relatórios | ✅ Vendas e margem por período, conferência de caixa e planilha para o Excel. **Faltam** curva ABC, giro de estoque e DRE — ver §2.4 |
-| 14 | **Dashboard** | ⬜ Nada existe |
+| 14 | **Dashboard** | ✅ Pronto — tela **Início** da retaguarda (`/api/painel`): o dia contra o mesmo dia da semana passada até a mesma hora, o mês, 14 dias em gráfico, caixas abertos e avisos que levam à lista já filtrada |
 | 15 | **Backup** | ✅ Camada local completa (ADR-0027). **Faltam** a cópia externa automática e cifrada e o PITR — decisão de custo pendente |
 | 16 | Instalação | ⚠️ NSIS, PostgreSQL embarcado, dois serviços, firewall e verificação de saúde. Instalado e reinstalado num Windows em 02/08/2026; **a V1 ainda não foi instalada** — ver §2.1.1 |
 | 17 | **Atualização** | ⬜ Com PWA, a tela se atualiza sozinha; falta o Agente Local e o servidor |
@@ -276,6 +278,10 @@ não para uma loja operar legalmente.** Quem vender o produto precisa saber diss
   vulnerabilidade alta. Duas vêm do Prisma 6, que não terá correção: o destino é
   migrar para o Prisma 7. Sobram 4 avisos **moderados** em `glob` e `minimatch`, via
   `@fastify/static`.
+- **O Início não se atualiza sozinho, de propósito.** Cada requisição pode renovar a
+  sessão da retaguarda; uma tela que consulta de minuto em minuto manteria o login
+  vivo para sempre num computador abandonado. Atualiza ao voltar para a janela.
+  **Gatilho:** se houver encerramento por inatividade medido na tela, dá para rever.
 - **`disableRequestLogging` do Fastify está obsoleto** e escreve um aviso na
   partida. Sai no Fastify 6; trocar por `logController` antes de atualizar.
 - ~~Sangria e suprimento não têm tela~~ ✅ **Resolvido**: o menu do caixa abre `ModalMovimento`, com a
