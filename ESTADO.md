@@ -173,7 +173,7 @@ duplicada a cada reinstalação; e as portas nunca eram conferidas, apesar de
 | Montagem do conteúdo no runner Windows | ✅ **Executada** |
 | Servidor subindo pela carga do instalador | ✅ **Executado** — PDV, `sw.js`, manifesto e retaguarda respondendo 200, lendo o `.env` gerado, contra Postgres real |
 | Script NSIS | ✅ **Compila** — run 30746227226 |
-| Executável gerado | ✅ `erp-pdv-0.4.1-teste-instalador.exe`, **78,2 MB** (de 466,2 MB de carga) — run 51388068076, de `bbe1218`, com a V1, os Relatórios, o Início, o Agente Local e os achados da instalação de 23/12/2026. O workflow ligou o Agente a partir da carga, no Windows do runner, e ele respondeu |
+| Executável gerado | ✅ `erp-pdv-0.4.2-teste-instalador.exe`, **78,2 MB** (de 466,2 MB de carga) — run 51418875948, de `4727a7a`, com a V1, os Relatórios, o Início, o Agente Local, os achados da instalação de 23/12/2026 e a redefinição de senha. O workflow o **instalou** no Windows do runner: três serviços no ar, `.env` fechado e senha do administrador redefinida |
 | Sequência completa ensaiada no Linux | ✅ `preparar` → `conferir` → `initdb` → `criar-banco` → `migrar` → `verificar`, com Postgres real, 27 tabelas, primeiro acesso e reinstalação por cima preservando os segredos |
 | Instalação numa máquina Windows | ✅ **Feita em 02/08/2026** (sete correções vindas dessas instalações, ver abaixo): falhou no `initdb`, depois no serviço, e a primeira instalação que chegou ao fim (`a28420a`) subiu o serviço e abriu o PDV. Reinstalação por cima também testada. O último build verde foi o run #10 (`fb755e0`). A V1 (`0.4.0-teste`) foi instalada em 23/12/2026: servidor no ar, caixa e modo treinamento abrindo. ⚠️ **Ainda não exercitados no Windows**: venda na loja, cópias de segurança e a queda do servidor |
 
@@ -184,7 +184,7 @@ manualmente ou em tag `v*`**, para não gastar minuto de runner Windows a cada
 commit.
 
 > 🔴 **Não use nenhum `.exe` de agosto.** Nenhum tem a V1, e o do run 30746227226 abre
-> a retaguarda **em branco**. Use o `0.4.1-teste`.
+> a retaguarda **em branco**. Use o `0.4.2-teste`.
 
 **O que as instalações reais de 02/08/2026 acharam** (cada item virou um commit,
 todos já na `main`):
@@ -204,14 +204,14 @@ origem** — o 2º computador, por `http://NOME:3000` — foi achado em 18/10/20
 
 **O próximo passo é:**
 
-1. ~~gerar o instalador~~ ✅ feito em 23/12/2026 (`0.4.1-teste`). Baixar o
-   artefato `instalador-windows` do run 51388068076 — **expira em 22/01/2027**; depois
+1. ~~gerar o instalador~~ ✅ feito em 23/12/2026 (`0.4.2-teste`). Baixar o
+   artefato `instalador-windows` do run 51418875948 — **expira em 22/01/2027**; depois
    disso, Actions → **Instalador Windows** → *Run workflow* em `main`;
 2. ~~instalar num Windows **de teste**~~ ✅ feito em 23/12/2026;
 3. seguir `docs/operacao/PRIMEIROS-PASSOS.md` e, depois, o roteiro de usabilidade.
 
 **O que a instalação de 23/12/2026 achou** — corrigido depois do `0.4.0-teste`,
-que ainda tem todos (os da retaguarda e da senha, depois do `0.4.1-teste`):
+que ainda tem todos (os da retaguarda e da senha, no `0.4.2-teste`):
 
 | Achado | Correção |
 |---|---|
@@ -221,8 +221,9 @@ que ainda tem todos (os da retaguarda e da senha, depois do `0.4.1-teste`):
 | Produto sem foto mostrava "▢" e parecia figura quebrada | Aparece o desenho da categoria |
 
 O workflow do instalador passou a **instalar de verdade** no Windows do runner, criar
-o administrador e redefinir a senha pelo programa do atalho. ⚠️ Esse passo ainda não
-rodou nenhuma vez.
+o administrador e redefinir a senha pelo programa do atalho. ✅ Passou no run
+51418875948. ⚠️ É instalação **do zero**: a reinstalação por cima e o clique no
+atalho, com o pedido de permissão do Windows, só se provam à mão.
 
 **O que observar**, em ordem de risco:
 
