@@ -65,6 +65,7 @@ import type {
   DevolucaoRepository,
   ImagemParaGravar,
   ImagemRepository,
+  VendaImportadaRepository,
 } from "../portas/repositorios/RepositoriosBalcao.js";
 import type {
   BackupRepository,
@@ -282,6 +283,22 @@ export class BackupRepositorioEmMemoria implements BackupRepository {
   /** Atalho dos testes: as tentativas, na ordem em que começaram. */
   emOrdem(): readonly ExecucaoDeBackup[] {
     return [...this.execucoes.values()];
+  }
+}
+
+export class VendaImportadaRepositorioEmMemoria implements VendaImportadaRepository {
+  readonly itens = new Map<string, Identificador>();
+
+  porChave(chave: string): Promise<Identificador | undefined> {
+    return Promise.resolve(this.itens.get(chave));
+  }
+
+  registrar(importacao: {
+    readonly chave: string;
+    readonly vendaId: Identificador;
+  }): Promise<void> {
+    this.itens.set(importacao.chave, importacao.vendaId);
+    return Promise.resolve();
   }
 }
 
@@ -760,6 +777,7 @@ export function montarAmbiente(instante = new Date("2026-07-30T12:00:00.000Z")):
   readonly auditoria: AuditoriaEmMemoria;
   readonly imagens: ImagemRepositorioEmMemoria;
   readonly backup: BackupRepositorioEmMemoria;
+  readonly vendasImportadas: VendaImportadaRepositorioEmMemoria;
   readonly hasher: HasherFalso;
   readonly unitOfWork: UnitOfWorkEmMemoria;
   readonly relogio: RelogioFixo;
@@ -784,6 +802,7 @@ export function montarAmbiente(instante = new Date("2026-07-30T12:00:00.000Z")):
   const auditoria = new AuditoriaEmMemoria();
   const imagens = new ImagemRepositorioEmMemoria();
   const backup = new BackupRepositorioEmMemoria();
+  const vendasImportadas = new VendaImportadaRepositorioEmMemoria();
 
   return {
     produtos,
@@ -805,6 +824,7 @@ export function montarAmbiente(instante = new Date("2026-07-30T12:00:00.000Z")):
     auditoria,
     imagens,
     backup,
+    vendasImportadas,
     hasher: new HasherFalso(),
     unitOfWork: new UnitOfWorkEmMemoria({
       produtos,
@@ -826,6 +846,7 @@ export function montarAmbiente(instante = new Date("2026-07-30T12:00:00.000Z")):
       auditoria,
       imagens,
       backup,
+      vendasImportadas,
     }),
     relogio: new RelogioFixo(instante),
     geradorId: new GeradorIdSequencial(),

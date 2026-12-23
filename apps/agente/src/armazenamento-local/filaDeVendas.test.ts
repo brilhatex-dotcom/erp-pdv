@@ -27,7 +27,7 @@ describe("Fila vazia", () => {
   it("arquivo que não existe é fila vazia, não erro", () => {
     const fila = new FilaDeVendas(caminho);
 
-    expect(fila.ler()).toEqual({ pendentes: [], linhasCorrompidas: 0 });
+    expect(fila.ler()).toEqual({ pendentes: [], recusadas: [], linhasCorrompidas: 0 });
     expect(fila.quantidadePendente()).toBe(0);
   });
 });
@@ -227,5 +227,72 @@ describe("Volume", () => {
 
     expect(estado.pendentes).toHaveLength(500);
     expect(Date.now() - inicio).toBeLessThan(1000);
+  });
+});
+
+describe("Venda recusada", () => {
+  const EM = new Date("2026-07-31T15:00:00.000Z");
+
+  it("🔑 sai do envio e continua guardada, com o motivo, depois de reiniciar", () => {
+    const fila = new FilaDeVendas(caminho);
+    fila.enfileirar(venda("v1"));
+    fila.recusar("v1", "Produto não encontrado.", EM);
+
+    expect(new FilaDeVendas(caminho).ler()).toEqual({
+      pendentes: [],
+      recusadas: [{ venda: venda("v1"), motivo: "Produto não encontrado." }],
+      linhasCorrompidas: 0,
+    });
+  });
+
+  it("aceita depois, deixa de contar", () => {
+    const fila = new FilaDeVendas(caminho);
+    fila.enfileirar(venda("v1"));
+    fila.recusar("v1", "x", EM);
+    fila.confirmar("v1", EM);
+
+    expect(fila.ler().recusadas).toEqual([]);
+  });
+
+  it("🔑 impede a compactação: apagar o arquivo apagaria a venda", () => {
+    const fila = new FilaDeVendas(caminho);
+    fila.enfileirar(venda("v1"));
+    fila.recusar("v1", "x", EM);
+
+    expect(fila.compactar()).toBe(0);
+    expect(fila.ler().recusadas).toHaveLength(1);
+  });
+
+  it("recusa sem identificador é linha ilegível", () => {
+    writeFileSync(caminho, '{"tipo":"RECUSADA","motivo":"x"}\n', "utf8");
+
+    expect(new FilaDeVendas(caminho).ler().linhasCorrompidas).toBe(1);
+  });
+});
+
+describe("Depois de uma queda de energia", () => {
+  it("🔑 a venda seguinte não gruda na linha cortada", () => {
+    const fila = new FilaDeVendas(caminho);
+    fila.enfileirar(venda("v1"));
+    appendFileSync(caminho, '{"tipo":"VENDA","venda":{"id":"v2"', "utf8");
+
+    fila.enfileirar(venda("v3"));
+
+    expect(fila.ler().pendentes.map((v) => v.id)).toEqual(["v1", "v3"]);
+    expect(fila.ler().linhasCorrompidas).toBe(1);
+  });
+
+  it("🔑 linha ilegível não é apagada: pode ser uma venda que o suporte ainda lê", () => {
+    writeFileSync(caminho, '{"tipo":"VENDA","venda":{"id":"v2"', "utf8");
+
+    expect(new FilaDeVendas(caminho).compactar()).toBe(0);
+    expect(readFileSync(caminho, "utf8")).toContain("v2");
+  });
+
+  it("arquivo vazio não ganha linha em branco", () => {
+    writeFileSync(caminho, "", "utf8");
+    new FilaDeVendas(caminho).enfileirar(venda("v1"));
+
+    expect(readFileSync(caminho, "utf8").startsWith("{")).toBe(true);
   });
 });

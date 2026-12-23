@@ -35,6 +35,8 @@ export interface CaminhosDaInstalacao {
   readonly log: string;
   /** Destino dos backups. */
   readonly backup: string;
+  /** Configuração, fila de vendas e catálogo do Agente Local. */
+  readonly agente: string;
   /** Senha que o `initdb` lê e o instalador apaga em seguida. */
   readonly senhaInicial: string;
 }
@@ -58,6 +60,7 @@ export function caminhosDeDados(
     cluster: caminho.join(base, "dados"),
     log: caminho.join(base, "log"),
     backup: caminho.join(base, "backup"),
+    agente: caminho.join(base, "agente"),
     senhaInicial: caminho.join(base, "senha-inicial.txt"),
   };
 }

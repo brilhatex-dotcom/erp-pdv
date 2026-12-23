@@ -90,18 +90,14 @@ describe("descoberta", () => {
 });
 
 describe("impressão nunca lança", () => {
-  it("imprimiu: nada a avisar", async () => {
-    const { cliente } = montar(() => Promise.resolve(json(200, { tipo: "IMPRESSO" })));
+  it.each([
+    { tipo: "IMPRESSO" },
+    { tipo: "SEM_IMPRESSORA" },
+    { tipo: "NAO_IMPRESSO", mensagem: "Sem papel." },
+  ])("devolve o que o Agente disse: $tipo", async (aviso) => {
+    const { cliente } = montar(() => Promise.resolve(json(200, aviso)));
 
-    await expect(cliente.imprimirCupom(CUPOM)).resolves.toBeUndefined();
-  });
-
-  it("não imprimiu: devolve a mensagem que o operador lê", async () => {
-    const { cliente } = montar(() =>
-      Promise.resolve(json(200, { tipo: "NAO_IMPRESSO", mensagem: "Sem papel." })),
-    );
-
-    await expect(cliente.imprimirCupom(CUPOM)).resolves.toBe("Sem papel.");
+    await expect(cliente.imprimirCupom(CUPOM)).resolves.toEqual(aviso);
   });
 
   it("🔑 agente fora do ar vira aviso, não exceção", async () => {
@@ -109,9 +105,38 @@ describe("impressão nunca lança", () => {
     // erro de rede local.
     const { cliente } = montar(() => Promise.reject(new TypeError("sem agente")));
 
-    await expect(cliente.imprimirCupom(CUPOM)).resolves.toContain(
-      "venda foi registrada normalmente",
+    await expect(cliente.imprimirCupom(CUPOM)).resolves.toMatchObject({
+      tipo: "NAO_IMPRESSO",
+      mensagem: expect.stringContaining("venda foi registrada normalmente") as string,
+    });
+  });
+
+  it("🔑 espera a impressora de rede responder, e não só um segundo", async () => {
+    // Desistir antes dela diria "cupom não impresso" com o papel saindo, e o
+    // operador imprimiria de novo.
+    const limite = vi.spyOn(AbortSignal, "timeout");
+    const { cliente } = montar(() => Promise.resolve(json(200, { tipo: "IMPRESSO" })));
+
+    await cliente.imprimirCupom(CUPOM);
+    await cliente.disponivel();
+
+    expect(limite.mock.calls.map(([ms]) => ms)).toEqual([6000, 1000]);
+  });
+
+  it("gaveta que abriu, ou estação sem impressora: nada a avisar", async () => {
+    // Repetido a cada venda em dinheiro, o aviso ensinaria a ignorar avisos.
+    for (const tipo of ["IMPRESSO", "SEM_IMPRESSORA"]) {
+      const { cliente } = montar(() => Promise.resolve(json(200, { tipo })));
+      await expect(cliente.abrirGaveta()).resolves.toBeUndefined();
+    }
+  });
+
+  it("gaveta com defeito devolve a mensagem", async () => {
+    const { cliente } = montar(() =>
+      Promise.resolve(json(200, { tipo: "NAO_IMPRESSO", mensagem: "Sem papel." })),
     );
+
+    await expect(cliente.abrirGaveta()).resolves.toBe("Sem papel.");
   });
 
   it("gaveta que não abre também é só aviso", async () => {
@@ -133,7 +158,7 @@ describe("venda offline", () => {
   it("resposta de erro do agente também vira AgenteIndisponivel", async () => {
     const { cliente } = montar(() => Promise.resolve(json(500, { erro: "x" })));
 
-    await expect(cliente.finalizar()).rejects.toBeInstanceOf(AgenteIndisponivel);
+    await expect(cliente.finalizar("v1")).rejects.toBeInstanceOf(AgenteIndisponivel);
   });
 
   it("o caminho feliz devolve o que o agente respondeu", async () => {
@@ -146,6 +171,23 @@ describe("venda offline", () => {
       faltaPagar: "0",
     });
     expect(buscar.mock.calls[0]?.[0]).toContain(ROTAS.pagamento);
+  });
+
+  it("assumir e concluir levam o que o Agente precisa", async () => {
+    const { cliente, buscar } = montar(() => Promise.resolve(json(200, {})));
+    const venda = {
+      estacaoId: "e",
+      operadorId: "o",
+      continuaDe: "v",
+      itens: [],
+      pagamentos: [],
+    };
+
+    await cliente.assumirVenda(venda);
+    await cliente.finalizar("v1");
+
+    const corpos = buscar.mock.calls.map(([, opcoes]) => opcoes?.body);
+    expect(corpos).toEqual([JSON.stringify(venda), JSON.stringify({ vendaId: "v1" })]);
   });
 
   it("iniciar, cancelar e sincronizar batem nas rotas certas", async () => {

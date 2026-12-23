@@ -4,6 +4,7 @@ import type {
   DevolucaoRepository,
   ImagemParaGravar,
   ImagemRepository,
+  VendaImportadaRepository,
   RegistroAuditoria,
 } from "@erp/application";
 import {
@@ -288,6 +289,37 @@ export class ImagemRepositorioPrisma implements ImagemRepository {
         conteudo: Buffer.from(imagem.conteudo),
         bytes: imagem.conteudo.length,
         hash: imagem.hash,
+      },
+    });
+  }
+}
+
+// ── Vendas sem conexão ──────────────────────────────────────────────────
+
+/**
+ * A `chave` é a chave primária: duas importações da mesma venda ao mesmo tempo
+ * não passam as duas — a segunda transação é desfeita, e o reenvio seguinte
+ * encontra a primeira.
+ */
+export class VendaImportadaRepositorioPrisma implements VendaImportadaRepository {
+  constructor(private readonly prisma: ClientePrisma) {}
+
+  async porChave(chave: string): Promise<Identificador | undefined> {
+    const linha = await this.prisma.vendaImportada.findUnique({ where: { chave } });
+
+    return linha === null ? undefined : paraId(linha.vendaId);
+  }
+
+  async registrar(importacao: {
+    readonly chave: string;
+    readonly vendaId: Identificador;
+    readonly estacaoId: Identificador;
+  }): Promise<void> {
+    await this.prisma.vendaImportada.create({
+      data: {
+        chave: importacao.chave,
+        vendaId: importacao.vendaId.valor,
+        estacaoId: importacao.estacaoId.valor,
       },
     });
   }

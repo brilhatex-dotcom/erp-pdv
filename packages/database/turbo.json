@@ -1,0 +1,15 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+
+  // Aqui, toda tarefa começa por `prisma generate`, que **apaga e recria**
+  // `src/gerado`. O `lint` e o `build` rodando ao mesmo tempo fazem um apagar o
+  // arquivo que o outro está lendo — e o CI falha de vez em quando, por sorte.
+  // Esperar o próprio `build` põe as duas gerações em fila.
+  "tasks": {
+    "lint": { "dependsOn": ["^build", "build"] },
+    "typecheck": { "dependsOn": ["^build", "build"] },
+    "test": { "dependsOn": ["^build", "build"] },
+    "test:cov": { "dependsOn": ["^build", "build"] }
+  }
+}

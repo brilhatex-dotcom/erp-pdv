@@ -1,5 +1,5 @@
 import { mensagemDe, useSessao } from "@erp/cliente-api";
-import { Botao, CampoTexto } from "@erp/ui";
+import { Botao, CampoPin, CampoTexto, somenteDigitos } from "@erp/ui";
 import { type ReactNode, type SyntheticEvent, useEffect, useRef, useState } from "react";
 
 import type { TreinoNoFio } from "../api/tipos.js";
@@ -30,7 +30,7 @@ const TAMANHO_PIN = 6;
  * gesto que se treina é o de todo dia.
  */
 export function Login(): ReactNode {
-  const { entrar } = useSessao();
+  const { cliente, entrar } = useSessao();
   const { treinamento, entrarNoTreino, sairDoTreino, consultarTreino } = useModo();
   const [matricula, setMatricula] = useState("");
   const [pin, setPin] = useState("");
@@ -38,6 +38,7 @@ export function Login(): ReactNode {
   const [enviando, setEnviando] = useState(false);
   const [treino, setTreino] = useState<TreinoNoFio | undefined>(undefined);
   const [semTreino, setSemTreino] = useState<string | undefined>(undefined);
+  const [semUsuarios, setSemUsuarios] = useState(false);
   const campoMatricula = useRef<HTMLInputElement>(null);
   const campoPin = useRef<HTMLInputElement>(null);
 
@@ -59,6 +60,27 @@ export function Login(): ReactNode {
       vivo = false;
     };
   }, [consultarTreino]);
+
+  useEffect(() => {
+    if (treinamento) return;
+    let vivo = true;
+
+    cliente
+      .requisitar<{ precisaConfiguracao?: unknown }>("/api/instalacao/situacao")
+      .then(
+        (situacao) => {
+          if (vivo) setSemUsuarios(situacao.precisaConfiguracao === true);
+        },
+        () => {
+          // Sem resposta, fica a entrada de sempre: ela já sabe dizer que o
+          // servidor não respondeu.
+        },
+      );
+
+    return (): void => {
+      vivo = false;
+    };
+  }, [cliente, treinamento]);
 
   async function aoEnviar(evento: SyntheticEvent): Promise<void> {
     evento.preventDefault();
@@ -115,6 +137,8 @@ export function Login(): ReactNode {
           </p>
         </header>
 
+        {semUsuarios && <PrimeiroUso />}
+
         {erro !== undefined && (
           <p
             role="alert"
@@ -132,22 +156,11 @@ export function Login(): ReactNode {
           autoFocus
           value={matricula}
           onChange={(evento) => {
-            setMatricula(evento.target.value);
+            setMatricula(somenteDigitos(evento.target.value));
           }}
         />
 
-        <CampoTexto
-          ref={campoPin}
-          rotulo="PIN"
-          type="password"
-          numerico
-          required
-          autoComplete="off"
-          value={pin}
-          onChange={(evento) => {
-            setPin(evento.target.value);
-          }}
-        />
+        <CampoPin ref={campoPin} rotulo="PIN" required valor={pin} aoMudar={setPin} />
 
         <Botao
           type="submit"
@@ -182,6 +195,32 @@ export function Login(): ReactNode {
 
       {treinamento && treino !== undefined && <ComQuemTreinar treino={treino} />}
     </main>
+  );
+}
+
+/**
+ * A instalação ainda não tem ninguém cadastrado.
+ *
+ * O atalho da área de trabalho abre o caixa, e não a retaguarda: sem este aviso,
+ * quem acabou de instalar fica diante de uma matrícula que não existe.
+ */
+function PrimeiroUso(): ReactNode {
+  return (
+    <div
+      role="status"
+      className="flex flex-col gap-3 rounded-md border border-atencao bg-atencao-suave px-3 py-3 text-sm text-tinta"
+    >
+      <p>
+        <strong>Ninguém está cadastrado ainda.</strong> Crie o administrador, com
+        matrícula e PIN, e depois volte aqui para entrar.
+      </p>
+      <a
+        href="/retaguarda/"
+        className="inline-flex min-h-alvo items-center justify-center rounded-md bg-acao px-4 font-medium text-papel"
+      >
+        Criar o primeiro acesso
+      </a>
+    </div>
   );
 }
 

@@ -183,7 +183,11 @@ describe("comprovante e gaveta", () => {
   });
 
   it("🔑 impressora sem papel vira aviso, não erro — a venda já aconteceu", async () => {
-    instalarAgente({ imprimirCupom: vi.fn().mockResolvedValue("Impressora sem papel.") });
+    instalarAgente({
+      imprimirCupom: vi
+        .fn()
+        .mockResolvedValue({ tipo: "NAO_IMPRESSO", mensagem: "Impressora sem papel." }),
+    });
     const { usuario } = await venderPaoNoDinheiro({
       configuracao: { impressaoComprovante: "SEMPRE" },
     });
@@ -287,7 +291,11 @@ describe("segunda via", () => {
   });
 
   it("Ctrl+P sem venda concluída na tela abre a segunda via; aviso da impressora aparece", async () => {
-    instalarAgente({ imprimirCupom: vi.fn().mockResolvedValue("Impressora desligada.") });
+    instalarAgente({
+      imprimirCupom: vi
+        .fn()
+        .mockResolvedValue({ tipo: "NAO_IMPRESSO", mensagem: "Impressora desligada." }),
+    });
     const { usuario } = await venderPaoNoDinheiro();
     await usuario.type(await campoDeCodigo(), "{Enter}");
 

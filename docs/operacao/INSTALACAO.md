@@ -11,15 +11,17 @@ Um executável só. Ele:
 
 1. confere **espaço em disco** antes de escrever qualquer coisa, e as **portas**
    logo depois de copiar;
-2. copia o Node, o PostgreSQL, o servidor e as telas;
-3. **gera os segredos** — senha do banco, segredo de token e segredo do Agente —
+2. copia o Node, o PostgreSQL, o servidor, o Agente do caixa e as telas;
+3. **gera os segredos** — senha do banco, segredo de token e os dois do Agente —
    com gerador criptográfico, diferentes em cada instalação;
 4. inicializa o banco numa **porta dedicada** (55433), isolado de qualquer
    PostgreSQL que já exista na máquina;
 5. cria o banco da loja e o do treinamento (`erp_pdv_treino`) e aplica as
    migrações nos dois;
-6. registra dois serviços do Windows e os inicia;
-7. **confere que o sistema respondeu** antes de dizer "concluído".
+6. registra três serviços do Windows — banco, servidor e Agente do caixa — e os
+   inicia;
+7. **confere que o sistema respondeu** antes de dizer "concluído". Se só o Agente
+   não responder, avisa: a loja vende enquanto o servidor estiver ligado.
 
 O passo 7 é o que separa este instalador de um que entrega "concluído" com um
 sistema que não sobe — o pior resultado possível, porque o lojista só descobre
@@ -76,14 +78,15 @@ mesmo**.
 C:\Program Files\ERP PDV\          ← o programa (só leitura em uso)
 ├── node\            Node.js embarcado
 ├── postgres\        PostgreSQL embarcado
-├── servidor\        A aplicação e o .env gerado
+├── servidor\        A aplicação e o .env gerado (só administradores leem)
 ├── instalador\      Configuração, migrações e verificação
-├── agente\          Agente Local, para quando o servidor também é caixa
+├── agente\          Agente do caixa: impressão, gaveta e venda sem servidor
 └── telas\           PDV e retaguarda
 
 C:\ProgramData\ERP PDV\            ← o que o serviço escreve
 ├── dados\           ⚠️ O BANCO DA LOJA. Nunca apagar.
-├── log\             servidor.log, com rotação a cada 10 MB
+├── agente\          ⚠️ Vendas ainda não enviadas, catálogo e config.json
+├── log\             servidor.log e agente.log, com rotação a cada 10 MB
 └── backup\
 ```
 
@@ -103,15 +106,17 @@ migrações na próxima atualização de versão. Ela carrega o CLI do Prisma e 
 motor de schema porque a instalação embarca só o `node.exe` — não há `npm`, não
 há `npx`, e a loja pode não ter internet no dia em que a atualização rodar.
 
-### Os dois serviços
+### Os três serviços
 
 | Serviço | Nome no Windows |
 |---|---|
 | Banco de dados | `ERPPDVBanco` |
 | Servidor | `ERP PDV — Servidor` (`ERPPDVServidor`) |
+| Agente do caixa | `ERP PDV — Agente do caixa` (`ERPPDVAgente`) |
 
 O servidor **depende** do banco: o Windows sobe os dois na ordem certa depois
-de um reinício, sem ninguém tocar em nada.
+de um reinício, sem ninguém tocar em nada. O Agente **não** depende do servidor:
+ele existe para continuar de pé quando o servidor para.
 
 ### Como acessar
 
@@ -154,14 +159,71 @@ navegador.
 | Falta | Por quê | Efeito |
 |---|---|---|
 | "Instalar como aplicativo" e tela guardada | O navegador só libera isso em HTTPS ou em `localhost`, e a loja fala HTTP | Com o servidor desligado e a página recarregada, a tela não abre |
-| Fila de vendas offline, impressão direta e gaveta | Dependem do **Agente Local**, que o instalador **ainda não instala nem inicia** — nem no servidor | Sem servidor, a venda para; o comprovante sai pelo navegador |
+| Fila de vendas offline, impressão direta e gaveta | Dependem do **Agente do caixa**, que hoje só é instalado no computador do servidor | Sem servidor, a venda para nesta estação; o comprovante sai pelo navegador |
 
-Quando o instalador ativar o Agente, a estação passa a ter a contingência; o
-modo "somente estação" também está previsto e não implementado (ADR-0023).
+O modo "somente estação", que levaria o Agente a este computador, está previsto e
+não implementado (ADR-0023).
+
+---
+
+## Impressora do caixa
+
+Sem ajuste nenhum, o comprovante sai pela impressão do navegador e a gaveta não
+abre sozinha. Para imprimir direto, no computador do servidor:
+
+1. abra o **Bloco de Notas como administrador**;
+2. abra `C:\ProgramData\ERP PDV\agente\config.json`;
+3. troque a linha da impressora. Para impressora com cabo de rede:
+
+   ```json
+   "impressora": { "tipo": "REDE", "host": "192.168.0.50", "porta": 9100 },
+   ```
+
+   Para impressora compartilhada no Windows, com a barra dobrada:
+
+   ```json
+   "impressora": { "tipo": "ARQUIVO", "caminho": "\\\\localhost\\TERMICA" },
+   ```
+
+4. papel de 58 mm: troque `"colunas": 48` por `"colunas": 32`;
+5. salve e reinicie o serviço **ERP PDV — Agente do caixa**.
+
+> A impressão direta foi provada com impressora virtual, e **ainda não com uma de
+> verdade**. Faça um teste antes de contar com ela.
+
+Não mexa nas outras linhas. A impressora continua configurada quando o instalador
+roda por cima.
+
+---
+
+## Conferir a venda sem servidor
+
+Faça uma vez na implantação, com o dono olhando:
+
+1. deixe o caixa aberto, com alguém dentro;
+2. em **Serviços**, pare o **ERP PDV — Servidor** (e só ele);
+3. passe um produto, receba e conclua. A tela mostra **Sem conexão com o servidor**;
+4. inicie o servidor de novo. Em até meio minuto o aviso some;
+5. a venda aparece na retaguarda, com a hora em que foi feita.
+
+O que isto **não** cobre: o computador desligado. Servidor e caixa estão na mesma
+máquina.
 
 ---
 
 ## Quando algo dá errado
+
+### O instalador avisou que o Agente do caixa não respondeu
+
+A loja pode vender: o que falta é a venda com o servidor parado, a impressão
+direta e a gaveta. Em **Serviços**, inicie **ERP PDV — Agente do caixa**. Se ele
+voltar a parar, o motivo está em `C:\ProgramData\ERP PDV\log\agente.log` — em
+geral, `config.json` com erro de digitação ou a porta 9787 ocupada.
+
+### O caixa mostra "venda sem conexão não entrou no sistema"
+
+O servidor recusou uma venda feita sem ele. Ela **continua guardada** no
+computador do caixa. A tela diz o motivo; resolva-o e toque em **Tentar de novo**.
 
 ### O instalador terminou com aviso de que o sistema não respondeu
 
@@ -197,6 +259,23 @@ netstat -ano | findstr :3000
 O último número é o PID; procure-o no Gerenciador de Tarefas. Feche o programa
 ou reinstale escolhendo outra porta.
 
+### O administrador esqueceu a senha
+
+No **computador do servidor**, com o sistema instalado:
+
+1. menu Iniciar → **ERP PDV** → **Redefinir senha do administrador**;
+2. responda **Sim** quando o Windows pedir permissão;
+3. a janela mostra quem administra: digite a matrícula e aperte Enter;
+4. digite a senha nova duas vezes — aparecem só asteriscos;
+5. digite um PIN novo para o caixa, ou só Enter para manter o atual.
+
+A senha antiga para de valer na hora, o bloqueio por tentativas some, e a troca
+fica na **Auditoria**. Quem não é administrador não passa por aqui: o
+administrador define a senha dele em **Usuários**.
+
+Não use uma conta de administrador do Windows no dia a dia do caixa: quem tem essa
+permissão consegue trocar a senha do dono (ADR-0031).
+
 ### Preciso reinstalar
 
 Desinstale pelo Painel de Controle. **Nada em `C:\ProgramData\ERP PDV` é
@@ -226,7 +305,8 @@ começo. O treino não entra nas cópias de segurança.
 
 Se o banco do treino falhar, o caixa de verdade funciona normalmente e o botão
 some da entrada; o log do servidor diz o motivo. Para **desligar** o treino,
-apague a linha `DATABASE_URL_TREINAMENTO` do `servidor\.env` e reinicie o
+apague a linha `DATABASE_URL_TREINAMENTO` do `servidor\.env` (com o Bloco de
+Notas aberto como administrador) e reinicie o
 serviço do servidor — mas a instalação e a atualização regravam esse arquivo, e
 a linha volta.
 
@@ -248,10 +328,7 @@ Registrado com honestidade, para o técnico não procurar o que não há:
   nova por cima (módulo 17).
 - **Instalação da estação em modo separado.** O instalador ainda instala tudo;
   o modo "somente estação" está previsto e não implementado.
-- **Agente Local ativo.** O instalador copia `agente\`, mas não registra nem
-  inicia o serviço, e a tela ainda fala com ele por um segredo provisório. Sem
-  ele: comprovante pelo navegador, gaveta sem abertura automática e nenhuma venda
-  sem servidor. É o próximo passo da contingência, e só se valida num Windows.
+- **Tela para apontar a impressora.** Hoje é no `config.json` (acima).
 - **Emissão fiscal.** O produto usa provedor simulado (ADR-0022). **Serve para
   demonstração, homologação e implantação — não para uma loja operar
   legalmente.**

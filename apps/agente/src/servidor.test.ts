@@ -36,6 +36,7 @@ function contingenciaFalsa(
   return {
     estado: vi.fn().mockReturnValue({ tipo: "CONECTADO", pendentes: 0 }),
     iniciar: vi.fn().mockReturnValue({ id: "v1", offline: true }),
+    assumir: vi.fn().mockReturnValue({ tipo: "OK", venda: { id: "v2" } }),
     adicionarItem: vi.fn().mockReturnValue({ tipo: "OK", venda: { id: "v1" } }),
     registrarPagamento: vi.fn().mockReturnValue({ tipo: "OK", faltaPagar: "0" }),
     finalizar: vi.fn().mockReturnValue({ tipo: "OK", troco: "0" }),
@@ -166,6 +167,37 @@ describe("as rotas fazem o que dizem", () => {
     await expect(
       responder(pedido({ caminho: ROTAS.finalizar, corpo: {} })),
     ).resolves.toMatchObject({ corpo: { tipo: "OK" } });
+  });
+
+  it("🔑 a venda pela metade só é assumida se vier completa", async () => {
+    const assumir = vi.fn().mockReturnValue({ tipo: "OK", venda: { id: "v2" } });
+    const { responder } = montar({ contingencia: contingenciaFalsa({ assumir }) });
+    const uuid = "018f3a2b-7c1d-7e4f-8a9b-1c2d3e4f0001";
+    const venda = {
+      estacaoId: uuid,
+      operadorId: uuid,
+      continuaDe: uuid,
+      itens: [{ produtoId: uuid, quantidade: { milesimos: "1000", unidade: "UN" } }],
+      pagamentos: [{ forma: "PIX", valor: "100" }],
+    };
+
+    const pedir = (corpo: unknown) =>
+      responder(pedido({ caminho: ROTAS.assumirVenda, corpo }));
+
+    expect((await pedir({ ...venda, continuaDe: undefined })).status).toBe(400);
+    expect(assumir).not.toHaveBeenCalled();
+
+    expect(await pedir(venda)).toMatchObject({ status: 200, corpo: { tipo: "OK" } });
+    expect(assumir).toHaveBeenCalledWith(venda);
+  });
+
+  it("a conclusão leva o identificador, para poder ser repetida", async () => {
+    const finalizar = vi.fn().mockReturnValue({ tipo: "OK", troco: "0" });
+    const { responder } = montar({ contingencia: contingenciaFalsa({ finalizar }) });
+
+    await responder(pedido({ caminho: ROTAS.finalizar, corpo: { vendaId: "v1" } }));
+
+    expect(finalizar).toHaveBeenCalledWith("v1");
   });
 
   it("cancelar responde algo, e não vazio", async () => {

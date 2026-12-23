@@ -3,44 +3,61 @@ import { ClienteAgente } from "@erp/agente-contrato";
 /**
  * O Agente Local, visto de dentro da tela.
  *
- * ### Descoberto uma vez, não a cada chamada
+ * ### Descoberto de tempos em tempos, não a cada bipada
  *
- * A tela pergunta ao Agente se ele existe na primeira vez que precisa dele e
- * guarda a resposta. Perguntar a cada bipada custaria uma ida à rede local por
- * item — e a resposta não muda no meio de um atendimento.
+ * A resposta vale alguns segundos. Perguntar a cada item custaria uma ida à
+ * rede local no caminho mais quente do produto; perguntar uma vez só faria a
+ * tela que abriu antes do serviço — o computador ligando de manhã — passar o
+ * dia sem contingência.
  *
  * ### Ausência de Agente não é erro
  *
- * Em desenvolvimento, em tablet, ou antes de o serviço subir, não há Agente.
+ * No treino, no segundo computador, ou antes de o serviço subir, não há Agente.
  * A tela continua vendendo contra o servidor da loja: o que ela perde é
- * contingência e impressão, não a venda (princípio 1).
+ * contingência e gaveta, não a venda (princípio 1).
  *
  * ### O segredo vem do servidor da loja
  *
- * A PWA não pode carregá-lo embutido — o código do navegador é público. Ele é
- * entregue pelo servidor junto com a sessão, e o Agente confere. Enquanto a
- * rota que o entrega não existir, o valor vem da configuração de build, o que
- * basta para desenvolvimento e para o instalador de demonstração.
+ * O código do navegador é público e não pode carregá-lo embutido. Ele chega no
+ * contexto do caixa, depois do login, e fica só em memória: gravado no
+ * navegador, sobreviveria a quem saiu (ADR-0030).
  */
 
-const SEGREDO_PROVISORIO =
-  (import.meta.env["VITE_SEGREDO_AGENTE"] as string | undefined) ??
-  "agente-de-desenvolvimento";
+const VALIDADE_MS = 10_000;
 
-let clienteMemorizado: ClienteAgente | undefined;
-let disponibilidade: Promise<boolean> | undefined;
+interface Conhecido {
+  readonly segredo: string;
+  readonly cliente: ClienteAgente;
+}
 
-function cliente(): ClienteAgente {
-  clienteMemorizado ??= new ClienteAgente({ segredo: SEGREDO_PROVISORIO });
+let conhecido: Conhecido | undefined;
+let consulta: { readonly resposta: Promise<boolean>; readonly em: number } | undefined;
+let paraTeste: { readonly cliente: ClienteAgente | undefined } | undefined;
 
-  return clienteMemorizado;
+/** Chamado com o contexto do caixa. Sem segredo, a estação trabalha sem Agente. */
+export function definirSegredoDoAgente(segredo: string | undefined): void {
+  if (conhecido?.segredo === segredo) return;
+
+  conhecido =
+    segredo === undefined
+      ? undefined
+      : { segredo, cliente: new ClienteAgente({ segredo }) };
+  consulta = undefined;
 }
 
 /** O Agente desta estação, ou `undefined` quando não há um. */
 export async function agente(): Promise<ClienteAgente | undefined> {
-  disponibilidade ??= cliente().disponivel();
+  if (paraTeste !== undefined) return paraTeste.cliente;
+  if (conhecido === undefined) return undefined;
 
-  return (await disponibilidade) ? cliente() : undefined;
+  const { cliente } = conhecido;
+  const agora = Date.now();
+
+  if (consulta === undefined || agora - consulta.em > VALIDADE_MS) {
+    consulta = { resposta: cliente.disponivel(), em: agora };
+  }
+
+  return (await consulta.resposta) ? cliente : undefined;
 }
 
 /**
@@ -50,13 +67,11 @@ export async function agente(): Promise<ClienteAgente | undefined> {
  * um detalhe de infraestrutura por toda a interface para servir apenas ao teste.
  */
 export function definirAgenteParaTeste(substituto: ClienteAgente | undefined): void {
-  clienteMemorizado = substituto;
-  disponibilidade =
-    substituto === undefined ? Promise.resolve(false) : Promise.resolve(true);
+  paraTeste = { cliente: substituto };
 }
 
-/** Volta a descobrir o Agente na próxima chamada. */
+/** Volta ao começo: sem segredo, sem resposta guardada e sem dublê. */
 export function esquecerAgente(): void {
-  clienteMemorizado = undefined;
-  disponibilidade = undefined;
+  paraTeste = undefined;
+  definirSegredoDoAgente(undefined);
 }

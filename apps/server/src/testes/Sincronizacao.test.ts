@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { Container } from "../composicao/container.js";
 import {
+  CABECALHO_DO_AGENTE,
   cadastrarProduto,
   cadastrarUsuario,
   limparBanco,
@@ -14,6 +15,7 @@ import {
 let servidor: FastifyInstance;
 let container: Container;
 let cabecalho: { authorization: string };
+let operadorId: string;
 
 const ESTACAO = "018f3a2b-7c1d-7e4f-8a9b-1c2d3e4f9001";
 const PIN = "419273";
@@ -33,12 +35,13 @@ afterAll(async () => {
 beforeEach(async () => {
   await limparBanco(container);
   await cadastrarProduto(container);
-  await cadastrarUsuario(container, {
+  const ana = await cadastrarUsuario(container, {
     matricula: "1",
     nome: "Ana Gerente",
     papel: "GERENTE",
     pin: PIN,
   });
+  operadorId = ana.id.valor;
   cabecalho = { authorization: `Bearer ${(await logar(servidor, "1", PIN)).token}` };
 
   // A venda offline entra no caixa aberto da estação, como qualquer venda.
@@ -54,6 +57,7 @@ function vendaOffline(chave: string, extras: Record<string, unknown> = {}) {
   return {
     chave,
     estacaoId: ESTACAO,
+    operadorId,
     registradaEm: "2026-07-31T13:59:00.000Z",
     itens: [{ codigo: "REF001" }],
     pagamentos: [{ forma: "DINHEIRO", valor: "990" }],
@@ -61,11 +65,14 @@ function vendaOffline(chave: string, extras: Record<string, unknown> = {}) {
   };
 }
 
-function importar(corpo: Record<string, unknown>) {
+function importar(
+  corpo: Record<string, unknown>,
+  headers: Record<string, string> = CABECALHO_DO_AGENTE,
+) {
   return servidor.inject({
     method: "POST",
     url: "/api/sincronizacao/vendas",
-    headers: cabecalho,
+    headers,
     payload: corpo,
   });
 }
@@ -201,29 +208,119 @@ describe("Recusas", () => {
     expect(await container.prisma.vendaImportada.count()).toBe(0);
   });
 
-  it("sem autenticação não entra nada", async () => {
-    const resposta = await servidor.inject({
-      method: "POST",
-      url: "/api/sincronizacao/vendas",
-      payload: vendaOffline("estacao-1-venda-0013"),
-    });
+  it("🔑 só o Agente entrega: nem anônimo, nem operador logado, nem o segredo da tela", async () => {
+    // O segredo da tela vai para o navegador, onde qualquer operador o lê. Se
+    // ele ou o token valessem aqui, daria para lançar venda em nome de outro.
+    for (const headers of [
+      {},
+      cabecalho,
+      { authorization: "Agente segredo-da-tela-com-o-agente" },
+      { authorization: "Agente " },
+    ] as Record<string, string>[]) {
+      const resposta = await importar(vendaOffline("estacao-1-venda-0013"), headers);
 
-    expect(resposta.statusCode).toBe(401);
+      expect(resposta.statusCode).toBe(401);
+    }
+
+    expect(await container.prisma.venda.count()).toBe(0);
   });
 
-  it("🔑 o operador vem do token, não do corpo", async () => {
-    // Aceitar `operadorId` na requisição permitiria atribuir a venda a outra
-    // pessoa, e a auditoria passaria a apontar quem não vendeu.
+  it("🔑 a venda entra em nome de quem vendeu, na hora em que vendeu", async () => {
+    // Quem entrega é o Agente, horas depois. Com a hora da entrega, a venda das
+    // 22h cairia no movimento de amanhã.
+    expect((await importar(vendaOffline("estacao-1-venda-0014"))).statusCode).toBe(201);
+
+    const venda = await container.prisma.venda.findFirstOrThrow();
+    expect(venda.operadorId).toBe(operadorId);
+    expect(venda.finalizadaEm?.toISOString()).toBe("2026-07-31T13:59:00.000Z");
+  });
+
+  it("operador que não existe é recusado", async () => {
     const resposta = await importar(
-      vendaOffline("estacao-1-venda-0014", {
+      vendaOffline("estacao-1-venda-0015", {
         operadorId: "018f3a2b-7c1d-7e4f-8a9b-000000000099",
       }),
     );
 
-    expect(resposta.statusCode).toBe(201);
+    expect(resposta.statusCode).toBe(404);
+    expect(await container.prisma.venda.count()).toBe(0);
+  });
+});
 
-    const venda = await container.prisma.venda.findFirst();
-    expect(venda?.operadorId).not.toBe("018f3a2b-7c1d-7e4f-8a9b-000000000099");
+describe("O preço que o cliente pagou", () => {
+  it("🔑 preço que subiu durante a queda não recusa a venda", async () => {
+    // O cliente pagou R$ 8,00 e foi embora. Com o preço de agora (R$ 9,90) a
+    // venda não fecharia, e o dinheiro ficaria na gaveta sem explicação.
+    const resposta = await importar(
+      vendaOffline("estacao-1-venda-0030", {
+        itens: [{ codigo: "REF001", precoUnitario: "800" }],
+        pagamentos: [{ forma: "DINHEIRO", valor: "800" }],
+      }),
+    );
+
+    expect(resposta.statusCode).toBe(201);
+    expect((await container.prisma.vendaItem.findFirstOrThrow()).precoUnitario).toBe(
+      800n,
+    );
+  });
+
+  it("🔑 produto desativado ou com o código trocado depois da venda ainda entra", async () => {
+    const produto = await container.leitura.produtos.porCodigo("REF001");
+    if (produto === undefined) throw new Error("produto de teste ausente");
+    produto.desativar(container.relogio.agora());
+    await container.leitura.produtos.salvar(produto);
+
+    const resposta = await importar(
+      vendaOffline("estacao-1-venda-0031", {
+        itens: [
+          {
+            codigo: "CODIGO-ANTIGO",
+            produtoId: produto.id.valor,
+            quantidade: { milesimos: "1000", unidade: "UN" },
+            precoUnitario: "990",
+          },
+        ],
+      }),
+    );
+
+    expect(resposta.statusCode).toBe(201);
+  });
+});
+
+describe("Catálogo e segredo da estação", () => {
+  it("🔑 a instalação sem credencial fecha a porta, e não abre para qualquer um", async () => {
+    const antigo = await montarServidorDeTeste({ CREDENCIAL_AGENTE: "" });
+
+    for (const authorization of ["Agente ", "Agente", ""]) {
+      const resposta = await antigo.servidor.inject({
+        method: "GET",
+        url: "/api/catalogo/replica",
+        headers: { authorization },
+      });
+      expect(resposta.statusCode).toBe(401);
+    }
+
+    await antigo.servidor.close();
+    await antigo.container.encerrar();
+  });
+
+  it("credencial curta demais não sobe", async () => {
+    await expect(montarServidorDeTeste({ CREDENCIAL_AGENTE: "curta" })).rejects.toThrow(
+      /CREDENCIAL_AGENTE/,
+    );
+  });
+
+  it("🔑 o segredo da tela vai só para quem entrou, e a credencial para ninguém", async () => {
+    const pedir = (headers: Record<string, string>) =>
+      servidor.inject({ method: "GET", url: "/api/pdv/contexto", headers });
+
+    expect((await pedir({})).statusCode).toBe(401);
+
+    const contexto = await pedir(cabecalho);
+    expect(contexto.json<{ agente: unknown }>().agente).toEqual({
+      segredo: "segredo-da-tela-com-o-agente",
+    });
+    expect(contexto.body).not.toContain(CABECALHO_DO_AGENTE.authorization.slice(7));
   });
 });
 
@@ -348,5 +445,45 @@ describe("Recusas vindas do domínio", () => {
     expect(resposta.statusCode).toBeGreaterThanOrEqual(400);
     expect(resposta.statusCode).toBeLessThan(500);
     expect(await container.prisma.vendaImportada.count()).toBe(0);
+  });
+});
+
+describe("Banco fora do ar com o servidor de pé", () => {
+  it("🔑 responde 503, que é o que manda o caixa para a fila da estação", async () => {
+    // Como 409 ou 500, a venda parava: a tela só cai para a fila quando sabe
+    // que o servidor não está podendo atender.
+    const semBanco = await montarServidorDeTeste({
+      DATABASE_URL: "postgresql://erp:erp@127.0.0.1:1/erp",
+    });
+
+    const [naTransacao, naConsulta, daFila] = await Promise.all([
+      semBanco.servidor.inject({
+        method: "POST",
+        url: "/api/vendas",
+        headers: cabecalho,
+        payload: { estacaoId: ESTACAO },
+      }),
+      semBanco.servidor.inject({
+        method: "GET",
+        url: "/api/pdv/contexto",
+        headers: cabecalho,
+      }),
+      semBanco.servidor.inject({
+        method: "POST",
+        url: "/api/sincronizacao/vendas",
+        headers: CABECALHO_DO_AGENTE,
+        payload: vendaOffline("estacao-1-venda-0040"),
+      }),
+    ]);
+
+    for (const resposta of [naTransacao, naConsulta, daFila]) {
+      expect(resposta.statusCode).toBe(503);
+      expect(resposta.json<{ erro: { codigo: string } }>().erro.codigo).toBe(
+        "BANCO_INDISPONIVEL",
+      );
+    }
+
+    await semBanco.servidor.close();
+    await semBanco.container.encerrar();
   });
 });

@@ -79,7 +79,8 @@ interface PonteDeImpressao {
 
 function instalar(sobrescritas: Partial<PonteDeImpressao> = {}): PonteDeImpressao {
   const ponte = {
-    imprimirCupom: sobrescritas.imprimirCupom ?? vi.fn().mockResolvedValue(undefined),
+    imprimirCupom:
+      sobrescritas.imprimirCupom ?? vi.fn().mockResolvedValue({ tipo: "IMPRESSO" }),
     abrirGaveta: sobrescritas.abrirGaveta ?? vi.fn().mockResolvedValue(undefined),
   };
   definirAgenteParaTeste(ponte as unknown as ClienteAgente);
@@ -141,7 +142,11 @@ describe("imprimirComprovante", () => {
   });
 
   it("o aviso do Agente volta para a tela", async () => {
-    instalar({ imprimirCupom: vi.fn().mockResolvedValue("Impressora sem papel.") });
+    instalar({
+      imprimirCupom: vi
+        .fn()
+        .mockResolvedValue({ tipo: "NAO_IMPRESSO", mensagem: "Impressora sem papel." }),
+    });
 
     const resultado = await imprimirComprovante(
       apiCom(() => Promise.resolve(COMPROVANTE)),
@@ -156,6 +161,32 @@ describe("imprimirComprovante", () => {
   });
 });
 
+describe("Agente sem impressora", () => {
+  it("🔑 imprime pelo navegador, com e sem conexão — e não finge que imprimiu", async () => {
+    // A instalação nasce sem impressora no Agente. Dar por impresso deixaria a
+    // loja que já imprimia pelo Windows sem papel, e sem aviso.
+    instalar({ imprimirCupom: vi.fn().mockResolvedValue({ tipo: "SEM_IMPRESSORA" }) });
+
+    expect(
+      await imprimirComprovante(
+        apiCom(() => Promise.resolve(COMPROVANTE)),
+        "venda-1",
+        { segundaVia: false, abrirGaveta: true },
+      ),
+    ).toEqual({ via: "NAVEGADOR", comprovante: COMPROVANTE });
+
+    expect(
+      await imprimirSemConexao(
+        { ...VENDA, numero: 0 },
+        { loja: "Padaria", operador: "Maria", larguraCupom: 58, abrirGaveta: true },
+      ),
+    ).toMatchObject({
+      via: "NAVEGADOR",
+      comprovante: { loja: { nome: "Padaria" }, operadorNome: "Maria", larguraCupom: 58 },
+    });
+  });
+});
+
 describe("imprimirSemConexao", () => {
   const dados = {
     loja: "Padaria",
@@ -164,17 +195,17 @@ describe("imprimirSemConexao", () => {
     abrirGaveta: true,
   };
 
-  it("sem Agente, avisa que não há como imprimir", async () => {
+  it("sem Agente, imprime pelo navegador", async () => {
     const resultado = await imprimirSemConexao(VENDA, dados);
 
-    expect(resultado.via).toBe("FALHOU");
+    expect(resultado.via).toBe("NAVEGADOR");
   });
 
   it("🔑 monta o papel na estação, sem número e marcado como sem conexão", async () => {
     const ponte = instalar();
 
     await imprimirSemConexao(
-      { ...VENDA, finalizadaEm: undefined },
+      { ...VENDA, numero: 0, finalizadaEm: undefined },
       { ...dados, loja: undefined },
     );
 
@@ -184,7 +215,7 @@ describe("imprimirSemConexao", () => {
         colunas: 32,
         cupom: expect.objectContaining({
           numero: 0,
-          loja: { nome: "COMPROVANTE DE VENDA" },
+          loja: expect.objectContaining({ nome: "COMPROVANTE DE VENDA" }) as unknown,
           avisos: ["VENDA SEM CONEXAO"],
           itens: [expect.objectContaining({ unidade: "un", quantidade: "1000" })],
         }) as unknown,

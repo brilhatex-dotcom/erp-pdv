@@ -43,6 +43,27 @@ const esquema = z.object({
    */
   SEGREDO_TOKEN: z.string().min(32, "SEGREDO_TOKEN precisa de pelo menos 32 caracteres"),
 
+  /**
+   * Segredo com que a tela do caixa fala com o Agente Local.
+   *
+   * O servidor não o usa: só o entrega a quem está logado no caixa, porque a
+   * tela não pode carregá-lo no código. Vazio, a tela trabalha sem Agente.
+   */
+  SEGREDO_AGENTE: z.string().default(""),
+  /**
+   * Credencial com que o Agente Local se apresenta ao servidor (ADR-0030).
+   *
+   * Vazia em instalação anterior a ela: a loja abre e vende, e só a venda sem
+   * servidor fica desligada até o instalador rodar de novo.
+   */
+  CREDENCIAL_AGENTE: z
+    .string()
+    .default("")
+    .refine(
+      (valor) => valor === "" || valor.length >= 32,
+      "CREDENCIAL_AGENTE precisa de pelo menos 32 caracteres",
+    ),
+
   /** Minutos de validade do token de acesso (ARQUITETURA.md §8.2). */
   MINUTOS_TOKEN_ACESSO: z.coerce.number().int().min(1).max(60).default(15),
 

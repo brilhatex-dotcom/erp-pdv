@@ -1,8 +1,16 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { definirAgenteParaTeste } from "../balcao.js";
-import { bipar, campoDeCodigo, montar, pularOrientacao } from "./servidorFalso.js";
+import {
+  bipar,
+  campoDeCodigo,
+  json,
+  montar,
+  pularOrientacao,
+  recusa,
+  ServidorFalso,
+} from "./servidorFalso.js";
 
 /**
  * A entrada no caixa, do ponto de vista de quem opera.
@@ -108,6 +116,59 @@ describe("entrada no caixa", () => {
 
     expect(await campoDeCodigo()).toHaveFocus();
     expect(screen.getByText(/Maria da Silva/)).toBeVisible();
+  });
+});
+
+describe("credencial guardada pelo navegador", () => {
+  it("🔑 o e-mail que o navegador escreve na matrícula não fica", async () => {
+    // Visto na primeira instalação de verdade: o Chrome preencheu o caixa com o
+    // acesso de outro sistema aberto antes em `localhost`.
+    montar({ autenticado: false });
+    const matricula = await screen.findByLabelText(/Matrícula/);
+
+    fireEvent.change(matricula, { target: { value: "alguem@exemplo.com" } });
+
+    expect(matricula).toHaveValue("");
+  });
+
+  it("matrícula e PIN param em seis números", async () => {
+    const { usuario } = montar({ autenticado: false });
+
+    await usuario.type(await screen.findByLabelText(/Matrícula/), "12a34567");
+    await usuario.type(screen.getByLabelText(/PIN/), "4192738");
+
+    expect(screen.getByLabelText(/Matrícula/)).toHaveValue("123456");
+    expect(screen.getByLabelText(/PIN/)).toHaveValue("419273");
+  });
+});
+
+describe("instalação sem ninguém cadastrado", () => {
+  const SITUACAO = "GET /api/instalacao/situacao";
+
+  it("🔑 diz onde criar o primeiro acesso", async () => {
+    // O atalho da área de trabalho abre o caixa: sem isto, quem acabou de
+    // instalar fica diante de uma matrícula que não existe.
+    const servidor = new ServidorFalso({ autenticado: false });
+    servidor.responder(SITUACAO, () => json(200, { precisaConfiguracao: true }));
+    montar({}, servidor);
+
+    expect(await screen.findByText(/Ninguém está cadastrado ainda/)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Criar o primeiro acesso" })).toHaveAttribute(
+      "href",
+      "/retaguarda/",
+    );
+  });
+
+  it("com gente cadastrada, ou sem resposta, fica só a entrada", async () => {
+    const servidor = new ServidorFalso({ autenticado: false });
+    servidor.responder(SITUACAO, () => recusa(503, "BANCO_INDISPONIVEL", "x"));
+    montar({}, servidor);
+
+    expect(await screen.findByLabelText(/PIN/)).toBeVisible();
+    await waitFor(() => {
+      expect(servidor.chamadasA(SITUACAO)).toHaveLength(1);
+    });
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 });
 

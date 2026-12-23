@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -104,6 +104,25 @@ describe("Restauração de sessão", () => {
 });
 
 describe("Login da retaguarda", () => {
+  it("🔑 o e-mail que o navegador guardou de outro sistema não fica na matrícula", async () => {
+    montarApp(SEM_SESSAO);
+    const matricula = await screen.findByLabelText(/Matrícula/);
+
+    fireEvent.change(matricula, { target: { value: "alguem@exemplo.com" } });
+
+    expect(matricula).toHaveValue("");
+  });
+
+  it("🔑 diz o que fazer a quem esqueceu a senha, inclusive o administrador", async () => {
+    // O dono que esquece não tem a quem pedir, e não há recuperação por e-mail.
+    montarApp(SEM_SESSAO);
+
+    await userEvent.click(await screen.findByText("Esqueceu a senha?"));
+
+    expect(screen.getByText(/define outra para você, em Usuários/)).toBeVisible();
+    expect(screen.getByText("Redefinir senha do administrador")).toBeVisible();
+  });
+
   it("🔑 entra com matrícula e senha, e a tela passa a ser a retaguarda", async () => {
     montarApp({
       ...SEM_SESSAO,

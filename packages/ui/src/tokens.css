@@ -104,6 +104,11 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  /* O PIN do balcão, fora do gerenciador de senhas (`CampoPin.tsx`). */
+  .mascara-de-pin {
+    -webkit-text-security: disc;
+  }
+
   /* Respeita quem pediu menos movimento no sistema operacional. */
   @media (prefers-reduced-motion: reduce) {
     *,

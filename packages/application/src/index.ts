@@ -36,6 +36,11 @@ export {
   type EntradaCadastrarUsuario,
   type EntradaDefinirCredencial,
 } from "./casos-de-uso/usuarios/GerirUsuarios.js";
+
+export {
+  type EntradaRedefinirSenhaDoAdministrador,
+  RedefinirSenhaDoAdministrador,
+} from "./casos-de-uso/usuarios/RedefinirSenhaDoAdministrador.js";
 export {
   type EntradaFecharCaixa,
   FecharCaixa,
@@ -77,6 +82,12 @@ export {
   RetomarVenda,
   SuspenderVenda,
 } from "./casos-de-uso/vendas/GuardarVenda.js";
+export {
+  type EntradaImportarVendaOffline,
+  ImportarVendaOffline,
+  type ItemVendidoOffline,
+  type SaidaImportarVendaOffline,
+} from "./casos-de-uso/vendas/ImportarVendaOffline.js";
 export {
   type EntradaIdentificarCliente,
   IdentificarCliente,
@@ -172,6 +183,7 @@ export type {
   DevolucaoRepository,
   ImagemParaGravar,
   ImagemRepository,
+  VendaImportadaRepository,
 } from "./portas/repositorios/RepositoriosBalcao.js";
 export {
   type EntradaFinalizarVenda,

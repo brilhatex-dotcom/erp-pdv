@@ -416,6 +416,11 @@ export class ServidorFalso {
       ],
       ["POST", "/api/acesso/sair", () => json(204)],
 
+      [
+        "GET",
+        "/api/instalacao/situacao",
+        () => json(200, { precisaConfiguracao: false }),
+      ],
       ["GET", "/api/treinamento", () => json(200, TREINO)],
       [
         "POST",
@@ -1216,14 +1221,17 @@ export function instalarAgente(
 
   const agente = {
     disponivel: vi.fn().mockResolvedValue(true),
-    estado: vi.fn().mockResolvedValue({ tipo: "CONECTADO", pendentes: 0 }),
+    estado: vi.fn().mockResolvedValue({ tipo: "CONECTADO", pendentes: 0, recusadas: 0 }),
     iniciarVenda: vi.fn().mockResolvedValue(vendaLocal),
+    assumirVenda: vi.fn(),
     adicionarItem: vi.fn(),
     registrarPagamento: vi.fn().mockResolvedValue({ tipo: "OK", faltaPagar: "0" }),
     finalizar: vi.fn().mockResolvedValue({ tipo: "OK", troco: "0" }),
     cancelar: vi.fn().mockResolvedValue(undefined),
-    sincronizar: vi.fn(),
-    imprimirCupom: vi.fn().mockResolvedValue(undefined),
+    sincronizar: vi
+      .fn()
+      .mockResolvedValue({ enviadas: 0, recusadas: 0, interrompida: false }),
+    imprimirCupom: vi.fn().mockResolvedValue({ tipo: "IMPRESSO" }),
     abrirGaveta: vi.fn().mockResolvedValue(undefined),
     ...sobrescritas,
   };

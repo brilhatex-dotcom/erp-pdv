@@ -114,9 +114,9 @@ não existe banco pela metade.
 
 Só aparece quando há caixa aberto, e só existe para o caixa que **não tem como**
 ser fechado — a estação queimou junto, por exemplo. As vendas que as estações
-guardarem durante a troca podem ser **recusadas** pelo servidor. A estação anota
-cada recusa no log do Agente Local, e a venda continua gravada no arquivo da fila
-da estação, que só cresce — é de lá que o suporte a recupera.
+guardarem durante a troca podem ser **recusadas** pelo servidor. A venda
+recusada continua guardada no computador do caixa, e a tela mostra o motivo e o
+botão **Tentar de novo**.
 
 ### Quando o sistema recusa
 
@@ -164,6 +164,7 @@ net stop ERPPDVServidor
 
 cd "C:\Program Files\ERP PDV\postgres\bin"
 rem A senha está no DATABASE_URL do servidor\.env, entre "erp:" e "@localhost".
+rem Só administrador lê esse arquivo: abra o Prompt e o editor como administrador.
 set PGPASSWORD=<senha do banco>
 
 pg_restore --clean --if-exists --no-owner --no-privileges --exit-on-error ^

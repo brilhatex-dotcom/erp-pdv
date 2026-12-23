@@ -19,7 +19,7 @@
 |---|---|---|
 | Segmento configurável: padaria, mercadinho, frutaria, misto | ✅ Cada um liga os recursos que usa; tudo ajustável depois | Retaguarda → Configuração |
 | Uma loja, um ou mais caixas, vários operadores | ✅ Uma empresa por instalação (ADR-0024); cada operador com matrícula e PIN | — |
-| Vender sem servidor | ⚠️ Fila na estação, entregue quando a rede volta, sem duplicar — **pronta e testada no código, mas o instalador ainda não ativa o Agente Local** (ADR-0023) | `apps/agente/` |
+| Vender sem servidor | ✅ No computador do servidor: a venda continua, inclusive a que estava no meio, e entra sozinha quando ele volta, sem duplicar (ADR-0030). **O serviço ainda não rodou num Windows** | `apps/agente/` |
 | Perfis administrador, gerente, supervisor, operador — permissão conferida **no servidor** | ✅ E também estoquista, financeiro e contador | Retaguarda → Usuários |
 | Senha segura e auditoria | ✅ Argon2id; PIN de 6 números sem sequência óbvia; senha de 12+; bloqueio progressivo; registro de quem pediu e quem liberou | Retaguarda → Auditoria |
 | Cálculo sem erro de arredondamento | ✅ Dinheiro em centavos, quantidade em milésimos, percentual em pontos-base — nunca `float` | `@erp/domain` |
@@ -97,17 +97,17 @@
 ## 2. Como foi testado
 
 Tudo abaixo foi **executado**, não só escrito. Números da última execução
-completa (`pnpm verify`, 18/10/2026):
+completa (23/12/2026):
 
 | Camada | Testes | O que prova |
 |---|---|---|
 | Domínio | 1.331 | As regras, isoladas: dinheiro, peso, troco, desconto, estoque, caixa, permissões |
-| Casos de uso | 548 | Os fluxos, com dublês: venda, devolução, cópia, treino |
-| Banco (PostgreSQL de verdade) | 251 | Gatilhos de imutabilidade, índices únicos, reversão de migração, `pg_dump`/`pg_restore` |
-| Servidor (HTTP + PostgreSQL) | 454 + 23 | As rotas que a tela chama; os **23 cenários de aceitação** abaixo |
-| PDV (tela) | 318 | Cada tecla, janela e mensagem, contra um servidor falso com estado |
-| Retaguarda, Agente, instalador e demais | 724 | — |
-| **No navegador (Chromium)** | 10 | O dia de caixa inteiro, pelo teclado, contra o servidor e o banco de verdade |
+| Casos de uso | 567 | Os fluxos, com dublês: venda, devolução, cópia, treino |
+| Banco (PostgreSQL de verdade) | 285 | Gatilhos de imutabilidade, índices únicos, reversão de migração, `pg_dump`/`pg_restore` |
+| Servidor (HTTP + PostgreSQL) | 495 + 23 | As rotas que a tela chama; os **23 cenários de aceitação** abaixo |
+| PDV (tela) | 340 | Cada tecla, janela e mensagem, contra um servidor falso com estado |
+| Retaguarda, Agente, instalador e demais | 841 | — |
+| **No navegador (Chromium)** | 16 | O dia de caixa inteiro, pelo teclado, contra o servidor e o banco de verdade — e o servidor morto no meio da venda |
 
 O CI repete tudo a cada envio, com PostgreSQL 17 — a versão que vai na loja.
 
@@ -159,7 +159,8 @@ O CI repete tudo a cada envio, com PostgreSQL 17 — a versão que vai na loja.
 |---|---|---|
 | Alerta de estoque mínimo fora da retaguarda | O aviso aparece no Início, para quem vê o faturamento; o estoquista não o recebe | Estoque → **Para repor** |
 | Cópia externa automática e PITR | Proteção contra roubo e incêndio depende do pendrive semanal | Rotina combinada na implantação (`BACKUP.md`) |
-| Agente Local ativo na instalação | O instalador copia, mas não registra nem inicia o Agente: comprovante pelo navegador, gaveta sem abertura automática, nenhuma venda sem servidor | Impressora com a gaveta ligada ao driver do Windows; servidor sempre no ar |
+| 2º computador sem Agente Local | Sem o servidor, só o caixa instalado na máquina dele continua vendendo | Modo "somente estação", previsto |
+| Impressora direta apontada à mão | Sem o ajuste no `config.json`, o comprovante sai pelo navegador e a gaveta não abre sozinha | `INSTALACAO.md`, "Impressora do caixa" |
 | 2º computador sem tela guardada (HTTP, ADR-0028) | Funciona online; com o servidor desligado e a página recarregada, não abre | — |
 | Troca obrigatória da credencial no primeiro acesso | O cadastro marca, mas as telas ainda não exigem | O administrador define o PIN junto com a pessoa |
 | Pedido de compra, inventário em lote, conciliação bancária | — | Nota de entrada, ajuste item a item, baixa manual |

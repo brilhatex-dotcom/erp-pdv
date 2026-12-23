@@ -2,6 +2,8 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import type { EstadoConexaoNoAgente } from "@erp/agente-contrato";
 
+import { Botao } from "@erp/ui";
+
 import { agente } from "../balcao.js";
 
 /**
@@ -25,15 +27,25 @@ import { agente } from "../balcao.js";
  * Passadas quatro horas offline, o problema deixou de ser do caixa e virou do
  * gerente: alguém precisa olhar a rede antes que o fechamento do dia chegue com
  * dezenas de vendas presas na estação.
+ *
+ * ### Venda que o servidor recusou
+ *
+ * É a única coisa que aparece com a rede boa: o dinheiro está na gaveta e a
+ * venda não está no sistema. Não impede nada e não se resolve sozinha — a tela
+ * diz o motivo e deixa tentar de novo depois de alguém corrigir.
  */
 
 /** Intervalo do sino. Um segundo pareceria mais vivo e não muda a decisão de ninguém. */
 const INTERVALO_MS = 3000;
 
-export function IndicadorConexao(): ReactNode {
+export function IndicadorConexao(props: {
+  /** Devolve o foco ao campo do código: o leitor não pode bipar num botão. */
+  readonly aoTentarDeNovo: () => void;
+}): ReactNode {
   const [estado, setEstado] = useState<EstadoConexaoNoAgente>({
     tipo: "CONECTADO",
     pendentes: 0,
+    recusadas: 0,
   });
 
   useEffect(() => {
@@ -64,7 +76,40 @@ export function IndicadorConexao(): ReactNode {
     };
   }, []);
 
-  if (estado.tipo === "CONECTADO") return undefined;
+  function tentarDeNovo(): void {
+    props.aoTentarDeNovo();
+
+    void (async () => {
+      try {
+        const ponte = await agente();
+        await ponte?.sincronizar();
+        if (ponte !== undefined) setEstado(await ponte.estado());
+      } catch {
+        // O próximo sino mostra como ficou.
+      }
+    })();
+  }
+
+  if (estado.tipo === "CONECTADO") {
+    if (estado.recusadas === 0) return undefined;
+
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex items-center gap-3 rounded-md border border-atencao bg-atencao-suave px-3 py-2 text-sm text-tinta"
+      >
+        <p className="flex-1">
+          <strong>{descreverRecusadas(estado.recusadas)}</strong> · O dinheiro está na
+          gaveta, mas a venda não está nos relatórios. Avise o responsável pela loja.
+          {estado.motivoDaRecusa !== undefined && ` Motivo: ${estado.motivoDaRecusa}`}
+        </p>
+        <Botao tom="discreto" onClick={tentarDeNovo}>
+          Tentar de novo
+        </Botao>
+      </div>
+    );
+  }
 
   const critico = estado.tipo === "OFFLINE_CRITICO";
 
@@ -86,6 +131,12 @@ export function IndicadorConexao(): ReactNode {
       {critico && " Avise o responsável pela loja."}
     </p>
   );
+}
+
+function descreverRecusadas(quantidade: number): string {
+  return quantidade === 1
+    ? "1 venda sem conexão não entrou no sistema"
+    : `${String(quantidade)} vendas sem conexão não entraram no sistema`;
 }
 
 function descreverPendentes(quantidade: number): string {

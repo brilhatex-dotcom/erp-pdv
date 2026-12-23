@@ -34,6 +34,21 @@ export interface AuditoriaRepository {
   registrar(registro: RegistroAuditoria): Promise<void>;
 }
 
+/**
+ * As vendas que chegaram da fila sem conexão de uma estação.
+ *
+ * Existe para uma pergunta só — "esta já entrou?" —, feita antes de cada
+ * importação: a estação reenvia quando a resposta se perde.
+ */
+export interface VendaImportadaRepository {
+  porChave(chave: string): Promise<Identificador | undefined>;
+  registrar(importacao: {
+    readonly chave: string;
+    readonly vendaId: Identificador;
+    readonly estacaoId: Identificador;
+  }): Promise<void>;
+}
+
 /** Imagem já conferida, pronta para gravar. */
 export interface ImagemParaGravar {
   readonly id: Identificador;

@@ -45,6 +45,8 @@ mostra o que foi feito; só o ADR preserva as alternativas descartadas e o motiv
 | [0027](0027-copias-de-seguranca-da-v1.md) | Cópias de segurança da V1: `pg_dump` provado por restauração, sem PITR e sem cópia externa automática | Aceito |
 | [0028](0028-servidor-da-loja-em-http-e-o-navegador-da-estacao.md) | Servidor da loja em HTTP puro: o que o navegador da estação não tem — sem APIs de contexto seguro, `Secure` pelo protocolo | Aceito |
 | [0029](0029-custo-e-devolucao-no-relatorio-de-margem.md) | A margem usa o custo congelado no item, e a devolução desconta do dia em que aconteceu | Aceito |
+| [0030](0030-agente-local-ativo-na-instalacao.md) | O Agente Local é instalado, tem credencial própria e a venda dele é importada como aconteceu | Aceito |
+| [0031](0031-redefinicao-de-senha-no-computador-do-servidor.md) | A senha do administrador é redefinida no computador do servidor, por quem administra o Windows | Aceito |
 
 > Os ADRs 0001 a 0012 estão descritos em `docs/ARQUITETURA.md` §18 e serão extraídos
 > para arquivos próprios conforme cada área for implementada. Os que já têm arquivo

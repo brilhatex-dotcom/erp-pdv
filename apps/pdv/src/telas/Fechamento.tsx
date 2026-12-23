@@ -273,16 +273,24 @@ function Linha(props: {
 /**
  * Quantas vendas a estação ainda não conseguiu enviar.
  *
- * Zero quando não há ponte — no navegador não existe fila, então não há o que
- * esperar. Falha da ponte também vira zero: travar o fechamento porque o IPC
- * não respondeu deixaria a loja sem conseguir fechar o dia por um problema que
- * não tem a ver com dinheiro.
+ * Pede o envio antes de contar: o servidor pode ter voltado há segundos, e
+ * barrar o fechamento por uma venda que subiria agora faria o operador tentar
+ * de novo sem entender o que mudou.
+ *
+ * As que o servidor recusou não contam: não vão subir sozinhas, e travar o
+ * fechamento por elas deixaria a loja sem fechar o dia. O aviso delas fica na
+ * tela de venda.
+ *
+ * Zero quando não há Agente — não existe fila, então não há o que esperar.
+ * Falha dele também vira zero, pelo mesmo motivo das recusadas.
  */
 async function vendasPendentes(): Promise<number> {
   try {
     const ponte = await agente();
 
     if (ponte === undefined) return 0;
+
+    await ponte.sincronizar().catch(() => undefined);
 
     return (await ponte.estado()).pendentes;
   } catch {

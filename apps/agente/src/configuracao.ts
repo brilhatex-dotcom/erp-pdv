@@ -63,6 +63,13 @@ export const esquemaConfiguracao = z.object({
    * não pode existir.
    */
   segredo: z.string().default(""),
+  /**
+   * Com que o Agente se apresenta ao servidor da loja (ADR-0030).
+   *
+   * Diferente do segredo acima, que a tela conhece. Vazia não impede a partida:
+   * o Agente ainda imprime, e as vendas esperam na fila.
+   */
+  credencial: z.string().default(""),
 });
 
 /**
@@ -92,7 +99,9 @@ export function interpretarConfiguracao(bruto: string | undefined): {
   let json: unknown;
 
   try {
-    json = JSON.parse(bruto);
+    // O Bloco de Notas grava uma marca invisível no começo do arquivo, e é nele
+    // que o técnico aponta a impressora.
+    json = JSON.parse(bruto.replace(/^\uFEFF/, ""));
   } catch {
     return {
       configuracao: esquemaConfiguracao.parse({}),

@@ -12,6 +12,7 @@ import {
   TravaDeCopias,
   type GeradorId,
   type Hasher,
+  ImportarVendaOffline,
   IniciarVenda,
   LojaDeTreinamento,
   AbrirCaixa,
@@ -52,6 +53,7 @@ import {
   GuardarImagem,
   IdentificarCliente,
   ObterConfiguracaoLoja,
+  RedefinirSenhaDoAdministrador,
   RegistrarDevolucao,
   RemoverItem,
   RemoverPagamento,
@@ -165,6 +167,7 @@ export interface Container {
   readonly cadastrarUsuario: CadastrarUsuario;
   readonly alterarUsuario: AlterarUsuario;
   readonly definirCredencial: DefinirCredencial;
+  readonly redefinirSenhaDoAdministrador: RedefinirSenhaDoAdministrador;
   readonly criarPrimeiroAdministrador: CriarPrimeiroAdministrador;
   readonly instalacaoPrecisaConfiguracao: InstalacaoPrecisaConfiguracao;
 
@@ -184,6 +187,7 @@ export interface Container {
   readonly suspenderVenda: SuspenderVenda;
   readonly retomarVenda: RetomarVenda;
   readonly cancelarVenda: CancelarVenda;
+  readonly importarVendaOffline: ImportarVendaOffline;
   readonly registrarDevolucao: RegistrarDevolucao;
 
   readonly obterConfiguracao: ObterConfiguracaoLoja;
@@ -316,6 +320,12 @@ export function montarContainer(
     cadastrarUsuario: new CadastrarUsuario(unitOfWork, geradorId, hasher),
     alterarUsuario: new AlterarUsuario(unitOfWork, geradorId),
     definirCredencial: new DefinirCredencial(unitOfWork, hasher),
+    redefinirSenhaDoAdministrador: new RedefinirSenhaDoAdministrador(
+      unitOfWork,
+      relogio,
+      geradorId,
+      hasher,
+    ),
     criarPrimeiroAdministrador: new CriarPrimeiroAdministrador(
       unitOfWork,
       geradorId,
@@ -355,6 +365,12 @@ export function montarContainer(
     suspenderVenda: new SuspenderVenda(unitOfWork, relogio),
     retomarVenda: new RetomarVenda(unitOfWork),
     cancelarVenda: new CancelarVenda(unitOfWork, geradorId, relogio, autorizar),
+    importarVendaOffline: new ImportarVendaOffline(
+      unitOfWork,
+      geradorId,
+      relogio,
+      autorizar,
+    ),
     registrarDevolucao: new RegistrarDevolucao(unitOfWork, geradorId, relogio, autorizar),
 
     obterConfiguracao: new ObterConfiguracaoLoja(leitura.configuracao, geradorId),

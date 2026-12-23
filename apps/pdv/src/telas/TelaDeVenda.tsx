@@ -62,6 +62,7 @@ import {
   type Leitura,
   type Origem,
   pagar,
+  type Seguimento,
   VendaIndisponivel,
 } from "../vendaComQueda.js";
 import { IndicadorConexao } from "./IndicadorConexao.js";
@@ -250,6 +251,8 @@ export function TelaDeVenda(props: PropsTelaDeVenda): ReactNode {
   const campoCodigo = useRef<HTMLInputElement>(null);
   const chavePagamento = useRef<string | undefined>(undefined);
   const emAndamento = useRef(false);
+  /** A venda da tela começou no servidor e a estação assumiu. */
+  const continuaDoServidor = useRef(false);
   const filaDeLeituras = useRef<LeituraNaFila[]>([]);
   const { pedido, comLiberacao, confirmar: liberar, desistir } = useLiberacao();
 
@@ -262,6 +265,17 @@ export function TelaDeVenda(props: PropsTelaDeVenda): ReactNode {
     origemAtual.current = nova;
     setOrigemNaTela(nova);
   }, []);
+
+  /** A venda depois de uma operação que pode tê-la passado para a estação. */
+  function seguir({ venda: nova, origem: por, aviso: passagem }: Seguimento): void {
+    if (origemAtual.current === "SERVIDOR" && por === "FILA") {
+      continuaDoServidor.current = vendaAtual.current !== undefined;
+      setCliente(undefined);
+    }
+    definirVenda(nova);
+    definirOrigem(por);
+    if (passagem !== undefined) setAviso(passagem);
+  }
 
   const pode = (permissao: string): boolean => operador.permissoes.includes(permissao);
 
@@ -354,6 +368,7 @@ export function TelaDeVenda(props: PropsTelaDeVenda): ReactNode {
     setUltima(undefined);
     setFase("VENDENDO");
     chavePagamento.current = undefined;
+    continuaDoServidor.current = false;
   }
 
   function exigirServidor(): boolean {
@@ -428,8 +443,12 @@ export function TelaDeVenda(props: PropsTelaDeVenda): ReactNode {
 
       if (bipado === undefined) return;
 
-      definirVenda(bipado.venda);
-      definirOrigem(bipado.origem);
+      seguir(bipado);
+
+      if (bipado.recusa !== undefined) {
+        setErro(`${bipado.recusa} (código ${leitura.codigo})`);
+        return;
+      }
 
       const item = bipado.item ?? bipado.venda.itens.at(-1);
       setSelecionado(item?.numero);
@@ -734,10 +753,15 @@ export function TelaDeVenda(props: PropsTelaDeVenda): ReactNode {
 
   function desistirSemConexao(): void {
     void executar(async () => {
+      const ficouNoServidor = continuaDoServidor.current;
       await descartarNaFila();
       limparVenda();
       setJanela(undefined);
-      setAviso("Venda descartada.");
+      setAviso(
+        ficouNoServidor
+          ? "Venda descartada nesta estação. Ela começou no servidor e continua aberta lá: quando a conexão voltar, aperte F5 e cancele com F9."
+          : "Venda descartada.",
+      );
     });
   }
 
@@ -778,9 +802,9 @@ export function TelaDeVenda(props: PropsTelaDeVenda): ReactNode {
       if (paga === undefined) return;
 
       chavePagamento.current = undefined;
-      definirVenda(paga);
+      seguir(paga);
 
-      if (paga.faltaPagar === "0") await concluirVenda(paga);
+      if (paga.venda.faltaPagar === "0") await concluirVenda(paga.venda);
     });
   }
 
@@ -801,8 +825,15 @@ export function TelaDeVenda(props: PropsTelaDeVenda): ReactNode {
   }
 
   async function concluirVenda(paga: VendaNoFio): Promise<void> {
-    const de = origemAtual.current;
-    const finalizada = await finalizar(contextoVenda, de, paga);
+    const desfecho = await finalizar(contextoVenda, origemAtual.current, paga);
+    const { venda: finalizada, origem: de } = desfecho;
+
+    if (finalizada.status === "ABERTA") {
+      // Passou para a estação com outro total: falta receber a diferença.
+      seguir(desfecho);
+      return;
+    }
+
     const imprimeSozinho = configuracao.impressaoComprovante === "SEMPRE";
 
     setConcluida({
@@ -1122,7 +1153,13 @@ export function TelaDeVenda(props: PropsTelaDeVenda): ReactNode {
         </header>
 
         {/* O indicador fala da fila do Agente, que o treino não usa. */}
-        {!treinamento && <IndicadorConexao />}
+        {!treinamento && (
+          <IndicadorConexao
+            aoTentarDeNovo={() => {
+              campoCodigo.current?.focus();
+            }}
+          />
+        )}
 
         {origem === "FILA" && (
           <p

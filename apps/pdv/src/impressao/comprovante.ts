@@ -1,3 +1,4 @@
+import type { AvisoDeImpressao } from "@erp/agente-contrato";
 import type { DadosCupom } from "@erp/printing";
 
 import type { ApiDoBalcao } from "../api/servidor.js";
@@ -23,6 +24,9 @@ import { descreverPagamento } from "../formas.js";
  * depois não a abre de novo; a segunda via nunca abre, porque é papel, não
  * dinheiro.
  */
+
+/** O aviso obrigatório do papel que a estação monta sozinha. */
+const AVISO_NAO_FISCAL = "NÃO É DOCUMENTO FISCAL";
 
 const COLUNAS = { 58: 32, 80: 48 } as const;
 
@@ -51,14 +55,33 @@ export async function imprimirComprovante(
 
   if (ponte === undefined) return { via: "NAVEGADOR", comprovante };
 
-  const aviso = await ponte.imprimirCupom({
+  const impresso = await ponte.imprimirCupom({
     cupom: paraCupom(comprovante, opcoes.segundaVia),
     houveDinheiro:
       opcoes.abrirGaveta && !opcoes.segundaVia && teveDinheiro(comprovante.venda),
     colunas: COLUNAS[comprovante.larguraCupom],
   });
 
-  return { via: "AGENTE", aviso };
+  return resultadoDe(impresso, comprovante);
+}
+
+/**
+ * Estação com Agente e sem impressora nele imprime pelo navegador, na
+ * impressora comum do Windows. Dar por impresso deixaria a loja sem papel e
+ * sem saber por quê.
+ */
+function resultadoDe(
+  impresso: AvisoDeImpressao,
+  comprovante: Comprovante,
+): ResultadoImpressao {
+  switch (impresso.tipo) {
+    case "SEM_IMPRESSORA":
+      return { via: "NAVEGADOR", comprovante };
+    case "NAO_IMPRESSO":
+      return { via: "AGENTE", aviso: impresso.mensagem };
+    case "IMPRESSO":
+      return { via: "AGENTE" };
+  }
 }
 
 /**
@@ -66,8 +89,7 @@ export async function imprimirComprovante(
  *
  * Sem servidor não há `/comprovante`, e é justamente quando a gaveta mais
  * precisa abrir: a venda em dinheiro acontece do mesmo jeito. O papel sai sem
- * número (quem numera é o servidor, quando a venda chega) e marcado como venda
- * sem conexão.
+ * número e marcado como venda sem conexão.
  */
 export async function imprimirSemConexao(
   venda: VendaNoFio,
@@ -78,37 +100,27 @@ export async function imprimirSemConexao(
     readonly abrirGaveta: boolean;
   },
 ): Promise<ResultadoImpressao> {
+  // Sem a marca de treino: o treino não vende sem servidor (ADR-0026).
+  const comprovante: Comprovante = {
+    aviso: AVISO_NAO_FISCAL,
+    treinamento: false,
+    larguraCupom: dados.larguraCupom,
+    loja: dados.loja === undefined ? undefined : { nome: dados.loja },
+    operadorNome: dados.operador,
+    emitidoEm: new Date().toISOString(),
+    venda,
+  };
   const ponte = await agente();
 
-  if (ponte === undefined) {
-    return {
-      via: "FALHOU",
-      aviso:
-        "Sem conexão e sem impressora nesta estação. A venda foi registrada normalmente.",
-    };
-  }
+  if (ponte === undefined) return { via: "NAVEGADOR", comprovante };
 
-  const aviso = await ponte.imprimirCupom({
-    cupom: {
-      loja: { nome: dados.loja ?? "COMPROVANTE DE VENDA" },
-      numero: 0,
-      emitidoEm: new Date(venda.finalizadaEm ?? Date.now()),
-      operador: dados.operador,
-      itens: itensDoCupom(venda),
-      subtotal: venda.subtotal,
-      descontoTotal: venda.descontoTotal,
-      total: venda.total,
-      pagamentos: pagamentosDoCupom(venda),
-      troco: venda.troco,
-      // Sem a marca de treino: o treino não vende sem servidor (ADR-0026).
-      avisos: ["VENDA SEM CONEXAO"],
-      semValorFiscal: true,
-    },
+  const impresso = await ponte.imprimirCupom({
+    cupom: paraCupom(comprovante, false),
     houveDinheiro: dados.abrirGaveta && teveDinheiro(venda),
     colunas: COLUNAS[dados.larguraCupom],
   });
 
-  return { via: "AGENTE", aviso };
+  return resultadoDe(impresso, comprovante);
 }
 
 /**
@@ -130,6 +142,11 @@ export function teveDinheiro(venda: VendaNoFio): boolean {
 
 const TREINAMENTO = "TREINAMENTO - SEM VALOR";
 
+/** Quem numera é o servidor: a venda da estação ainda não tem número. */
+export function semNumero(venda: VendaNoFio): boolean {
+  return venda.numero === 0;
+}
+
 /** Os avisos que vão no alto do papel. */
 export function avisosDoComprovante(
   comprovante: Comprovante,
@@ -137,6 +154,7 @@ export function avisosDoComprovante(
 ): readonly string[] {
   return [
     ...(comprovante.treinamento ? [TREINAMENTO] : []),
+    ...(semNumero(comprovante.venda) ? ["VENDA SEM CONEXAO"] : []),
     ...(comprovante.venda.status === "CANCELADA" ? ["VENDA CANCELADA"] : []),
     ...(segundaVia ? ["SEGUNDA VIA"] : []),
   ];

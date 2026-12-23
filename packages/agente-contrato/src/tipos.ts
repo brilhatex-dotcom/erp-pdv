@@ -29,6 +29,18 @@ export interface VendaNoAgente {
   readonly itens: readonly ItemNoAgente[];
 }
 
+/** A venda que começou no servidor e a estação assume quando ele some. */
+export interface VendaParaAssumir {
+  readonly estacaoId: string;
+  readonly operadorId: string;
+  readonly continuaDe: string;
+  readonly itens: readonly {
+    readonly produtoId: string;
+    readonly quantidade: { readonly milesimos: string; readonly unidade: string };
+  }[];
+  readonly pagamentos: readonly { readonly forma: string; readonly valor: string }[];
+}
+
 export type ResultadoItemNoAgente =
   | { readonly tipo: "OK"; readonly venda: VendaNoAgente }
   | { readonly tipo: "ERRO"; readonly mensagem: string };
@@ -41,15 +53,24 @@ export type ResultadoFinalizacaoNoAgente =
   | { readonly tipo: "OK"; readonly troco: string }
   | { readonly tipo: "ERRO"; readonly mensagem: string };
 
-export type EstadoConexaoNoAgente =
-  /** Conectado também carrega a fila: ela pode não ter sido esvaziada ainda. */
-  | { readonly tipo: "CONECTADO"; readonly pendentes: number }
-  | { readonly tipo: "OFFLINE"; readonly pendentes: number }
-  | {
-      readonly tipo: "OFFLINE_CRITICO";
-      readonly pendentes: number;
-      readonly desdeMs: number;
-    };
+interface FilaNoAgente {
+  readonly pendentes: number;
+  /**
+   * Vendas que o servidor recusou. Não impedem nada, e não se resolvem
+   * sozinhas: o dinheiro está na gaveta e a venda não está no sistema.
+   */
+  readonly recusadas: number;
+  /** Por que a última foi recusada, como o servidor explicou. */
+  readonly motivoDaRecusa?: string | undefined;
+}
+
+export type EstadoConexaoNoAgente = FilaNoAgente &
+  (
+    | /** Conectado também carrega a fila: ela pode não ter sido esvaziada ainda. */
+      { readonly tipo: "CONECTADO" }
+    | { readonly tipo: "OFFLINE" }
+    | { readonly tipo: "OFFLINE_CRITICO"; readonly desdeMs: number }
+  );
 
 export interface ResumoSincronizacaoNoAgente {
   readonly enviadas: number;

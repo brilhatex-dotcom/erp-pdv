@@ -7,7 +7,8 @@
 ;      porque é a configuração que escolhe a senha que o `initdb` vai usar;
 ;   4. inicializa o cluster do Postgres numa porta dedicada;
 ;   5. cria o banco e aplica as migrações;
-;   6. registra dois serviços do Windows e os inicia;
+;   6. registra três serviços do Windows — banco, servidor e Agente do caixa —
+;      e os inicia;
 ;   7. **verifica** que o sistema respondeu antes de dizer "concluído".
 ;
 ; O passo 7 é o que separa este instalador de um que entrega "concluído" com um
@@ -117,6 +118,8 @@ Section "Sistema" SEC_SISTEMA
   ; Falha aqui é esperada e ignorada: numa instalação nova não há serviço nenhum
   ; para parar.
   DetailPrint "Parando os serviços, se já estiverem instalados..."
+  nsExec::ExecToLog 'net stop ERPPDVAgente'
+  Pop $0
   nsExec::ExecToLog 'net stop ERPPDVServidor'
   Pop $0
   nsExec::ExecToLog 'net stop ERPPDVBanco'
@@ -146,6 +149,13 @@ Section "Sistema" SEC_SISTEMA
     MessageBox MB_ICONSTOP "Falha ao configurar o sistema.$\n$\nAnote o código $0 e envie ao suporte."
     Abort
   ${EndIf}
+
+  ; O `.env` tem a senha do banco e o segredo que assina as sessões. Em
+  ; `Program Files`, por padrão, qualquer conta do Windows o lê — e com ele
+  ; trocaria a senha do dono sem passar por administrador nenhum (ADR-0031).
+  ; Só o serviço e os administradores ficam com acesso.
+  nsExec::ExecToLog 'icacls "$INSTDIR\servidor\.env" /inheritance:r /grant:r *S-1-5-18:F /grant:r *S-1-5-32-544:F'
+  Pop $0
 
   ; ── Portas ──────────────────────────────────────────────────────────────
   ;
@@ -293,6 +303,50 @@ Section "Sistema" SEC_SISTEMA
   nsExec::ExecToLog 'net start ERPPDVServidor'
   Pop $0
 
+  ; ── Agente do caixa ─────────────────────────────────────────────────────
+  ;
+  ; É ele que imprime, abre a gaveta e guarda as vendas quando o servidor para
+  ; (ADR-0030). **Nada aqui aborta a instalação**: sem o Agente, o caixa ainda
+  ; vende com o servidor no ar.
+  ;
+  ; Sem `DependOnService`, e não é esquecimento: com ele, o Windows pararia o
+  ; Agente junto com o servidor — no exato momento em que ele é necessário.
+  ;
+  ; Sem regra de firewall: ele só escuta na própria máquina.
+  DetailPrint "Registrando o Agente do caixa..."
+
+  ; O arquivo tem a credencial que registra venda no servidor. Só o serviço e
+  ; os administradores o leem; `ProgramData` por padrão deixaria qualquer um.
+  ; Os números são os do Windows para SYSTEM e Administradores: os nomes mudam
+  ; com o idioma da máquina.
+  nsExec::ExecToLog 'icacls "$Dados\agente" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F /grant:r *S-1-5-32-544:(OI)(CI)F'
+  Pop $0
+
+  nsExec::ExecToLog '"$INSTDIR\nssm.exe" install "ERPPDVAgente" "$INSTDIR\node\node.exe"'
+  Pop $0
+  ; Caminho relativo pelo mesmo motivo do servidor, logo acima.
+  nsExec::ExecToLog '"$INSTDIR\nssm.exe" set "ERPPDVAgente" AppParameters index.js'
+  Pop $0
+  nsExec::ExecToLog '"$INSTDIR\nssm.exe" set "ERPPDVAgente" AppDirectory "$INSTDIR\agente"'
+  Pop $0
+  nsExec::ExecToLog '"$INSTDIR\nssm.exe" set "ERPPDVAgente" AppEnvironmentExtra "ERP_AGENTE_CONFIG=$Dados\agente\config.json"'
+  Pop $0
+  nsExec::ExecToLog '"$INSTDIR\nssm.exe" set "ERPPDVAgente" DisplayName "ERP PDV — Agente do caixa"'
+  Pop $0
+  nsExec::ExecToLog '"$INSTDIR\nssm.exe" set "ERPPDVAgente" Start SERVICE_AUTO_START'
+  Pop $0
+  nsExec::ExecToLog '"$INSTDIR\nssm.exe" set "ERPPDVAgente" AppStdout "$Dados\log\agente.log"'
+  Pop $0
+  nsExec::ExecToLog '"$INSTDIR\nssm.exe" set "ERPPDVAgente" AppStderr "$Dados\log\agente.log"'
+  Pop $0
+  nsExec::ExecToLog '"$INSTDIR\nssm.exe" set "ERPPDVAgente" AppRotateFiles 1'
+  Pop $0
+  nsExec::ExecToLog '"$INSTDIR\nssm.exe" set "ERPPDVAgente" AppRotateBytes 10485760'
+  Pop $0
+
+  nsExec::ExecToLog 'net start ERPPDVAgente'
+  Pop $0
+
   ; ── Firewall ────────────────────────────────────────────────────────────
   ;
   ; Só a porta do servidor, e só na rede privada. Sem a regra, a segunda
@@ -315,6 +369,13 @@ Section "Sistema" SEC_SISTEMA
   Pop $0
   ${If} $0 != 0
     MessageBox MB_ICONEXCLAMATION "O sistema foi instalado, mas não respondeu na verificação.$\n$\nAbra os Serviços do Windows e confira se $\"ERP PDV — Servidor$\" está em execução.$\n$\nO relatório está em:$\n$Dados\log\servidor.log"
+  ${EndIf}
+
+  DetailPrint "Conferindo o Agente do caixa..."
+  nsExec::ExecToLog '"$INSTDIR\node\node.exe" "$INSTDIR\instalador\index.js" verificar-agente --dados "$Dados"'
+  Pop $0
+  ${If} $0 != 0
+    MessageBox MB_ICONEXCLAMATION "O sistema foi instalado, mas o Agente do caixa não respondeu.$\n$\nO caixa vende normalmente enquanto o servidor estiver ligado, mas ainda não vende com ele parado.$\n$\nAbra os Serviços do Windows e confira se $\"ERP PDV — Agente do caixa$\" está em execução.$\n$\nO relatório está em:$\n$Dados\log\agente.log"
   ${EndIf}
 
   ; ── Atalhos ─────────────────────────────────────────────────────────────
@@ -343,6 +404,20 @@ Function CriarAtalhos
   FileWrite $9 "[InternetShortcut]$\r$\nURL=http://localhost:${PORTA_SERVIDOR}/retaguarda/$\r$\n"
   FileClose $9
 
+  ; Este é um programa, e não um endereço: aqui o `.lnk` é o certo.
+  CreateShortcut "$SMPROGRAMS\ERP PDV\Redefinir senha do administrador.lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\servidor\redefinir-senha.js"'
+
+  ; Liga o "Executar como administrador" do atalho, que o `CreateShortcut` não
+  ; oferece: é o bit 0x20 do 22º byte do arquivo. Sem ele o programa abriria sem
+  ; poder ler o `.env`, e o dono teria de saber clicar com o botão direito.
+  FileOpen $9 "$SMPROGRAMS\ERP PDV\Redefinir senha do administrador.lnk" a
+  FileSeek $9 21 SET
+  FileReadByte $9 $0
+  IntOp $0 $0 | 0x20
+  FileSeek $9 21 SET
+  FileWriteByte $9 $0
+  FileClose $9
+
   FileOpen $9 "$DESKTOP\Frente de caixa.url" w
   FileWrite $9 "[InternetShortcut]$\r$\nURL=http://localhost:${PORTA_SERVIDOR}/$\r$\n"
   FileClose $9
@@ -359,6 +434,13 @@ FunctionEnd
 Section "Uninstall"
   SetShellVarContext all
   StrCpy $Dados "$APPDATA\ERP PDV"
+
+  ; A fila de vendas e a configuração do Agente ficam em `$Dados\agente`: uma
+  ; venda feita sem servidor pode ainda não ter chegado ao banco.
+  nsExec::ExecToLog 'net stop ERPPDVAgente'
+  Pop $0
+  nsExec::ExecToLog '"$INSTDIR\nssm.exe" remove "ERPPDVAgente" confirm'
+  Pop $0
 
   nsExec::ExecToLog 'net stop ERPPDVServidor'
   Pop $0
@@ -383,6 +465,7 @@ Section "Uninstall"
   Delete "$INSTDIR\desinstalar.exe"
 
   Delete "$SMPROGRAMS\ERP PDV\*.url"
+  Delete "$SMPROGRAMS\ERP PDV\*.lnk"
   RMDir "$SMPROGRAMS\ERP PDV"
   Delete "$DESKTOP\Frente de caixa.url"
 

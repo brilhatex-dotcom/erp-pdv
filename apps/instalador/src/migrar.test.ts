@@ -109,7 +109,12 @@ describe("os bancos a migrar", () => {
     pastaDeCopias: "C:/ERP-dados/copias",
     portaServidor: 3000,
     portaPostgres: 55433,
-    segredos: { senhaBanco: "s3nha", segredoToken: "t", segredoAgente: "a" },
+    segredos: {
+      senhaBanco: "s3nha",
+      segredoToken: "t",
+      segredoAgente: "a",
+      credencialAgente: "c",
+    },
     estacao: "CAIXA-1",
   });
 

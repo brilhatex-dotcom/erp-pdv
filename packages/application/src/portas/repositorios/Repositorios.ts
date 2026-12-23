@@ -5,6 +5,7 @@ import type {
   ConfiguracaoLojaRepository,
   DevolucaoRepository,
   ImagemRepository,
+  VendaImportadaRepository,
 } from "./RepositoriosBalcao.js";
 import type { TituloRepository } from "./RepositoriosFinanceiro.js";
 import type {
@@ -158,4 +159,5 @@ export interface Repositorios {
   readonly auditoria: AuditoriaRepository;
   readonly imagens: ImagemRepository;
   readonly backup: BackupRepository;
+  readonly vendasImportadas: VendaImportadaRepository;
 }

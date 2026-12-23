@@ -1,5 +1,13 @@
+import { CABECALHO_SEGREDO, PORTA_AGENTE, ROTAS } from "@erp/agente-contrato";
+
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { hostname } from "node:os";
 import path, { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,6 +21,7 @@ import {
 } from "./banco.js";
 import { caminhosDeDados, PASTA_DE_DADOS_PADRAO } from "./caminhos.js";
 import {
+  configuracaoDoAgente,
   conteudoDoEnv,
   gerarSegredos,
   lerSegredosDoEnv,
@@ -26,14 +35,15 @@ import {
   argumentosDaMigracao,
   bancosParaMigrar,
 } from "./migrar.js";
-import { esperarServidor, portaLivre, resumir } from "./verificacao.js";
+import { esperarAgente, esperarServidor, portaLivre, resumir } from "./verificacao.js";
 
 /**
  * Linha de comando do instalador.
  *
- * É chamada pelo script NSIS em cinco momentos, **nesta ordem**: `preparar`
+ * É chamada pelo script NSIS em seis momentos, **nesta ordem**: `preparar`
  * (pastas, segredos e configuração), `conferir` (as portas estão livres?),
- * `criar-banco`, `migrar` (tabelas) e `verificar` (o sistema respondeu?).
+ * `criar-banco`, `migrar` (tabelas), `verificar` (o sistema respondeu?) e
+ * `verificar-agente` (o caixa vende sem o servidor?).
  *
  * A ordem importa: `preparar` roda **antes** do `initdb` porque é ele quem
  * escolhe a senha do banco e a deixa no arquivo que o `initdb` lê. Gerar a
@@ -119,6 +129,45 @@ function preparar(): void {
   // argumento aparece na lista de processos da máquina. O NSIS apaga o arquivo
   // assim que o `initdb` termina.
   writeFileSync(caminhos.senhaInicial, segredos.senhaBanco, { mode: 0o600 });
+
+  // O Agente nunca impede a loja de abrir: sem ele o caixa vende com o servidor
+  // no ar, que é o que já fazia antes de o Agente existir.
+  try {
+    prepararAgente(caminhos.agente, portaServidor, segredos);
+  } catch (causa) {
+    process.stdout.write(
+      `Aviso: a configuração do Agente do caixa não pôde ser gravada (${causa instanceof Error ? causa.message : String(causa)}).\n`,
+    );
+  }
+}
+
+function configDoAgente(pasta: string): string {
+  return join(pasta, "config.json");
+}
+
+function prepararAgente(pasta: string, portaServidor: number, segredos: Segredos): void {
+  const arquivo = configDoAgente(pasta);
+  const anterior = existsSync(arquivo) ? readFileSync(arquivo, "utf8") : undefined;
+
+  const { conteudo, anteriorIlegivel } = configuracaoDoAgente({
+    pasta,
+    portaServidor,
+    estacao: hostname(),
+    segredos,
+    anterior,
+  });
+
+  mkdirSync(pasta, { recursive: true });
+
+  if (anteriorIlegivel) {
+    // Pode ser só uma vírgula a mais, com o endereço da impressora ali dentro.
+    copyFileSync(arquivo, join(pasta, "config-anterior.json"));
+    process.stdout.write(
+      "Aviso: a configuração anterior do Agente do caixa não pôde ser lida e ficou em config-anterior.json. Aponte a impressora de novo.\n",
+    );
+  }
+
+  writeFileSync(arquivo, conteudo, { mode: 0o600 });
 }
 
 /**
@@ -297,6 +346,34 @@ async function verificar(): Promise<void> {
   process.stdout.write("Sistema respondeu. Instalação concluída.\n");
 }
 
+/**
+ * Pergunta ao Agente com o segredo do arquivo que o instalador gravou.
+ *
+ * Responder prova três coisas de uma vez: o serviço subiu, leu a configuração
+ * certa e a porta é dele.
+ */
+async function verificarAgente(): Promise<void> {
+  const arquivo = configDoAgente(caminhosDaInstalacao().agente);
+  const { segredo } = JSON.parse(readFileSync(arquivo, "utf8")) as { segredo: string };
+
+  const resumo = resumir([
+    await esperarAgente(`http://127.0.0.1:${String(PORTA_AGENTE)}${ROTAS.estado}`, {
+      buscar: async (url) => fetch(url, { headers: { [CABECALHO_SEGREDO]: segredo } }),
+      agora: () => Date.now(),
+      esperar: async (ms) => new Promise((pronto) => setTimeout(pronto, ms)),
+    }),
+  ]);
+
+  if (!resumo.tudoCerto) {
+    for (const problema of resumo.problemas) process.stderr.write(`${problema}\n`);
+
+    process.exitCode = 1;
+    return;
+  }
+
+  process.stdout.write("O Agente do caixa respondeu.\n");
+}
+
 const comando = process.argv[2];
 
 try {
@@ -305,9 +382,10 @@ try {
   else if (comando === "criar-banco") criarBanco();
   else if (comando === "migrar") migrar();
   else if (comando === "verificar") await verificar();
+  else if (comando === "verificar-agente") await verificarAgente();
   else {
     process.stderr.write(
-      "Uso: instalador <preparar|conferir|criar-banco|migrar|verificar>\n",
+      "Uso: instalador <preparar|conferir|criar-banco|migrar|verificar|verificar-agente>\n",
     );
     process.exitCode = 2;
   }

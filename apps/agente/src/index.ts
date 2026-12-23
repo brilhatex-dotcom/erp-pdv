@@ -37,6 +37,7 @@ function iniciar(): void {
   const contingencia = montarContingencia({
     pasta: configuracao.pastaDados,
     api: configuracao.api,
+    credencial: configuracao.credencial,
     registrar: (mensagem) => {
       console.warn(`[contingencia] ${mensagem}`);
     },
@@ -66,7 +67,12 @@ function iniciar(): void {
     void atender(requisicao, resposta, responder);
   });
 
-  void contingencia.atualizarCatalogo();
+  if (configuracao.credencial === "") {
+    console.warn("[agente] sem credencial: as vendas ficam na fila até instalá-la");
+  }
+
+  // Na partida, e só com tudo entregue: é quando ninguém está vendendo.
+  contingencia.fila.compactar();
   const pararRelogio = contingencia.iniciarRelogio();
 
   servidor.listen(PORTA_AGENTE, "127.0.0.1", () => {
@@ -76,6 +82,9 @@ function iniciar(): void {
   const encerrar = (): void => {
     pararRelogio();
     servidor.close();
+    // A tela mantém a conexão aberta para reaproveitá-la; sem derrubá-la, o
+    // serviço ficaria "parando" até o Windows matá-lo.
+    servidor.closeAllConnections();
   };
 
   process.on("SIGTERM", encerrar);

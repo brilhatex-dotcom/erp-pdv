@@ -1,9 +1,9 @@
 import {
   Dinheiro,
   ehCodigoDeBalanca,
+  ehCodigoFormaPagamento,
   ehCodigoUnidade,
   interpretarCodigoBalanca,
-  type LayoutBalanca,
   Quantidade,
 } from "@erp/domain";
 
@@ -32,13 +32,11 @@ import type {
  * §9. Calculando aqui, a tela recebe o **mesmo formato** que a API devolve e não
  * sabe se está online ou offline — que é o que a mantém simples.
  *
- * ### O total daqui é provisório, e isso é de propósito
+ * ### O preço daqui é o que vale
  *
- * Quem manda no preço é o cadastro do servidor, na importação
- * (`rotas/sincronizacao.ts`). Se o preço mudou enquanto a estação estava
- * isolada, a venda entra com o preço novo e a diferença aparece no relatório.
- * O número calculado aqui serve ao operador — conferir o troco na mão — e nunca
- * à contabilidade.
+ * O cliente paga o total que esta tela mostra e vai embora. A venda sobe com o
+ * preço cobrado, e o servidor o registra como foi (ADR-0030): recalcular com o
+ * preço de agora faria a gaveta e o relatório discordarem.
  *
  * ### Sem número de venda
  *
@@ -61,19 +59,35 @@ export interface PagamentoLocal {
   readonly valor: string;
 }
 
-interface EmAndamento {
-  readonly id: string;
+/** Uma venda que começou no servidor e segue sem ele. */
+export interface VendaAssumida {
   readonly estacaoId: string;
   readonly operadorId: string;
-  readonly registradaEm: Date;
-  readonly itens: ItemNoAgente[];
+  /** O identificador dela no servidor. */
+  readonly continuaDe: string;
+  readonly itens: readonly {
+    readonly produtoId: string;
+    readonly quantidade: { readonly milesimos: string; readonly unidade: string };
+  }[];
+  readonly pagamentos: readonly PagamentoLocal[];
+}
+
+interface ItemEmAndamento extends ItemNoAgente {
+  readonly produtoId: string;
+}
+
+interface EmAndamento {
+  readonly id: string;
+  readonly continuaDe?: string | undefined;
+  readonly estacaoId: string;
+  readonly operadorId: string;
+  readonly itens: ItemEmAndamento[];
   readonly pagamentos: PagamentoLocal[];
 }
 
 export interface OpcoesVendaLocal {
   readonly replica: ReplicaCatalogo;
   readonly fila: FilaDeVendas;
-  readonly layoutBalanca: LayoutBalanca;
   readonly novoId: () => string;
   readonly agora?: () => Date;
 }
@@ -81,16 +95,16 @@ export interface OpcoesVendaLocal {
 export class VendaLocal {
   readonly #replica: ReplicaCatalogo;
   readonly #fila: FilaDeVendas;
-  readonly #layout: LayoutBalanca;
   readonly #novoId: () => string;
   readonly #agora: () => Date;
 
   #atual: EmAndamento | undefined;
+  /** A última concluída, para a tela que repete o pedido por não ter ouvido. */
+  #ultima: { readonly id: string; readonly troco: string } | undefined;
 
   constructor(opcoes: OpcoesVendaLocal) {
     this.#replica = opcoes.replica;
     this.#fila = opcoes.fila;
-    this.#layout = opcoes.layoutBalanca;
     this.#novoId = opcoes.novoId;
     this.#agora = opcoes.agora ?? ((): Date => new Date());
   }
@@ -101,12 +115,75 @@ export class VendaLocal {
       id: this.#novoId(),
       estacaoId,
       operadorId,
-      registradaEm: this.#agora(),
       itens: [],
       pagamentos: [],
     };
 
     return this.#comoTela(this.#atual);
+  }
+
+  /**
+   * Assume a venda que o servidor deixou pela metade ao cair.
+   *
+   * Tudo ou nada: se um item não puder vir, a venda em andamento continua como
+   * estava e a tela decide. Metade dos itens aqui cobraria o cliente a menos.
+   *
+   * O preço é o do catálogo da estação, e não um que a tela informe: quem fala
+   * com o Agente é o navegador, e preço vindo dele seria preço escolhido por
+   * quem está no caixa.
+   */
+  assumir(dados: VendaAssumida): ResultadoItemNoAgente {
+    const anterior = this.#atual;
+
+    this.#atual = {
+      id: this.#novoId(),
+      continuaDe: dados.continuaDe,
+      estacaoId: dados.estacaoId,
+      operadorId: dados.operadorId,
+      itens: [],
+      pagamentos: [],
+    };
+
+    const falha = this.#preencher(this.#atual, dados);
+
+    if (falha !== undefined) {
+      this.#atual = anterior;
+      return { tipo: "ERRO", mensagem: falha };
+    }
+
+    return { tipo: "OK", venda: this.#comoTela(this.#atual) };
+  }
+
+  #preencher(venda: EmAndamento, dados: VendaAssumida): string | undefined {
+    for (const { produtoId, quantidade } of dados.itens) {
+      const produto = this.#replica.porId(produtoId);
+      if (produto === undefined) {
+        return "Um dos itens não está no catálogo desta estação. Aguarde o servidor voltar.";
+      }
+
+      const lida =
+        ehCodigoUnidade(quantidade.unidade) && quantidade.unidade === produto.unidade
+          ? centavosDe(quantidade.milesimos)
+          : undefined;
+      if (lida === undefined || lida === 0n || !ehCodigoUnidade(produto.unidade)) {
+        return "Quantidade inválida em um dos itens.";
+      }
+
+      const falha = this.#lancar(
+        venda,
+        produto.sku,
+        produto,
+        Quantidade.deMilesimos(lida, produto.unidade).unwrap(),
+      );
+      if (falha !== undefined) return falha;
+    }
+
+    for (const { forma, valor } of dados.pagamentos) {
+      const pago = this.registrarPagamento(forma, valor);
+      if (pago.tipo === "ERRO") return pago.mensagem;
+    }
+
+    return undefined;
   }
 
   adicionarItem(codigo: string): ResultadoItemNoAgente {
@@ -120,18 +197,24 @@ export class VendaLocal {
 
     if (achado.tipo === "ERRO") return achado;
 
-    const { produto, quantidade } = achado;
+    const falha = this.#lancar(venda, codigo, achado.produto, achado.quantidade);
+
+    return falha === undefined
+      ? { tipo: "OK", venda: this.#comoTela(venda) }
+      : { tipo: "ERRO", mensagem: falha };
+  }
+
+  /** Põe o item na venda, ou diz por que não dá. */
+  #lancar(
+    venda: EmAndamento,
+    codigo: string,
+    produto: ProdutoReplicado,
+    quantidade: Quantidade,
+  ): string | undefined {
     const centavos = centavosDe(produto.precoVenda);
+    const preco = centavos === undefined ? undefined : Dinheiro.deCentavos(centavos);
 
-    if (centavos === undefined) {
-      return { tipo: "ERRO", mensagem: "Preço inválido no catálogo local." };
-    }
-
-    const preco = Dinheiro.deCentavos(centavos);
-
-    if (preco.isErr()) {
-      return { tipo: "ERRO", mensagem: "Preço inválido no catálogo local." };
-    }
+    if (preco?.isOk() !== true) return "Preço inválido no catálogo local.";
 
     // `escalar` com escala de milésimos é como o domínio multiplica preço por
     // peso sem passar por ponto flutuante — 1,235 kg é `1235n / 1000n`.
@@ -139,6 +222,7 @@ export class VendaLocal {
 
     venda.itens.push({
       numero: venda.itens.length + 1,
+      produtoId: produto.id,
       codigo,
       descricao: produto.descricaoPdv,
       quantidade: {
@@ -149,7 +233,7 @@ export class VendaLocal {
       total: total.centavos.toString(),
     });
 
-    return { tipo: "OK", venda: this.#comoTela(venda) };
+    return undefined;
   }
 
   registrarPagamento(forma: string, valorEmCentavos: string): ResultadoPagamentoNoAgente {
@@ -161,6 +245,15 @@ export class VendaLocal {
 
     if (venda.itens.length === 0) {
       return { tipo: "ERRO", mensagem: "Venda sem itens." };
+    }
+
+    // Fiado depende do cliente identificado e do limite dele, que só o servidor
+    // sabe. Aceitar aqui seria uma dívida sem devedor.
+    if (!ehCodigoFormaPagamento(forma) || forma === "CREDIARIO") {
+      return {
+        tipo: "ERRO",
+        mensagem: "Esta forma de pagamento precisa do servidor. Escolha outra.",
+      };
     }
 
     if (!/^[1-9]\d*$/.test(valorEmCentavos)) {
@@ -203,8 +296,16 @@ export class VendaLocal {
    * Quando esta função retorna, o disco já confirmou (`FilaDeVendas`). É o que
    * permite ao operador entregar o cupom sabendo que a venda existe em algum
    * lugar mesmo que falte energia no segundo seguinte.
+   *
+   * Repetir a conclusão da mesma venda devolve o mesmo troco: a tela que não
+   * ouviu a primeira resposta tenta de novo, e "nenhuma venda aberta" faria o
+   * operador registrar outra vez o que já foi vendido.
    */
-  finalizar(): ResultadoFinalizacaoNoAgente {
+  finalizar(vendaId?: string): ResultadoFinalizacaoNoAgente {
+    if (vendaId !== undefined && this.#ultima?.id === vendaId) {
+      return { tipo: "OK", troco: this.#ultima.troco };
+    }
+
     const venda = this.#atual;
 
     if (venda === undefined) {
@@ -221,10 +322,15 @@ export class VendaLocal {
       id: venda.id,
       estacaoId: venda.estacaoId,
       operadorId: venda.operadorId,
-      registradaEm: venda.registradaEm.toISOString(),
+      // A hora da conclusão, como no servidor: a venda começada às 23h58 e paga
+      // à 0h02 é do dia em que foi paga.
+      registradaEm: this.#agora().toISOString(),
+      ...(venda.continuaDe === undefined ? {} : { continuaDe: venda.continuaDe }),
       itens: venda.itens.map((item) => ({
         codigo: item.codigo,
+        produtoId: item.produtoId,
         quantidade: item.quantidade,
+        precoUnitario: item.precoUnitario,
       })),
       pagamentos: venda.pagamentos,
       total: this.#total(venda).toString(),
@@ -232,10 +338,11 @@ export class VendaLocal {
 
     this.#fila.enfileirar(pendente);
     this.#atual = undefined;
-
     // Falta negativa é troco. O sinal se inverte porque `faltaPagar` mede o que
     // ainda não entrou.
-    return { tipo: "OK", troco: (-falta).toString() };
+    this.#ultima = { id: venda.id, troco: (-falta).toString() };
+
+    return { tipo: "OK", troco: this.#ultima.troco };
   }
 
   /** Descarta a venda em aberto — o operador cancelou antes de receber. */
@@ -248,7 +355,7 @@ export class VendaLocal {
   ):
     | { readonly tipo: "OK"; produto: ProdutoReplicado; quantidade: Quantidade }
     | { readonly tipo: "ERRO"; readonly mensagem: string } {
-    if (ehCodigoDeBalanca(codigo, this.#layout)) {
+    if (ehCodigoDeBalanca(codigo, this.#replica.layoutBalanca)) {
       return this.#localizarPorBalanca(codigo);
     }
 
@@ -288,14 +395,14 @@ export class VendaLocal {
   ):
     | { readonly tipo: "OK"; produto: ProdutoReplicado; quantidade: Quantidade }
     | { readonly tipo: "ERRO"; readonly mensagem: string } {
-    const leitura = interpretarCodigoBalanca(codigo, this.#layout);
+    const leitura = interpretarCodigoBalanca(codigo, this.#replica.layoutBalanca);
 
     if (leitura.isErr()) {
       return { tipo: "ERRO", mensagem: "Etiqueta de balança inválida." };
     }
 
     const { codigoProduto, peso, preco } = leitura.unwrap();
-    const produto = this.#replica.porCodigo(codigoProduto);
+    const produto = this.#replica.porCodigoBalanca(codigoProduto);
 
     if (produto === undefined) {
       return {
@@ -304,13 +411,21 @@ export class VendaLocal {
       };
     }
 
-    if (peso !== undefined) return { tipo: "OK", produto, quantidade: peso };
-
-    const precoUnitario = centavosDe(produto.precoVenda);
-
     if (!ehCodigoUnidade(produto.unidade)) {
       return { tipo: "ERRO", mensagem: "Unidade inválida no catálogo local." };
     }
+
+    if (peso !== undefined) {
+      // A etiqueta traz quilo; o preço é por unidade do produto. Sem converter,
+      // um produto cadastrado em gramas sairia mil vezes mais barato.
+      const convertido = peso.converterMedida(produto.unidade);
+
+      return convertido.isErr()
+        ? { tipo: "ERRO", mensagem: "Este produto não é vendido por peso." }
+        : { tipo: "OK", produto, quantidade: convertido.unwrap() };
+    }
+
+    const precoUnitario = centavosDe(produto.precoVenda);
 
     // Etiqueta que embute preço em vez de peso: a quantidade sai da divisão.
     // Sem preço unitário não há divisão possível, e adivinhar cobraria errado —

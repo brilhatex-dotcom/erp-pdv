@@ -6,7 +6,7 @@ import { enderecoDaImagem } from "../api/servidor.js";
 import { PREFIXO_DO_TREINO } from "../modo.js";
 import type { Comprovante } from "../api/tipos.js";
 import { descreverPagamento } from "../formas.js";
-import { avisosDoComprovante } from "./comprovante.js";
+import { avisosDoComprovante, semNumero } from "./comprovante.js";
 
 /**
  * O comprovante pela impressão do navegador — para a estação sem Agente Local.
@@ -59,8 +59,10 @@ export function ComprovanteImpresso(props: {
         <strong className="block">{loja?.nome ?? "COMPROVANTE DE VENDA"}</strong>
         {loja !== undefined && (
           <>
-            <span className="block">CNPJ {loja.cnpj}</span>
-            <span className="block">{loja.endereco}</span>
+            {loja.cnpj !== undefined && <span className="block">CNPJ {loja.cnpj}</span>}
+            {loja.endereco !== undefined && (
+              <span className="block">{loja.endereco}</span>
+            )}
             {loja.telefone !== undefined && (
               <span className="block">{loja.telefone}</span>
             )}
@@ -75,7 +77,7 @@ export function ComprovanteImpresso(props: {
 
       <hr className="my-1 border-dashed border-black" />
       <p>
-        Venda {venda.numero} ·{" "}
+        {semNumero(venda) ? "Venda" : `Venda ${String(venda.numero)}`} ·{" "}
         {new Date(venda.finalizadaEm ?? comprovante.emitidoEm).toLocaleString("pt-BR")}
       </p>
       <p>Operador: {comprovante.operadorNome}</p>

@@ -1,4 +1,5 @@
 import { CABECALHO_SEGREDO, ROTAS } from "@erp/agente-contrato";
+import { z } from "zod";
 
 import type { ContingenciaViva } from "./contingencia.js";
 import type {
@@ -24,6 +25,20 @@ import { avaliarAcesso, cabecalhosCors, type PoliticaAcesso } from "./seguranca.
  * segredo — e essa é a diferença entre um chamado de dez minutos e um de duas
  * horas.
  */
+
+const esquemaVendaAssumida = z.object({
+  estacaoId: z.uuid(),
+  operadorId: z.uuid(),
+  continuaDe: z.uuid(),
+  // Pode vir vazia: o servidor caiu entre abrir a venda e o primeiro item.
+  itens: z.array(
+    z.object({
+      produtoId: z.uuid(),
+      quantidade: z.object({ milesimos: z.string(), unidade: z.string() }),
+    }),
+  ),
+  pagamentos: z.array(z.object({ forma: z.string(), valor: z.string() })),
+});
 
 export interface PedidoHttp {
   readonly metodo: string;
@@ -121,6 +136,14 @@ async function despachar(
       };
     }
 
+    case ROTAS.assumirVenda: {
+      const venda = esquemaVendaAssumida.safeParse(pedido.corpo);
+
+      return venda.success
+        ? { status: 200, corpo: contingencia.assumir(venda.data) }
+        : { status: 400, corpo: { erro: "Venda incompleta." } };
+    }
+
     case ROTAS.item: {
       const codigo = (pedido.corpo as { readonly codigo?: unknown } | undefined)?.codigo;
 
@@ -141,8 +164,15 @@ async function despachar(
         : { status: 200, corpo: { tipo: "ERRO", mensagem: "Pagamento inválido." } };
     }
 
-    case ROTAS.finalizar:
-      return { status: 200, corpo: contingencia.finalizar() };
+    case ROTAS.finalizar: {
+      const vendaId = (pedido.corpo as { readonly vendaId?: unknown } | undefined)
+        ?.vendaId;
+
+      return {
+        status: 200,
+        corpo: contingencia.finalizar(typeof vendaId === "string" ? vendaId : undefined),
+      };
+    }
 
     case ROTAS.cancelar:
       contingencia.cancelar();

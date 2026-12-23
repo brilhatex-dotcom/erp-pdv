@@ -1,4 +1,4 @@
-import { Botao, CampoTexto } from "@erp/ui";
+import { Botao, CampoTexto, somenteDigitos } from "@erp/ui";
 import { type SyntheticEvent, type ReactNode, useRef, useState } from "react";
 
 import { mensagemDe } from "@erp/cliente-api";
@@ -73,7 +73,9 @@ export function Login(): ReactNode {
           autoFocus
           value={matricula}
           onChange={(evento) => {
-            setMatricula(evento.target.value);
+            // Também recusa o e-mail que o navegador guardou de outro sistema
+            // aberto antes neste endereço, como em `localhost`.
+            setMatricula(somenteDigitos(evento.target.value));
           }}
         />
 
@@ -96,6 +98,18 @@ export function Login(): ReactNode {
         >
           Entrar
         </Botao>
+
+        <details className="text-sm text-tinta-suave">
+          <summary className="min-h-alvo cursor-pointer content-center text-center text-acao">
+            Esqueceu a senha?
+          </summary>
+          <p>Quem administra o sistema define outra para você, em Usuários.</p>
+          <p className="mt-2">
+            Se foi o administrador que esqueceu: no computador do servidor, abra o menu
+            Iniciar, a pasta <strong>ERP PDV</strong> e{" "}
+            <strong>Redefinir senha do administrador</strong>.
+          </p>
+        </details>
       </form>
     </main>
   );

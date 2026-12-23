@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { Container } from "../composicao/container.js";
 import {
+  CABECALHO_DO_AGENTE,
   cadastrarProduto,
   cadastrarUsuario,
   limparBanco,
@@ -48,17 +49,28 @@ beforeEach(async () => {
   cabecalho = { authorization: `Bearer ${(await logar(servidor, "1", PIN)).token}` };
 });
 
-function baixar(headers: Record<string, string> = cabecalho) {
+function baixar(headers: Record<string, string> = CABECALHO_DO_AGENTE) {
   return servidor.inject({ method: "GET", url: "/api/catalogo/replica", headers });
 }
 
 describe("GET /api/catalogo/replica", () => {
-  it("🔑 exige autenticação", async () => {
+  it("🔑 só o Agente da estação baixa — operador logado também não", async () => {
     // Sem isto, bastaria estar na rede da loja para baixar a tabela de preços
     // completa de um concorrente.
-    const resposta = await baixar({});
+    for (const headers of [{}, cabecalho]) {
+      expect((await baixar(headers)).statusCode).toBe(401);
+    }
+  });
 
-    expect(resposta.statusCode).toBe(401);
+  it("🔑 leva o formato da etiqueta de balança da loja", async () => {
+    // Sem ele, a estação interpretaria a etiqueta pelo formato de fábrica e
+    // cobraria outro peso justamente quando está sem servidor.
+    expect((await baixar()).json<{ layoutBalanca: unknown }>().layoutBalanca).toEqual({
+      prefixos: ["2"],
+      tamanhoCodigoProduto: 6,
+      conteudo: "PESO",
+      casasDecimais: 3,
+    });
   });
 
   it("devolve o catálogo no formato que a réplica grava", async () => {

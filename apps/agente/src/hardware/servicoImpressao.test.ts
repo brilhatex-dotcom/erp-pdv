@@ -81,6 +81,16 @@ describe("Impressão do cupom", () => {
     expect(contem(comDinheiro.recebido[0]!, PULSO_GAVETA)).toBe(true);
   });
 
+  it("🔑 sem impressora, diz isso — e a tela imprime pelo navegador", async () => {
+    const { impressora } = impressoraQue({ tipo: "SEM_IMPRESSORA" });
+    const servico = new ServicoImpressao(impressora);
+
+    expect(await servico.imprimirCupom({ cupom: CUPOM, houveDinheiro: true })).toEqual({
+      tipo: "SEM_IMPRESSORA",
+    });
+    expect(await servico.abrirGaveta()).toEqual({ tipo: "SEM_IMPRESSORA" });
+  });
+
   it("respeita a largura do papel configurada", async () => {
     const estreita = impressoraQue({ tipo: "IMPRESSO" });
     const larga = impressoraQue({ tipo: "IMPRESSO" });

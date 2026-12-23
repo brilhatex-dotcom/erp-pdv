@@ -225,6 +225,25 @@ describe("Renovação transparente", () => {
     expect(chamadas).toHaveLength(1);
   });
 
+  it.each([503, 502, 429])(
+    "🔑 servidor sem condição de renovar (%i) não derruba quem está logado",
+    async (status) => {
+      // A tela de entrada é a única que não funciona sem servidor: jogar o
+      // operador nela durante uma queda pararia a venda.
+      const { cliente, sessao } = montar([
+        resposta(401, erroDe("TOKEN_INVALIDO", "x")),
+        resposta(status, erroDe("BANCO_INDISPONIVEL", "Tente de novo.")),
+      ]);
+      const perdeu = vi.fn();
+      sessao.definir("velho");
+      sessao.aoPerderSessao(perdeu);
+
+      await expect(cliente.requisitar("/api/x")).rejects.toMatchObject({ status });
+      expect(perdeu).not.toHaveBeenCalled();
+      expect(sessao.token).toBe("velho");
+    },
+  );
+
   it("desiste quando a renovação responde sem token", async () => {
     const { cliente, sessao } = montar([
       resposta(401, erroDe("TOKEN_INVALIDO", "x")),

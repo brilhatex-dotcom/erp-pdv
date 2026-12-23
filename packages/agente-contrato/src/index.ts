@@ -13,4 +13,5 @@ export type {
   ResultadoPagamentoNoAgente,
   ResumoSincronizacaoNoAgente,
   VendaNoAgente,
+  VendaParaAssumir,
 } from "./tipos.js";

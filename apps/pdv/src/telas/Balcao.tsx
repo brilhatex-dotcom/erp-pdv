@@ -4,6 +4,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 
 import { ApiDoBalcao } from "../api/servidor.js";
 import type { ConfiguracaoNoFio, ContextoDoPdv, VendaNoFio } from "../api/tipos.js";
+import { agente, definirSegredoDoAgente } from "../balcao.js";
 import { identificadorDaEstacao } from "../estacao.js";
 import { useModo } from "../modo.js";
 import { ehQuedaDeServidor } from "../vendaComQueda.js";
@@ -140,9 +141,15 @@ async function carregar(
       api.contexto(),
       api.caixaAberto(estacaoId),
     ]);
+    definirSegredoDoAgente(contexto.agente?.segredo);
     if (!treinamento) guardarConfiguracao(contexto.configuracao);
 
     if (caixa === undefined) return { tipo: "FECHADO" };
+
+    // Antes de perguntar o que ficou aberto: a venda que começou no servidor e
+    // terminou na estação ainda está aberta lá até a fila subir. Sem isto ela
+    // voltaria para a tela e seria cobrada de novo.
+    await entregarAFila();
 
     // A venda da tela é a aberta e **não guardada** mais recente; as guardadas
     // esperam o F7.
@@ -160,6 +167,15 @@ async function carregar(
     }
 
     return { tipo: "FALHOU", mensagem: mensagemDe(causa) };
+  }
+}
+
+/** Pede ao Agente que envie o que tem. Nenhuma falha aqui impede o caixa. */
+async function entregarAFila(): Promise<void> {
+  try {
+    await (await agente())?.sincronizar();
+  } catch {
+    // A fila continua guardada, e o relógio do Agente segue tentando.
   }
 }
 

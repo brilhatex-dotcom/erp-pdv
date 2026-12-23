@@ -3,17 +3,21 @@ import type {
   ResultadoItemNoAgente,
   ResultadoPagamentoNoAgente,
   VendaNoAgente,
+  VendaParaAssumir,
 } from "@erp/agente-contrato";
-import { LAYOUT_BALANCA_PADRAO } from "@erp/domain";
+import { mkdirSync } from "node:fs";
+
+import { z } from "zod";
 
 import { FilaDeVendas } from "./armazenamento-local/filaDeVendas.js";
 import {
-  type CatalogoEmDisco,
+  interpretarCatalogo,
   ReplicaCatalogo,
 } from "./armazenamento-local/replicaCatalogo.js";
 import {
   type EnvioDeVendas,
   type EstadoConexao,
+  type ResultadoEnvio,
   type ResumoSincronizacao,
   Sincronizador,
 } from "./sincronizacao/sincronizador.js";
@@ -22,14 +26,12 @@ import { VendaLocal } from "./venda-local/vendaLocal.js";
 /**
  * Monta a contingência e a mantém viva.
  *
- * Até aqui, fila, réplica e sincronizador eram três bibliotecas testadas e
- * ligadas a nada: nenhuma delas era instanciada em lugar nenhum do produto.
- * Este arquivo é o que as transforma em comportamento.
+ * Fila, réplica e sincronizador não se conhecem; este arquivo é o que os
+ * transforma em comportamento.
  *
  * ### O relógio não é agressivo
  *
- * A tentativa periódica usa o recuo que o próprio `Sincronizador` calcula — de
- * um segundo até um minuto. Um intervalo fixo curto gastaria a rede da loja
+ * A tentativa periódica usa o recuo que o próprio `Sincronizador` calcula. Um intervalo fixo curto gastaria a rede da loja
  * para colher o mesmo erro, e é a mesma rede pela qual o outro caixa está
  * tentando vender.
  *
@@ -44,14 +46,35 @@ import { VendaLocal } from "./venda-local/vendaLocal.js";
 const NOME_FILA = "vendas-pendentes.jsonl";
 const NOME_CATALOGO = "catalogo.json";
 
+/**
+ * De quanto em quanto tempo o catálogo é baixado de novo.
+ *
+ * É a idade máxima do preço que a estação cobra quando o servidor some. Baixar
+ * só na partida faria a loja que não desliga o computador vender, na queda de
+ * sexta, com os preços de segunda.
+ */
+const VALIDADE_DO_CATALOGO_MS = 15 * 60_000;
+/** Depois de uma falha com o servidor de pé. */
+const ESPERA_DO_CATALOGO_MS = 60_000;
+
+/**
+ * Sem limite, um servidor que aceita a conexão e não responde seguraria a
+ * sincronização para sempre — e a fila pararia sem nenhum erro no log.
+ */
+const TEMPO_LIMITE_MS = 15_000;
+const TEMPO_LIMITE_CATALOGO_MS = 60_000;
+
 export interface OpcoesContingencia {
-  /** Pasta de dados da estação — `app.getPath("userData")` no Electron. */
+  /** Pasta de dados da estação. Criada se não existir. */
   readonly pasta: string;
   readonly api: string;
+  /** Com que o Agente se apresenta ao servidor da loja (ADR-0030). */
+  readonly credencial: string;
   /** Injetado para o teste não depender de rede nem de `globalThis.fetch`. */
   readonly buscar?: typeof fetch;
   readonly novoId?: () => string;
   readonly registrar?: (mensagem: string) => void;
+  readonly agora?: () => Date;
 }
 
 /** O que os canais HTTP precisam da contingência. */
@@ -60,8 +83,10 @@ export interface Contingencia {
   iniciar(estacaoId: string, operadorId: string): VendaNoAgente;
   adicionarItem(codigo: string): ResultadoItemNoAgente;
   registrarPagamento(forma: string, valor: string): ResultadoPagamentoNoAgente;
-  finalizar(): ResultadoFinalizacaoNoAgente;
+  assumir(venda: VendaParaAssumir): ResultadoItemNoAgente;
+  finalizar(vendaId?: string): ResultadoFinalizacaoNoAgente;
   cancelar(): void;
+  /** Pedido de uma pessoa: tenta também as que o servidor tinha recusado. */
   sincronizar(): Promise<ResumoSincronizacao>;
 }
 
@@ -79,6 +104,11 @@ export function montarContingencia(opcoes: OpcoesContingencia): ContingenciaViva
   const buscar = opcoes.buscar ?? globalThis.fetch.bind(globalThis);
   const novoId = opcoes.novoId ?? ((): string => globalThis.crypto.randomUUID());
 
+  const agora = opcoes.agora ?? ((): Date => new Date());
+  const cabecalhos = { authorization: `Agente ${opcoes.credencial}` };
+
+  mkdirSync(opcoes.pasta, { recursive: true });
+
   const fila = new FilaDeVendas(caminho(opcoes.pasta, NOME_FILA));
   const replica = new ReplicaCatalogo();
 
@@ -87,15 +117,53 @@ export function montarContingencia(opcoes: OpcoesContingencia): ContingenciaViva
   const vendaLocal = new VendaLocal({
     replica,
     fila,
-    layoutBalanca: LAYOUT_BALANCA_PADRAO,
+    agora,
     novoId,
   });
 
   const sincronizador = new Sincronizador({
     fila,
-    envio: envioHttp(opcoes.api, buscar),
+    envio: envioHttp(opcoes.api, buscar, cabecalhos),
     registrar,
+    agora,
   });
+
+  let proximoCatalogoEm = 0;
+
+  const atualizarCatalogo = async (): Promise<boolean> => {
+    // Marcada antes de baixar: uma falha com o servidor de pé espera um minuto,
+    // em vez de pedir o catálogo inteiro a cada volta do relógio.
+    proximoCatalogoEm = agora().getTime() + ESPERA_DO_CATALOGO_MS;
+
+    try {
+      const resposta = await buscar(`${opcoes.api}/api/catalogo/replica`, {
+        headers: cabecalhos,
+        signal: AbortSignal.timeout(TEMPO_LIMITE_CATALOGO_MS),
+      });
+
+      if (!resposta.ok) {
+        registrar(
+          `Catálogo não atualizado: servidor respondeu ${String(resposta.status)}.`,
+        );
+        return false;
+      }
+
+      const catalogo = interpretarCatalogo(await resposta.json());
+
+      if (catalogo === undefined) {
+        registrar("Catálogo não atualizado: resposta em formato inesperado.");
+        return false;
+      }
+
+      replica.gravarEm(caminho(opcoes.pasta, NOME_CATALOGO), catalogo);
+      proximoCatalogoEm = agora().getTime() + VALIDADE_DO_CATALOGO_MS;
+      return true;
+    } catch (causa) {
+      // Rede fora é o caso normal desta função, não uma excepcionalidade.
+      registrar(`Catálogo não atualizado: ${String(causa)}`);
+      return false;
+    }
+  };
 
   return {
     fila,
@@ -105,38 +173,15 @@ export function montarContingencia(opcoes: OpcoesContingencia): ContingenciaViva
     iniciar: (estacaoId, operadorId) => vendaLocal.iniciar(estacaoId, operadorId),
     adicionarItem: (codigo) => vendaLocal.adicionarItem(codigo),
     registrarPagamento: (forma, valor) => vendaLocal.registrarPagamento(forma, valor),
-    finalizar: () => vendaLocal.finalizar(),
+    assumir: (venda) => vendaLocal.assumir(venda),
+    finalizar: (vendaId) => vendaLocal.finalizar(vendaId),
     cancelar: () => {
       vendaLocal.cancelar();
     },
-    sincronizar: async (): Promise<ResumoSincronizacao> => sincronizador.sincronizar(),
+    sincronizar: async (): Promise<ResumoSincronizacao> =>
+      sincronizador.sincronizar({ comRecusadas: true }),
 
-    atualizarCatalogo: async (): Promise<boolean> => {
-      try {
-        const resposta = await buscar(`${opcoes.api}/api/catalogo/replica`);
-
-        if (!resposta.ok) {
-          registrar(
-            `Catálogo não atualizado: servidor respondeu ${String(resposta.status)}.`,
-          );
-          return false;
-        }
-
-        const catalogo = (await resposta.json()) as CatalogoEmDisco;
-
-        if (!Array.isArray(catalogo.produtos)) {
-          registrar("Catálogo não atualizado: resposta em formato inesperado.");
-          return false;
-        }
-
-        replica.gravarEm(caminho(opcoes.pasta, NOME_CATALOGO), catalogo);
-        return true;
-      } catch (causa) {
-        // Rede fora é o caso normal desta função, não uma excepcionalidade.
-        registrar(`Catálogo não atualizado: ${String(causa)}`);
-        return false;
-      }
-    },
+    atualizarCatalogo,
 
     iniciarRelogio: (): (() => void) => {
       let cancelado = false;
@@ -152,6 +197,10 @@ export function montarContingencia(opcoes: OpcoesContingencia): ContingenciaViva
 
         try {
           await sincronizador.sincronizar();
+
+          if (sincronizador.conectado && agora().getTime() >= proximoCatalogoEm) {
+            await atualizarCatalogo();
+          }
         } catch (causa) {
           registrar(`Sincronização falhou: ${String(causa)}`);
         }
@@ -160,8 +209,8 @@ export function montarContingencia(opcoes: OpcoesContingencia): ContingenciaViva
 
         agendamento = setTimeout(() => void rodar(), sincronizador.proximaTentativaEmMs);
         // `unref` para o relógio não segurar o processo aberto no fechamento:
-        // sem isto o PDV levaria até um minuto para encerrar, e o operador
-        // clicaria no X uma segunda vez.
+        // sem isto o serviço levaria segundos para parar, e o instalador
+        // desistiria de esperar.
         agendamento.unref();
       };
 
@@ -175,57 +224,101 @@ export function montarContingencia(opcoes: OpcoesContingencia): ContingenciaViva
   };
 }
 
+/** O erro como o servidor o descreve. */
+const esquemaErro = z.object({
+  erro: z.object({ codigo: z.string(), mensagem: z.string() }),
+});
+
 /**
- * Envia uma venda da fila ao servidor.
- *
- * A distinção entre `RECUSADA` e `INDISPONIVEL` é o que decide se a venda sai
- * da fila ou espera: recusa por regra de negócio não melhora com o tempo, e
- * mantê-la faria a estação tentar para sempre. Rede e 5xx, ao contrário,
- * melhoram sozinhos.
+ * Respostas que passam sozinhas: alguém abre o caixa, ou o servidor — que ainda
+ * não conhece esta rota — é atualizado.
  */
-function envioHttp(api: string, buscar: typeof fetch): EnvioDeVendas {
+const PASSAM_COM_O_TEMPO = new Set(["CAIXA_FECHADO", "NAO_ENCONTRADO"]);
+
+/** O servidor de pé, mas sem poder atender ninguém. */
+const SERVIDOR_PARADO = new Set(["BANCO_INDISPONIVEL", "EM_MANUTENCAO"]);
+
+/**
+ * Envia uma venda da fila ao servidor e traduz a resposta.
+ *
+ * A dúvida cai sempre para o lado de guardar: só é recusada a venda que o
+ * servidor **explicou** que não aceita. Credencial errada, limite de pedidos,
+ * um 404 sem explicação de um servidor antigo — nada disso é defeito da venda,
+ * e dá-la por recusada tiraria do envio vendas perfeitamente boas.
+ */
+function envioHttp(
+  api: string,
+  buscar: typeof fetch,
+  cabecalhos: Readonly<Record<string, string>>,
+): EnvioDeVendas {
   return {
+    sondar: async () => {
+      try {
+        const resposta = await buscar(`${api}/saude/pronto`, {
+          signal: AbortSignal.timeout(TEMPO_LIMITE_MS),
+        });
+
+        return resposta.ok ? undefined : `servidor respondeu ${String(resposta.status)}`;
+      } catch (causa) {
+        return String(causa);
+      }
+    },
+
     enviar: async (venda) => {
+      const { id, total: _total, ...dados } = venda;
       let resposta: Response;
 
       try {
         resposta = await buscar(`${api}/api/sincronizacao/vendas`, {
           method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            chave: venda.id,
-            estacaoId: venda.estacaoId,
-            registradaEm: venda.registradaEm,
-            itens: venda.itens,
-            pagamentos: venda.pagamentos,
-          }),
+          headers: { ...cabecalhos, "content-type": "application/json" },
+          body: JSON.stringify({ chave: id, ...dados }),
+          signal: AbortSignal.timeout(TEMPO_LIMITE_MS),
         });
       } catch (causa) {
         return { tipo: "INDISPONIVEL", motivo: String(causa) };
       }
 
-      if (resposta.ok) {
-        const corpo = (await resposta.json().catch(() => ({}))) as {
-          readonly jaExistia?: boolean;
-        };
+      const corpo: unknown = await resposta.json().catch(() => undefined);
 
-        return corpo.jaExistia === true ? { tipo: "JA_EXISTIA" } : { tipo: "ACEITA" };
+      if (resposta.ok) {
+        const { jaExistia } = (corpo ?? {}) as { readonly jaExistia?: unknown };
+
+        return { tipo: jaExistia === true ? "JA_EXISTIA" : "ACEITA" };
       }
 
-      // 5xx é o servidor tropeçando; 4xx é ele dizendo que a venda está errada.
-      // Reenviar a segunda categoria é insistir no que nunca vai passar.
-      return resposta.status >= 500
-        ? {
-            tipo: "INDISPONIVEL",
-            motivo: `servidor respondeu ${String(resposta.status)}`,
-          }
-        : { tipo: "RECUSADA", motivo: `servidor respondeu ${String(resposta.status)}` };
+      return interpretarFalha(resposta.status, corpo);
     },
   };
 }
 
+function interpretarFalha(status: number, corpo: unknown): ResultadoEnvio {
+  const erro = esquemaErro.safeParse(corpo).data?.erro;
+  const motivo =
+    erro === undefined
+      ? `servidor respondeu ${String(status)}`
+      : `${erro.mensagem} (${erro.codigo})`;
+
+  if (erro !== undefined && SERVIDOR_PARADO.has(erro.codigo)) {
+    return { tipo: "INDISPONIVEL", motivo };
+  }
+
+  // 401 e 429 valem para todas as vendas da fila, não para esta.
+  if ([401, 408, 429, 502, 503, 504].includes(status)) {
+    return { tipo: "INDISPONIVEL", motivo };
+  }
+
+  if (erro !== undefined && PASSAM_COM_O_TEMPO.has(erro.codigo)) {
+    return { tipo: "ADIADA", motivo };
+  }
+
+  return erro !== undefined && [400, 403, 404, 422].includes(status)
+    ? { tipo: "RECUSADA", motivo: erro.mensagem }
+    : { tipo: "ADIADA", motivo };
+}
+
 function caminho(pasta: string, nome: string): string {
-  // Concatenação simples em vez de `node:path`: a pasta vem do Electron, não do
-  // usuário, e o separador de barra funciona nos três sistemas.
+  // Concatenação simples em vez de `node:path`: a pasta vem da configuração
+  // gravada pelo instalador, e o separador de barra funciona nos três sistemas.
   return `${pasta.replace(/[/\\]$/, "")}/${nome}`;
 }
