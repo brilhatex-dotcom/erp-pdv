@@ -247,6 +247,7 @@ jobs:
             "postgres/bin/psql.exe",
             "postgres/bin/createdb.exe",
             "servidor/index.js",
+            "servidor/redefinir-senha.js",
             "servidor/package.json",
             "servidor/prisma/schema.prisma",
             "servidor/node_modules/@erp/database/dist/gerado/schema.prisma",
@@ -390,6 +391,94 @@ jobs:
 
           if ($mb -lt 30) { throw "Instalador pequeno demais ($mb MB): a compilação não embarcou o conteúdo." }
 
+      # ── O instalador instala ───────────────────────────────────────────
+      #
+      # Até aqui só se provou que as peças entraram. Serviço que não sobe,
+      # permissão errada e atalho que não abre só aparecem instalando — e antes
+      # disto quem descobria era a loja. O runner é um Windows com direito de
+      # administrador e é jogado fora no fim: o lugar certo para tentar.
+      - name: Instalar de verdade e recuperar a senha
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem "dist-instalador/*.exe" | Select-Object -First 1).FullName
+          $raiz = "$env:ProgramFiles\ERP PDV"
+          $registros = "$env:ProgramData\ERP PDV\log"
+
+          function Mostrar-Registros {
+            Get-ChildItem $registros -ErrorAction SilentlyContinue |
+              ForEach-Object { Write-Host "── $($_.Name)"; Get-Content $_.FullName -Tail 40 }
+          }
+
+          # Uma caixa de erro do NSIS espera um clique que não vem: o limite de
+          # tempo é o que transforma isso em falha.
+          $processo = Start-Process $exe -ArgumentList "/S" -PassThru
+          if (-not $processo.WaitForExit(300000)) {
+            $processo.Kill()
+            Mostrar-Registros
+            throw "O instalador não terminou em 5 minutos."
+          }
+          if ($processo.ExitCode -ne 0) {
+            Mostrar-Registros
+            throw "O instalador saiu com código $($processo.ExitCode)."
+          }
+
+          foreach ($servico in "ERPPDVBanco", "ERPPDVServidor", "ERPPDVAgente") {
+            $situacao = (Get-Service $servico -ErrorAction SilentlyContinue).Status
+            if ($situacao -ne "Running") {
+              Mostrar-Registros
+              throw "O serviço $servico não está em execução: '$situacao'."
+            }
+          }
+
+          # Só SYSTEM e Administradores leem a senha do banco (ADR-0031).
+          $quem = (Get-Acl "$raiz\servidor\.env").Access |
+            ForEach-Object {
+              $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value
+            } | Sort-Object -Unique
+          if (($quem -join " ") -ne "S-1-5-18 S-1-5-32-544") {
+            throw "O .env pode ser lido por quem não devia: $($quem -join ' ')"
+          }
+
+          $api = "http://localhost:3000/api"
+          function Entrar($senha) {
+            $corpo = @{
+              matricula = "1"; segredo = $senha; contexto = "RETAGUARDA"
+              dispositivoId = [guid]::NewGuid().ToString()
+            } | ConvertTo-Json
+            (Invoke-WebRequest "$api/acesso/login" -Method Post -Body $corpo `
+              -ContentType "application/json" -SkipHttpErrorCheck).StatusCode
+          }
+
+          $antiga = "senha antiga da prova"
+          $nova = "senha nova da prova"
+
+          Invoke-RestMethod "$api/instalacao/primeiro-administrador" -Method Post `
+            -ContentType "application/json" `
+            -Body (@{ matricula = "1"; nome = "Prova"; senha = $antiga } | ConvertTo-Json) |
+            Out-Null
+          if ((Entrar $antiga) -ne 200) { throw "O administrador recém-criado não entrou." }
+
+          # O mesmo programa do atalho: matrícula, senha duas vezes, PIN em
+          # branco e o Enter que fecha.
+          "1", $nova, $nova, "", "" | & "$raiz\node\node.exe" "$raiz\servidor\redefinir-senha.js"
+          if ($LASTEXITCODE -ne 0) { throw "A redefinição de senha falhou." }
+
+          if ((Entrar $nova) -ne 200) { throw "A senha nova não entrou." }
+          if ((Entrar $antiga) -ne 401) { throw "A senha antiga continuou valendo." }
+
+          $menu = [Environment]::GetFolderPath("CommonPrograms")
+          $atalho = "$menu\ERP PDV\Redefinir senha do administrador.lnk"
+          if (-not ([IO.File]::ReadAllBytes($atalho)[21] -band 0x20)) {
+            throw "O atalho não pede permissão de administrador."
+          }
+          $destino = (New-Object -ComObject WScript.Shell).CreateShortcut($atalho)
+          if (-not (Test-Path $destino.TargetPath)) {
+            throw "O atalho aponta para um programa que não existe: $($destino.TargetPath)"
+          }
+
+          Write-Host "Instalou, os três serviços subiram e a senha foi redefinida."
+
       - uses: actions/upload-artifact@v4
         with:
           name: instalador-windows
@@ -411,5 +500,5 @@ jobs:
             Requisitos: Windows 10 ou 11 (64 bits), 2 GB livres em disco,
             permissão de administrador.
 
-            O instalador registra dois serviços, libera a porta 3000 na rede
+            O instalador registra três serviços, libera a porta 3000 na rede
             privada e **confere que o sistema respondeu** antes de terminar.

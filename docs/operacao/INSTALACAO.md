@@ -78,7 +78,7 @@ mesmo**.
 C:\Program Files\ERP PDV\          ← o programa (só leitura em uso)
 ├── node\            Node.js embarcado
 ├── postgres\        PostgreSQL embarcado
-├── servidor\        A aplicação e o .env gerado
+├── servidor\        A aplicação e o .env gerado (só administradores leem)
 ├── instalador\      Configuração, migrações e verificação
 ├── agente\          Agente do caixa: impressão, gaveta e venda sem servidor
 └── telas\           PDV e retaguarda
@@ -259,6 +259,23 @@ netstat -ano | findstr :3000
 O último número é o PID; procure-o no Gerenciador de Tarefas. Feche o programa
 ou reinstale escolhendo outra porta.
 
+### O administrador esqueceu a senha
+
+No **computador do servidor**, com o sistema instalado:
+
+1. menu Iniciar → **ERP PDV** → **Redefinir senha do administrador**;
+2. responda **Sim** quando o Windows pedir permissão;
+3. a janela mostra quem administra: digite a matrícula e aperte Enter;
+4. digite a senha nova duas vezes — aparecem só asteriscos;
+5. digite um PIN novo para o caixa, ou só Enter para manter o atual.
+
+A senha antiga para de valer na hora, o bloqueio por tentativas some, e a troca
+fica na **Auditoria**. Quem não é administrador não passa por aqui: o
+administrador define a senha dele em **Usuários**.
+
+Não use uma conta de administrador do Windows no dia a dia do caixa: quem tem essa
+permissão consegue trocar a senha do dono (ADR-0031).
+
 ### Preciso reinstalar
 
 Desinstale pelo Painel de Controle. **Nada em `C:\ProgramData\ERP PDV` é
@@ -288,7 +305,8 @@ começo. O treino não entra nas cópias de segurança.
 
 Se o banco do treino falhar, o caixa de verdade funciona normalmente e o botão
 some da entrada; o log do servidor diz o motivo. Para **desligar** o treino,
-apague a linha `DATABASE_URL_TREINAMENTO` do `servidor\.env` e reinicie o
+apague a linha `DATABASE_URL_TREINAMENTO` do `servidor\.env` (com o Bloco de
+Notas aberto como administrador) e reinicie o
 serviço do servidor — mas a instalação e a atualização regravam esse arquivo, e
 a linha volta.
 

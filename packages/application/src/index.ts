@@ -36,6 +36,11 @@ export {
   type EntradaCadastrarUsuario,
   type EntradaDefinirCredencial,
 } from "./casos-de-uso/usuarios/GerirUsuarios.js";
+
+export {
+  type EntradaRedefinirSenhaDoAdministrador,
+  RedefinirSenhaDoAdministrador,
+} from "./casos-de-uso/usuarios/RedefinirSenhaDoAdministrador.js";
 export {
   type EntradaFecharCaixa,
   FecharCaixa,

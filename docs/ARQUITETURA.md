@@ -23,6 +23,7 @@
 | **1.6** | 18/10/2026 | **ADR-0028**: a loja fala HTTP puro na rede local, e só `localhost` é contexto seguro. O código de navegador deixa de usar `crypto.randomUUID` e afins (o 2º computador **não conseguia entrar**), o cookie `Secure` passa a seguir o protocolo da requisição, e fica registrado que o 2º computador funciona online, sem service worker. Impacta §2.7, §8.2 e §12. |
 | **1.5** | 17/10/2026 | **ADR-0026**: modo treinamento num **segundo banco** (`erp_pdv_treino`), com as mesmas rotas sob `/treino`, token e cookie próprios e loja de demonstração montada sozinha. O treino **não tem contingência**: sem servidor, ele para — a fila do Agente entregaria a venda de treino ao banco da loja. Impacta §2.7 e §12.6. |
 | **1.7** | 23/12/2026 | **ADR-0030**: o instalador ativa o Agente Local como terceiro serviço, com credencial própria entre ele e o servidor. A venda offline entra na hora e em nome de quem a fez, numa transação só; a recusada fica guardada; a queda no meio da venda passa a venda para a estação. Impacta §11.5, §12 e §16. |
+| **1.8** | 23/12/2026 | **ADR-0031**: o administrador que esquece a senha a redefine no computador do servidor, com a permissão do Windows, e o `servidor\.env` passa a ser lido só por SYSTEM e Administradores. Impacta §8.3. |
 
 ---
 
@@ -1084,7 +1085,7 @@ sequenceDiagram
 | Servidor offline (contingência) | PDV valida PIN contra hash replicado localmente; sessão local com validade de 12 h; sincroniza a auditoria ao reconectar |
 | Autorização de supervisor | Modal pede credencial do gerente **sem trocar a sessão** — libera a operação pontual e registra ambos os usuários |
 | Primeiro acesso | Senha temporária, troca obrigatória; **nunca** existe senha padrão de fábrica |
-| Recuperação de senha | Sem e-mail obrigatório neste público: reset presencial pelo ADMIN, registrado em auditoria |
+| Recuperação de senha | Sem e-mail obrigatório neste público: reset presencial pelo ADMIN. Se foi o próprio ADMIN que esqueceu, ele a redefine no computador do servidor, com permissão de administrador do Windows, registrado em auditoria (ADR-0031) |
 | Bloqueio de tela | Após 5 min ocioso com caixa aberto, exige PIN — protege contra uso por terceiros |
 
 ---

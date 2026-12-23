@@ -150,6 +150,13 @@ Section "Sistema" SEC_SISTEMA
     Abort
   ${EndIf}
 
+  ; O `.env` tem a senha do banco e o segredo que assina as sessões. Em
+  ; `Program Files`, por padrão, qualquer conta do Windows o lê — e com ele
+  ; trocaria a senha do dono sem passar por administrador nenhum (ADR-0031).
+  ; Só o serviço e os administradores ficam com acesso.
+  nsExec::ExecToLog 'icacls "$INSTDIR\servidor\.env" /inheritance:r /grant:r *S-1-5-18:F /grant:r *S-1-5-32-544:F'
+  Pop $0
+
   ; ── Portas ──────────────────────────────────────────────────────────────
   ;
   ; Antes de registrar serviço nenhum. Porta ocupada descoberta no fim apareceria
@@ -397,6 +404,20 @@ Function CriarAtalhos
   FileWrite $9 "[InternetShortcut]$\r$\nURL=http://localhost:${PORTA_SERVIDOR}/retaguarda/$\r$\n"
   FileClose $9
 
+  ; Este é um programa, e não um endereço: aqui o `.lnk` é o certo.
+  CreateShortcut "$SMPROGRAMS\ERP PDV\Redefinir senha do administrador.lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\servidor\redefinir-senha.js"'
+
+  ; Liga o "Executar como administrador" do atalho, que o `CreateShortcut` não
+  ; oferece: é o bit 0x20 do 22º byte do arquivo. Sem ele o programa abriria sem
+  ; poder ler o `.env`, e o dono teria de saber clicar com o botão direito.
+  FileOpen $9 "$SMPROGRAMS\ERP PDV\Redefinir senha do administrador.lnk" a
+  FileSeek $9 21 SET
+  FileReadByte $9 $0
+  IntOp $0 $0 | 0x20
+  FileSeek $9 21 SET
+  FileWriteByte $9 $0
+  FileClose $9
+
   FileOpen $9 "$DESKTOP\Frente de caixa.url" w
   FileWrite $9 "[InternetShortcut]$\r$\nURL=http://localhost:${PORTA_SERVIDOR}/$\r$\n"
   FileClose $9
@@ -444,6 +465,7 @@ Section "Uninstall"
   Delete "$INSTDIR\desinstalar.exe"
 
   Delete "$SMPROGRAMS\ERP PDV\*.url"
+  Delete "$SMPROGRAMS\ERP PDV\*.lnk"
   RMDir "$SMPROGRAMS\ERP PDV"
   Delete "$DESKTOP\Frente de caixa.url"
 

@@ -187,6 +187,7 @@ Derivados de `docs/ARQUITETURA.md`. Qualquer violação exige ADR.
 | **Custo da venda** | **Congelado no item quando ele entra na venda**, em `venda_itens.custo_unitario`. Margem nunca usa o custo de hoje; `NULL` é "não informado", nunca zero. Devolução desconta do dia em que aconteceu | **ADR-0029** |
 | **Modo treinamento** | **Segundo banco (`erp_pdv_treino`), mesmas rotas sob `/treino`.** Token, cookie e sessão próprios; sem fila offline, sem gaveta; pagamento simulado só lá. O banco confere o próprio nome (`_treino`) antes de montar ou esvaziar | **ADR-0026** |
 | **Agente Local** | **Terceiro serviço da instalação**, sem depender do serviço do servidor. Dois segredos: o da tela (entregue após o login) e a **credencial**, que nunca chega ao navegador. Venda offline entra com o preço, a hora e o operador de quando aconteceu; a recusada nunca é descartada | **ADR-0030** |
+| **Senha do administrador** | **Redefinida no computador do servidor**, por quem administra o Windows, e auditada sem atribuir autor. O `servidor\.env` só é lido por SYSTEM e Administradores | **ADR-0031** |
 | **Rede da loja** | **HTTP puro.** Só `localhost` é contexto seguro: o código de navegador **não usa** `crypto.randomUUID`, `crypto.subtle` nem `navigator.clipboard` (o lint reprova), e o cookie é `Secure` só quando a requisição veio por HTTPS. O 2º computador funciona online, sem service worker | **ADR-0028** |
 | **Cópias de segurança (V1)** | `pg_dump` de hora em hora e no fechamento, **toda cópia provada por restauração**, retenção GFS, restauração pela retaguarda. Sem PITR e sem cópia externa automática nesta versão | **ADR-0027** |
 | Certificado digital | **É do cliente.** Custódia no provedor quando possível; o ERP guarda só hash, titular e validade | ADR-0015 · §6 |
@@ -265,6 +266,7 @@ Nenhum item é opcional. Cada um corresponde a um papel do comitê (§1):
 - Obter "hoje" com `toISOString().slice(0, 10)`: é o dia de Greenwich, e depois das 21h já é amanhã.
 - Deixar uma venda de treino chegar à fila do Agente ou ao banco da loja (ADR-0026).
 - Descartar uma venda da fila do Agente porque o servidor a recusou (ADR-0030).
+- Expor por HTTP a redefinição da senha do administrador: ela não autentica ninguém, quem autoriza é o Windows (ADR-0031).
 - Usar no navegador uma API que só existe em HTTPS ou `localhost` (`crypto.randomUUID`, `crypto.subtle`, `navigator.clipboard`): o 2º caixa da loja abre o sistema por HTTP (ADR-0028).
 - Marcar tarefa como concluída com teste falhando ou implementação parcial.
 

@@ -18,8 +18,9 @@ vai operar o caixa, um PIN de 6 números.
 Abriu o **Caixa** antes? Ele avisa que ninguém está cadastrado ainda, e o botão
 **Criar o primeiro acesso** traz para cá.
 
-Não existe usuário nem senha de fábrica. Guarde a senha: sem ela, ninguém
-administra a instalação.
+Não existe usuário nem senha de fábrica. Guarde a senha. Se ela se perder, dá
+para definir outra no computador do servidor: menu Iniciar → **ERP PDV** →
+**Redefinir senha do administrador**.
 
 ## 2. A empresa — menu **Empresa**
 

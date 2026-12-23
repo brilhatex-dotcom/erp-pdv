@@ -113,6 +113,16 @@ describe("Login da retaguarda", () => {
     expect(matricula).toHaveValue("");
   });
 
+  it("🔑 diz o que fazer a quem esqueceu a senha, inclusive o administrador", async () => {
+    // O dono que esquece não tem a quem pedir, e não há recuperação por e-mail.
+    montarApp(SEM_SESSAO);
+
+    await userEvent.click(await screen.findByText("Esqueceu a senha?"));
+
+    expect(screen.getByText(/define outra para você, em Usuários/)).toBeVisible();
+    expect(screen.getByText("Redefinir senha do administrador")).toBeVisible();
+  });
+
   it("🔑 entra com matrícula e senha, e a tela passa a ser a retaguarda", async () => {
     montarApp({
       ...SEM_SESSAO,

@@ -164,6 +164,7 @@ net stop ERPPDVServidor
 
 cd "C:\Program Files\ERP PDV\postgres\bin"
 rem A senha está no DATABASE_URL do servidor\.env, entre "erp:" e "@localhost".
+rem Só administrador lê esse arquivo: abra o Prompt e o editor como administrador.
 set PGPASSWORD=<senha do banco>
 
 pg_restore --clean --if-exists --no-owner --no-privileges --exit-on-error ^

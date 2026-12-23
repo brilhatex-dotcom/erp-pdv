@@ -53,6 +53,7 @@ import {
   GuardarImagem,
   IdentificarCliente,
   ObterConfiguracaoLoja,
+  RedefinirSenhaDoAdministrador,
   RegistrarDevolucao,
   RemoverItem,
   RemoverPagamento,
@@ -166,6 +167,7 @@ export interface Container {
   readonly cadastrarUsuario: CadastrarUsuario;
   readonly alterarUsuario: AlterarUsuario;
   readonly definirCredencial: DefinirCredencial;
+  readonly redefinirSenhaDoAdministrador: RedefinirSenhaDoAdministrador;
   readonly criarPrimeiroAdministrador: CriarPrimeiroAdministrador;
   readonly instalacaoPrecisaConfiguracao: InstalacaoPrecisaConfiguracao;
 
@@ -318,6 +320,12 @@ export function montarContainer(
     cadastrarUsuario: new CadastrarUsuario(unitOfWork, geradorId, hasher),
     alterarUsuario: new AlterarUsuario(unitOfWork, geradorId),
     definirCredencial: new DefinirCredencial(unitOfWork, hasher),
+    redefinirSenhaDoAdministrador: new RedefinirSenhaDoAdministrador(
+      unitOfWork,
+      relogio,
+      geradorId,
+      hasher,
+    ),
     criarPrimeiroAdministrador: new CriarPrimeiroAdministrador(
       unitOfWork,
       geradorId,

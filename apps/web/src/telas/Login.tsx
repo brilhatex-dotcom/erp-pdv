@@ -98,6 +98,18 @@ export function Login(): ReactNode {
         >
           Entrar
         </Botao>
+
+        <details className="text-sm text-tinta-suave">
+          <summary className="min-h-alvo cursor-pointer content-center text-center text-acao">
+            Esqueceu a senha?
+          </summary>
+          <p>Quem administra o sistema define outra para você, em Usuários.</p>
+          <p className="mt-2">
+            Se foi o administrador que esqueceu: no computador do servidor, abra o menu
+            Iniciar, a pasta <strong>ERP PDV</strong> e{" "}
+            <strong>Redefinir senha do administrador</strong>.
+          </p>
+        </details>
       </form>
     </main>
   );

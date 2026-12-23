@@ -109,7 +109,7 @@ movimentação é o pior de resolver.
 | **Servidor entrega as telas** | ✅ PDV na raiz, retaguarda em `/retaguarda`. **É o que faz o service worker registrar** | `apps/server/src/http/estaticos.ts` |
 | **Instalador Windows** | ⚠️ Instalado e reinstalado num Windows em 02/08/2026 (defeitos achados, corrigidos). A V1 foi instalada pela primeira vez em 23/12/2026 (`0.4.0-teste`): o caixa e o treino abrem; falta o roteiro completo — ver §2.1.1 | `apps/instalador/`, `.github/workflows/instalador.yml` |
 
-**3.893 testes passando**, e mais **16 no navegador** (`pnpm e2e`). Todos os portões do `CLAUDE.md` §7 verdes — o de E2E para venda completa e fechamento de caixa; o de emissão fiscal espera o fiscal.
+**3.918 testes passando**, e mais **16 no navegador** (`pnpm e2e`). Todos os portões do `CLAUDE.md` §7 verdes — o de E2E para venda completa e fechamento de caixa; o de emissão fiscal espera o fiscal.
 O grafo de dependências está **sem nenhum órfão**.
 
 Verificação completa em um comando:
@@ -211,13 +211,18 @@ origem** — o 2º computador, por `http://NOME:3000` — foi achado em 18/10/20
 3. seguir `docs/operacao/PRIMEIROS-PASSOS.md` e, depois, o roteiro de usabilidade.
 
 **O que a instalação de 23/12/2026 achou** — corrigido depois do `0.4.0-teste`,
-que ainda tem os três (a retaguarda, depois do `0.4.1-teste`):
+que ainda tem todos (os da retaguarda e da senha, depois do `0.4.1-teste`):
 
 | Achado | Correção |
 |---|---|
 | O Chrome preencheu a entrada do caixa com o acesso de outro sistema aberto antes em `localhost` | `CampoPin`: o PIN saiu do gerenciador de senhas; matrícula (caixa e retaguarda) e PIN só aceitam números. Provado num Chromium com senha guardada: o campo antigo era preenchido, o novo não |
 | O atalho abre o caixa, e nada dizia onde criar o primeiro acesso | A entrada avisa que ninguém está cadastrado e leva à retaguarda |
+| O administrador de uma instalação anterior não entrava mais, e não havia como recuperar a senha | *Redefinir senha do administrador*, no menu Iniciar do servidor (ADR-0031). Junto: o `servidor\.env` era legível por qualquer conta do Windows |
 | Produto sem foto mostrava "▢" e parecia figura quebrada | Aparece o desenho da categoria |
+
+O workflow do instalador passou a **instalar de verdade** no Windows do runner, criar
+o administrador e redefinir a senha pelo programa do atalho. ⚠️ Esse passo ainda não
+rodou nenhuma vez.
 
 **O que observar**, em ordem de risco:
 
@@ -316,9 +321,9 @@ não para uma loja operar legalmente.** Quem vender o produto precisa saber diss
 - ~~O servidor da loja não serve a PWA~~ ✅ **Resolvido.** `http/estaticos.ts`
   entrega o PDV na raiz e a retaguarda em `/retaguarda`, com `sw.js` sem cache e
   arquivo com hash cacheado por um ano.
-- **O instalador da V1 nunca foi executado.** As versões de 02/08/2026 foram
-  instaladas e reinstaladas num Windows (§2.1.1); a V1 do balcão, as cópias de
-  segurança e o treino, não. É a maior incerteza aberta no projeto hoje.
+- **A V1 foi instalada, e ainda não exercitada, num Windows** (§2.1.1): caixa e
+  treino abrem; venda na loja, cópias de segurança e queda do servidor, não. É a
+  maior incerteza aberta no projeto hoje.
 - **O instalador não é assinado.** Decisão registrada: certificado custa de
   R$ 1.500 a R$ 5.000 por ano e exige token físico ou HSM desde 2023. O Windows
   mostra "Editor desconhecido"; o `docs/operacao/INSTALACAO.md` explica ao
@@ -326,6 +331,15 @@ não para uma loja operar legalmente.** Quem vender o produto precisa saber diss
   workflow — nada no produto muda.
 - **O modo "somente estação de caixa" não existe.** O instalador instala tudo.
   A estação precisaria só do Agente Local (ADR-0023).
+- **A troca obrigatória de senha não é cobrada.** O usuário novo nasce marcado com
+  `precisaTrocarCredencial`, o servidor informa e tem a rota
+  (`/api/acesso/minha-credencial`), mas nenhuma tela pede. ARQUITETURA.md §8.3 a
+  promete no primeiro acesso.
+- **O reset feito em Usuários não vai para a auditoria.** Só o do servidor vai
+  (ADR-0031); a §8.3 promete os dois.
+- **As cópias de segurança são legíveis por qualquer conta do Windows do servidor.**
+  `C:\ProgramData\ERP PDV\backup` herda a permissão da pasta. Fechá-la muda o passo
+  de copiar para o pendrive (`BACKUP.md`) — decidir junto com ele.
 - **O 2º computador não tem Agente.** O instalador põe servidor e Agente na mesma
   máquina: cobre a queda do programa, não a da máquina. Depende do modo "somente
   estação", acima. É o próximo passo da contingência.

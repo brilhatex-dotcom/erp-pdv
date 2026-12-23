@@ -46,6 +46,7 @@ const ACOES: readonly { readonly valor: string; readonly rotulo: string }[] = [
   { valor: "CONFIGURACAO_ALTERADA", rotulo: "Configuração alterada" },
   { valor: "BACKUP_EXECUTADO", rotulo: "Cópia de segurança feita" },
   { valor: "BACKUP_RESTAURADO", rotulo: "Cópia de segurança restaurada" },
+  { valor: "SENHA_REDEFINIDA_NO_SERVIDOR", rotulo: "Senha redefinida no servidor" },
 ];
 
 type Estado =
