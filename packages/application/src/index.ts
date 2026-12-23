@@ -78,6 +78,12 @@ export {
   SuspenderVenda,
 } from "./casos-de-uso/vendas/GuardarVenda.js";
 export {
+  type EntradaImportarVendaOffline,
+  ImportarVendaOffline,
+  type ItemVendidoOffline,
+  type SaidaImportarVendaOffline,
+} from "./casos-de-uso/vendas/ImportarVendaOffline.js";
+export {
   type EntradaIdentificarCliente,
   IdentificarCliente,
 } from "./casos-de-uso/vendas/IdentificarCliente.js";
@@ -172,6 +178,7 @@ export type {
   DevolucaoRepository,
   ImagemParaGravar,
   ImagemRepository,
+  VendaImportadaRepository,
 } from "./portas/repositorios/RepositoriosBalcao.js";
 export {
   type EntradaFinalizarVenda,

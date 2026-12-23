@@ -1,5 +1,6 @@
 import {
   type ConfiguracaoLoja,
+  type Dinheiro,
   type DomainError,
   ehCodigoDeBalanca,
   err,
@@ -63,6 +64,10 @@ export interface EntradaAdicionarItem {
    * cliente levou, sem somar leituras repetidas.
    */
   readonly origem?: "BALCAO" | "IMPORTACAO" | undefined;
+  /** Só na importação: o produto que a estação já tinha achado ao bipar. */
+  readonly produtoId?: Identificador | undefined;
+  /** Só na importação: o que o cliente pagou, e não o preço de agora. */
+  readonly precoCobrado?: Dinheiro | undefined;
 }
 
 export interface SaidaAdicionarItem {
@@ -117,7 +122,10 @@ export class AdicionarItemPorCodigo {
 
       const { produto, quantidade } = localizado.unwrap();
 
-      if (!produto.ativo) {
+      const importacao = entrada.origem === "IMPORTACAO";
+
+      // Desativado depois da venda sem conexão continua tendo sido vendido.
+      if (!produto.ativo && !importacao) {
         return err(
           new ErroRegraNegocio(
             "PRODUTO_INATIVO",
@@ -126,8 +134,6 @@ export class AdicionarItemPorCodigo {
           ),
         );
       }
-
-      const importacao = entrada.origem === "IMPORTACAO";
 
       if (!importacao) {
         const estoque = await this.#conferirEstoque(
@@ -145,7 +151,8 @@ export class AdicionarItemPorCodigo {
         produtoId: produto.id,
         descricao: produto.descricaoPdv,
         quantidade,
-        precoUnitario: produto.precoVenda,
+        precoUnitario:
+          (importacao ? entrada.precoCobrado : undefined) ?? produto.precoVenda,
         custoUnitario: await custoNoMomento(repositorios, produto),
       };
 
@@ -232,11 +239,16 @@ async function localizar(
   entrada: EntradaAdicionarItem,
   layout: LayoutBalanca,
 ): Promise<Result<{ produto: Produto; quantidade: Quantidade }, DomainError>> {
-  if (ehCodigoDeBalanca(entrada.codigo, layout)) {
+  // A estação já interpretou o código quando vendeu, com o cadastro e o layout
+  // de balança daquela hora. Interpretar de novo, com os de agora, poderia
+  // achar outro produto ou outro peso.
+  const vendido = await jaIdentificado(produtos, entrada);
+
+  if (vendido === undefined && ehCodigoDeBalanca(entrada.codigo, layout)) {
     return localizarPorBalanca(produtos, entrada.codigo, layout);
   }
 
-  const produto = await produtos.porCodigo(entrada.codigo);
+  const produto = vendido ?? (await produtos.porCodigo(entrada.codigo));
 
   if (produto === undefined) {
     return err(
@@ -309,6 +321,17 @@ async function localizar(
   }
 
   return ok({ produto, quantidade: convertida.unwrap() });
+}
+
+async function jaIdentificado(
+  produtos: ProdutoRepository,
+  entrada: EntradaAdicionarItem,
+): Promise<Produto | undefined> {
+  return entrada.origem === "IMPORTACAO" &&
+    entrada.produtoId !== undefined &&
+    entrada.quantidade !== undefined
+    ? produtos.porId(entrada.produtoId)
+    : undefined;
 }
 
 async function localizarPorBalanca(

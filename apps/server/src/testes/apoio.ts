@@ -38,6 +38,10 @@ import { montarServidor } from "../servidor.js";
  */
 const URL_PADRAO = "postgresql://erp:erp_dev_only@localhost:55432/erp_teste_api";
 
+/** A credencial que o instalador grava no servidor e no Agente. */
+export const CREDENCIAL_AGENTE = "credencial-do-agente-de-teste-com-32-caracteres";
+export const CABECALHO_DO_AGENTE = { authorization: `Agente ${CREDENCIAL_AGENTE}` };
+
 export function urlBancoDeTeste(): string {
   return process.env["DATABASE_URL_TESTE_API"] ?? URL_PADRAO;
 }
@@ -67,6 +71,8 @@ export async function montarServidorDeTeste(
     // O limite continua valendo em produção e tem teste próprio — travá-lo aqui
     // só mediria a velocidade do Vitest.
     LIMITE_LOGIN_MINUTO: "1000",
+    SEGREDO_AGENTE: "segredo-da-tela-com-o-agente",
+    CREDENCIAL_AGENTE,
     // Fixo, para a suíte dar o mesmo resultado em qualquer máquina e hora. Quem
     // testa a virada do dia sobrescreve com um fuso do Brasil.
     FUSO_HORARIO: "UTC",

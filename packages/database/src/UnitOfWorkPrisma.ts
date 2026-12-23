@@ -3,10 +3,12 @@ import {
   ConfiguracaoLojaRepositorioPrisma,
   DevolucaoRepositorioPrisma,
   ImagemRepositorioPrisma,
+  VendaImportadaRepositorioPrisma,
 } from "./repositorios/BalcaoRepositoriosPrisma.js";
 import { ErroInfraestrutura, type Repositorios, type UnitOfWork } from "@erp/application";
 import { type DomainError, err, type Result } from "@erp/domain";
 
+import { BANCO_INDISPONIVEL, bancoIndisponivel } from "./bancoIndisponivel.js";
 import type { Prisma, PrismaClient } from "./gerado/index.js";
 import {
   PapelRepositorioPrisma,
@@ -105,7 +107,12 @@ export class UnitOfWorkPrisma implements UnitOfWork {
       // Falha de verdade — banco fora, conflito de escrita, tempo esgotado.
       // Vira mensagem que o operador consegue agir sobre, com o detalhe técnico
       // guardado para o log.
-      return err(ErroInfraestrutura.de(causa, "FALHA_TRANSACAO"));
+      return err(
+        ErroInfraestrutura.de(
+          causa,
+          bancoIndisponivel(causa) ? BANCO_INDISPONIVEL : "FALHA_TRANSACAO",
+        ),
+      );
     }
   }
 }
@@ -132,5 +139,6 @@ export function montarRepositorios(tx: Prisma.TransactionClient): Repositorios {
     auditoria: new AuditoriaRepositorioPrisma(tx),
     imagens: new ImagemRepositorioPrisma(tx),
     backup: new BackupRepositorioPrisma(tx),
+    vendasImportadas: new VendaImportadaRepositorioPrisma(tx),
   };
 }

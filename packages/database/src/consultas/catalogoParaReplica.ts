@@ -34,6 +34,8 @@ export interface ProdutoParaReplica {
   readonly precoVenda: string;
   readonly codigoBarras?: string | undefined;
   readonly codigoBalanca?: string | undefined;
+  /** Códigos de fabricante, já sem espaço e pontuação — o caminho da autopeça. */
+  readonly referencias?: readonly string[] | undefined;
   readonly ativo: boolean;
 }
 
@@ -57,6 +59,7 @@ export async function catalogoParaReplica(
       precoVenda: true,
       codigoBarras: true,
       codigoBalanca: true,
+      referencias: { select: { normalizado: true } },
     },
     // Ordem estável para a réplica ser comparável entre baixadas: sem ela, duas
     // baixadas do mesmo catálogo produzem arquivos diferentes byte a byte.
@@ -74,6 +77,10 @@ export async function catalogoParaReplica(
       precoVenda: linha.precoVenda.toString(),
       codigoBarras: linha.codigoBarras ?? undefined,
       codigoBalanca: linha.codigoBalanca ?? undefined,
+      referencias:
+        linha.referencias.length === 0
+          ? undefined
+          : linha.referencias.map((referencia) => referencia.normalizado),
       ativo: true,
     })),
   };

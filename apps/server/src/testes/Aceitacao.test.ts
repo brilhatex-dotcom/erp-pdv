@@ -15,6 +15,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { Container } from "../composicao/container.js";
 import {
+  CABECALHO_DO_AGENTE,
   cadastrarUsuario,
   limparBanco,
   logar,
@@ -665,20 +666,31 @@ describe("11. Prevenção de venda duplicada", () => {
   });
 
   it("🔑 a venda feita sem servidor, enviada duas vezes pela estação, entra uma vez", async () => {
-    const { operador, loja } = await abrirALoja();
+    const { loja } = await abrirALoja();
+    const { id } = await container.prisma.usuario.findFirstOrThrow({
+      where: { papel: { codigo: "OPERADOR_CAIXA" } },
+    });
     const offline = {
       chave: "offline-estacao-0001",
       estacaoId: ESTACAO.valor,
+      operadorId: id,
       registradaEm: new Date().toISOString(),
       itens: [{ codigo: CODIGO.refrigerante }],
       pagamentos: [{ forma: "DINHEIRO", valor: "990" }],
     };
 
-    const primeira = await chamar(operador, "POST", "/api/sincronizacao/vendas", offline);
-    const segunda = await chamar(operador, "POST", "/api/sincronizacao/vendas", offline);
+    const entregar = () =>
+      servidor.inject({
+        method: "POST",
+        url: "/api/sincronizacao/vendas",
+        headers: CABECALHO_DO_AGENTE,
+        payload: offline,
+      });
+    const primeira = await entregar();
+    const segunda = await entregar();
 
-    expect(primeira.status).toBe(201);
-    expect(segunda.corpo["jaExistia"]).toBe(true);
+    expect(primeira.statusCode).toBe(201);
+    expect(segunda.json<{ jaExistia: boolean }>().jaExistia).toBe(true);
     expect(await container.prisma.venda.count()).toBe(1);
     expect(await saldo(loja.refrigerante, "UN")).toBe(9000n);
   });

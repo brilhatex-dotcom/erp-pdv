@@ -1,3 +1,5 @@
+import { ErroInfraestrutura } from "@erp/application";
+import { BANCO_INDISPONIVEL, bancoIndisponivel } from "@erp/database";
 import { DomainError, type TipoErro } from "@erp/domain";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
@@ -47,6 +49,10 @@ const STATUS_POR_CODIGO: Readonly<Record<string, number>> = {
   USUARIO_DESCONHECIDO: 401,
   // Bloqueio é 429: é limitação de tentativa, e o cliente pode tentar depois.
   USUARIO_BLOQUEADO: 429,
+  AGENTE_NAO_RECONHECIDO: 401,
+  // Banco fora com o servidor de pé também é queda. É o 503 que faz o caixa
+  // seguir pela fila da estação; como conflito, a venda pararia.
+  [BANCO_INDISPONIVEL]: 503,
 };
 
 export function statusDe(erro: DomainError): number {
@@ -141,6 +147,14 @@ export function tratadorDeErro(
   }
 
   requisicao.log.error({ err: erro }, "falha não tratada");
+
+  // As consultas diretas não passam pela transação, e o banco fora chega aqui
+  // como exceção: é queda, não defeito de programação.
+  if (bancoIndisponivel(erro)) {
+    const indisponivel = new ErroInfraestrutura(BANCO_INDISPONIVEL);
+    void resposta.status(statusDe(indisponivel)).send(corpoDe(indisponivel));
+    return;
+  }
 
   void resposta.status(500).send({
     erro: {

@@ -86,6 +86,12 @@ export function rotasDoPdv(servidor: FastifyInstance, container: Container): voi
               },
         configuracao: { ...apresentarConfiguracao(loja), gravada },
         integracoes: INTEGRACOES,
+        // O segredo do Agente só viaja para quem já entrou, e nunca no treino,
+        // que não usa a fila (ADR-0026).
+        agente:
+          container.modo === "REAL" && container.ambiente.SEGREDO_AGENTE !== ""
+            ? { segredo: container.ambiente.SEGREDO_AGENTE }
+            : undefined,
         // Os códigos para treinar sem leitor, que a ajuda do caixa mostra.
         treinamento:
           container.modo === "TREINAMENTO" ? { exemplos: exemplosDeCodigo() } : undefined,

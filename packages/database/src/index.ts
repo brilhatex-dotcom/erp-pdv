@@ -6,6 +6,7 @@ export { PrismaClient } from "./gerado/index.js";
 export { ALGORITMO_ARGON2ID, HasherArgon2 } from "./HasherArgon2.js";
 
 // ── Unidade de trabalho ─────────────────────────────────────────────────
+export { BANCO_INDISPONIVEL, bancoIndisponivel } from "./bancoIndisponivel.js";
 export {
   montarRepositorios,
   type OpcoesUnitOfWork,
