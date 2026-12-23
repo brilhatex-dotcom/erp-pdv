@@ -194,10 +194,10 @@ fecha do mesmo jeito; o gerente confere depois.
 
 ## 11. Sem conexão com o servidor
 
-> Esta seção vale quando o **Agente Local** está ativo no computador do caixa. Na
-> instalação de hoje ele ainda não vem ligado (`INSTALACAO.md`): sem ele, a tela
-> avisa que não há conexão e a venda **espera o servidor voltar**. Pergunte ao
-> responsável pela loja qual é o caso do seu caixa.
+> Esta seção vale para o caixa que fica **no computador do servidor**. Nos outros,
+> a venda espera o servidor voltar.
+
+**Não feche nem recarregue a tela**: para entrar de novo é preciso o servidor.
 
 Se aparecer **Sem conexão com o servidor** no alto da tela, **continue
 vendendo**: as vendas ficam guardadas no computador do caixa e sobem sozinhas
@@ -205,7 +205,8 @@ quando a rede voltar.
 
 Enquanto isso:
 
-- dá para **passar produto, receber e concluir**;
+- dá para **passar produto, receber e concluir**, inclusive a venda que estava no
+  meio. Se ela tinha desconto, ele sai, e a tela avisa: confira o total;
 - produto de peso entra **pela etiqueta da balança** (o peso digitado não
   entra);
 - desconto, cliente/fiado, guardar venda e devolução **esperam a conexão
@@ -214,7 +215,9 @@ Enquanto isso:
 
 O caixa **não fecha** enquanto houver venda esperando para subir: o dinheiro
 dela está na gaveta, mas ainda não no sistema, e o fechamento acusaria uma falta
-que não existe. Espere a rede voltar. Se o aviso **Sem servidor há horas**
+que não existe. Espere a rede voltar. Se aparecer que uma venda **não entrou no
+sistema**, ela continua guardada: chame o responsável e toque em **Tentar de
+novo**. Se o aviso **Sem servidor há horas**
 aparecer, chame o responsável pela loja.
 
 ## 12. Treinamento

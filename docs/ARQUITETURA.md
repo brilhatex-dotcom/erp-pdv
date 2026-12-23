@@ -22,6 +22,7 @@
 | **1.4** | 17/10/2026 | **ADR-0027**: a V1 entrega a camada local do backup (§10.7) — `pg_dump` de hora em hora e no fechamento de caixa, toda cópia provada por restauração, retenção GFS e restauração pela retaguarda. **PITR e cópia externa automática ficam para depois**: na V1, o RPO é o intervalo da agenda (1 h no padrão), não "próximo de zero". Impacta §1.5 (RNF-07), §10.5 e §10.6. |
 | **1.6** | 18/10/2026 | **ADR-0028**: a loja fala HTTP puro na rede local, e só `localhost` é contexto seguro. O código de navegador deixa de usar `crypto.randomUUID` e afins (o 2º computador **não conseguia entrar**), o cookie `Secure` passa a seguir o protocolo da requisição, e fica registrado que o 2º computador funciona online, sem service worker. Impacta §2.7, §8.2 e §12. |
 | **1.5** | 17/10/2026 | **ADR-0026**: modo treinamento num **segundo banco** (`erp_pdv_treino`), com as mesmas rotas sob `/treino`, token e cookie próprios e loja de demonstração montada sozinha. O treino **não tem contingência**: sem servidor, ele para — a fila do Agente entregaria a venda de treino ao banco da loja. Impacta §2.7 e §12.6. |
+| **1.7** | 23/12/2026 | **ADR-0030**: o instalador ativa o Agente Local como terceiro serviço, com credencial própria entre ele e o servidor. A venda offline entra na hora e em nome de quem a fez, numa transação só; a recusada fica guardada; a queda no meio da venda passa a venda para a estação. Impacta §11.5, §12 e §16. |
 
 ---
 
@@ -1393,6 +1394,8 @@ Precisa estar documentado, porque prometer offline total seria desonesto:
 | Autorização de NFC-e em tempo real | Depende da SEFAZ | Contingência legal (§15.5) |
 | Consulta de estoque em outra estação | Sem rede | Mostra o último saldo conhecido, com marca de desatualizado |
 | Relatórios consolidados | Dados em outra máquina | Relatórios apenas da própria estação |
+| Entrar no caixa com PIN | A sessão é do servidor | A tela já aberta continua; não recarregar |
+| Fiado e desconto | Limite e autorização moram no servidor | O desconto sai da venda com aviso; o fiado espera |
 
 ### 12.6 O treino não tem contingência (ADR-0026)
 
@@ -1409,7 +1412,8 @@ O servidor da loja fala HTTP puro. Só o computador dele abre o sistema por
 não oferece "instalar como aplicativo", não expõe `crypto.randomUUID` e descarta
 cookie `Secure`. Por isso: o código de navegador não usa essas APIs (lint), o
 cookie segue o protocolo, e a estação remota **funciona online** — sem tela
-guardada. A contingência dela depende do Agente Local instalado nela.
+guardada. A contingência dela depende do Agente Local instalado nela, e o
+instalador hoje só o instala no computador do servidor (ADR-0030).
 ---
 
 ## 13. Estratégia de atualização

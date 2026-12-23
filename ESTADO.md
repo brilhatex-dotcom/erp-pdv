@@ -89,9 +89,9 @@ movimentação é o pior de resolver.
 | Cupom ESC/POS e gaveta | ✅ Completo, sem hardware nativo | `packages/printing/src/` |
 | Pré-visualização e impressora virtual | ✅ Conferir o cupom sem impressora | `packages/printing/src/previsualizacao.ts`, `apps/agente/src/ferramentas/` (`pnpm --filter @erp/agente impressora:virtual`) |
 | Catálogo replicado na estação | ✅ `GET /api/catalogo/replica` → arquivo local | `packages/database/src/consultas/` |
-| **Agente Local** | ✅ Serviço HTTP em `127.0.0.1:9787` — impressão, fila offline e catálogo | `apps/agente/` |
+| **Agente Local** | ✅ Serviço HTTP em `127.0.0.1:9787` — impressão, fila offline e catálogo. **O instalador o registra e confere** (ADR-0030); nunca rodou como serviço num Windows | `apps/agente/` |
 | Contrato tela ↔ Agente | ✅ Tipos e cliente HTTP compartilhados | `packages/agente-contrato/` |
-| **Contingência offline do PDV** | ✅ Completa, da fila à tela | `apps/pdv/src/principal/`, `vendaComQueda.ts` |
+| **Contingência offline do PDV** | ✅ Da fila à tela, inclusive com a queda no meio da venda. Provada com os processos de verdade | `apps/pdv/src/vendaComQueda.ts`, `casos-de-uso/vendas/ImportarVendaOffline.ts`, `apps/e2e/testes/servidor-fora.spec.ts` |
 | **Caixa — abertura e fechamento** | ✅ Completo, com contagem às cegas. Sangria e suprimento pela tela do caixa, com liberação do supervisor | `casos-de-uso/caixa/`, `rotas/caixa.ts`, `telas/Abertura.tsx`, `telas/Fechamento.tsx`, `componentes/ModalMovimento.tsx` |
 | **Configuração da loja** | ✅ Segmento, recursos, venda sem estoque, comprovante, balança e logotipo — ponta a ponta | `domain/configuracao/`, `rotas/configuracao.ts`, `telas/Configuracao.tsx` |
 | **Balcão da V1** | ✅ Peso, pagamento misto, troco, desconto autorizado, venda guardada, cancelamento e devolução | `apps/pdv/src/telas/TelaDeVenda.tsx`, `casos-de-uso/vendas/` |
@@ -100,16 +100,16 @@ movimentação é o pior de resolver.
 | **Modo treinamento** | ✅ Segundo banco (`erp_pdv_treino`), as mesmas rotas sob `/treino`, loja de demonstração montada sozinha, "Treinar" na entrada do caixa, recomeçar pelo menu. Sem fila, sem gaveta, token e cookie próprios (ADR-0026) | `casos-de-uso/treinamento/`, `database/src/treinamento/`, `rotas/treinamento.ts`, `apps/pdv/src/modo.tsx` |
 | Conferência dos caixas na retaguarda | ✅ Lista com divergência por sessão | `consultas/sessoesDeCaixa.ts`, `apps/web/src/telas/Caixas.tsx` |
 | **Cenários de aceitação da V1** | ✅ Os 13 cenários do pedido do produto e os 3 exemplos de conferência, pela API contra o PostgreSQL real | `apps/server/src/testes/Aceitacao.test.ts` |
-| **Teste no navegador (E2E)** | ✅ Um dia de caixa no Chromium — os 3 exemplos, peso, fechamento às cegas — e o treino sem rastro na loja. Job próprio no CI | `apps/e2e/`, `pnpm e2e` |
+| **Teste no navegador (E2E)** | ✅ Um dia de caixa no Chromium — os 3 exemplos, peso, fechamento às cegas —, o treino sem rastro na loja e o **servidor morto no meio da venda**, com o Agente de verdade. Job próprio no CI | `apps/e2e/`, `pnpm e2e` |
 | **PWA do PDV** | ✅ Manifesto, ícones e service worker — a tela abre com o servidor da loja fora do ar | `apps/pdv/public/`, `apps/pdv/src/sw/` |
 | **Casca de quiosque** | ✅ Electron opcional, tela cheia, **sem lógica** (ADR-0023) | `apps/quiosque/` |
 | **Financeiro — contas a receber e a pagar** | ✅ Completo, ponta a ponta. O crediário da venda vira título na mesma transação (ADR-0025) | `domain/financeiro/`, `casos-de-uso/financeiro/`, `rotas/financeiro.ts`, `telas/Financeiro.tsx` |
 | **Relatórios — vendas e margem** | ✅ Completo, ponta a ponta. Por dia, forma, operador, categoria e produto, com planilha para o Excel. Já sem as devoluções; margem com custo congelado (ADR-0029) | `consultas/relatorioDe*.ts`, `rotas/relatorios.ts`, `telas/Relatorios.tsx` |
 | **Dia da loja** | ✅ Período de relatório, caixa e vencimento no fuso da loja (`FUSO_HORARIO`, padrão: o da máquina) | `apps/server/src/http/periodo.ts`, `apps/web/src/periodo.ts` |
 | **Servidor entrega as telas** | ✅ PDV na raiz, retaguarda em `/retaguarda`. **É o que faz o service worker registrar** | `apps/server/src/http/estaticos.ts` |
-| **Instalador Windows** | ⚠️ Instalado e reinstalado num Windows em 02/08/2026 (defeitos achados, corrigidos). **O da V1 foi gerado em 22/12/2026 e ainda não foi instalado**, e ele não ativa o Agente Local — ver §2.1.1 | `apps/instalador/`, `.github/workflows/instalador.yml` |
+| **Instalador Windows** | ⚠️ Instalado e reinstalado num Windows em 02/08/2026 (defeitos achados, corrigidos). **O da V1 ainda não foi instalado.** O `0.3.0-teste`, já gerado, não ativa o Agente Local; o próximo ativa — ver §2.1.1 | `apps/instalador/`, `.github/workflows/instalador.yml` |
 
-**3.715 testes passando**, e mais **10 no navegador** (`pnpm e2e`). Todos os portões do `CLAUDE.md` §7 verdes — o de E2E para venda completa e fechamento de caixa; o de emissão fiscal espera o fiscal.
+**3.880 testes passando**, e mais **16 no navegador** (`pnpm e2e`). Todos os portões do `CLAUDE.md` §7 verdes — o de E2E para venda completa e fechamento de caixa; o de emissão fiscal espera o fiscal.
 O grafo de dependências está **sem nenhum órfão**.
 
 Verificação completa em um comando:
@@ -140,6 +140,9 @@ pnpm verify     # format:check + lint + typecheck + arch + test:cov + audit --pr
   replicado. `FilaDeVendas`, `ReplicaCatalogo` e `Sincronizador` **mudaram de
   casa, não foram reescritos**. A casca Electron e a ponte IPC saíram; a tela
   fala HTTP pelo `@erp/agente-contrato`.
+  **"Pronto" era engano até 23/12/2026**: a venda da fila recebia 401 e era
+  descartada, entre outros defeitos que o ADR-0030 lista. Cada peça passava
+  sozinha; ninguém tinha testado as três juntas.
 
 ### 2.1.1 ⬅️ PRÓXIMO — gerar o instalador da V1 e instalá-lo num Windows de teste
 
@@ -222,8 +225,14 @@ O instalador `0.2.0-teste` **não tem o Início** nem as duas correções de 22/
 devolução em dinheiro aparecia como falta na conferência de caixa, e a lista do
 Financeiro escondia contas vencidas atrás das já quitadas. O `0.3.0-teste` tem tudo.
 
-Depois do instalador, o próximo passo recomendado é **ativar o Agente Local na
-instalação**: sem ele, a loja para de vender quando o servidor desliga.
+O `0.3.0-teste` **não ativa o Agente Local**. A partir do próximo build, o
+instalador registra três serviços, e há mais a observar no Windows:
+
+1. `ERP PDV — Agente do caixa` aparece em execução nos Serviços;
+2. com o caixa aberto, parar **só** o `ERP PDV — Servidor`, vender, iniciá-lo de
+   novo: a venda entra sozinha e o fechamento bate;
+3. apontar uma impressora de rede no `config.json` e reinstalar por cima: ela
+   continua lá.
 
 > ✅ **O servidor da loja serve a PWA** (`apps/server/src/http/estaticos.ts`): PDV na
 > raiz, retaguarda em `/retaguarda`, e o service worker registra porque a origem é a
@@ -248,8 +257,8 @@ instalação**: sem ele, a loja para de vender quando o servidor desliga.
 | 13 | Relatórios | ✅ Vendas e margem por período, conferência de caixa e planilha para o Excel. **Faltam** curva ABC, giro de estoque e DRE — ver §2.4 |
 | 14 | **Dashboard** | ✅ Pronto — tela **Início** da retaguarda (`/api/painel`): o dia contra o mesmo dia da semana passada até a mesma hora, o mês, 14 dias em gráfico, caixas abertos e avisos que levam à lista já filtrada |
 | 15 | **Backup** | ✅ Camada local completa (ADR-0027). **Faltam** a cópia externa automática e cifrada e o PITR — decisão de custo pendente |
-| 16 | Instalação | ⚠️ NSIS, PostgreSQL embarcado, dois serviços, firewall e verificação de saúde. Instalado e reinstalado num Windows em 02/08/2026; **a V1 ainda não foi instalada** — ver §2.1.1 |
-| 17 | **Atualização** | ⬜ Com PWA, a tela se atualiza sozinha; falta o Agente Local e o servidor |
+| 16 | Instalação | ⚠️ NSIS, PostgreSQL embarcado, três serviços, firewall e verificação de saúde. Instalado e reinstalado num Windows em 02/08/2026; **a V1 ainda não foi instalada** — ver §2.1.1 |
+| 17 | **Atualização** | ⬜ Com PWA, a tela se atualiza sozinha; falta o Agente Local e o servidor, que se atualizam rodando o instalador por cima |
 | 18 | PWA | ✅ Manifesto, ícones, service worker e instalação na área de trabalho, servidos pelo servidor da loja |
 | 19 | **Impressão comum** | ⬜ Impressora de folha A4, para relatórios e pedidos |
 | 20 | **Impressoras térmicas por marca** | ⚠️ ESC/POS genérico pronto no Agente; faltam Bematech, Elgin, Epson e Daruma |
@@ -264,11 +273,8 @@ não para uma loja operar legalmente.** Quem vender o produto precisa saber diss
 
 ### 2.4 Dívidas conhecidas, pequenas e nomeadas
 
-- **Venda offline entra no dia em que sincronizou, não no dia em que foi feita.**
-  A estação manda `registradaEm`, a rota valida e **ignora**: a venda recebe a hora
-  do servidor. Só aparece quando a loja sincroniza depois da meia-noite, e aí o
-  relatório dos dois dias sai errado. Corrigir exige decidir até onde confiar no
-  relógio da estação (`ARQUITETURA.md` §11.5) — é ADR.
+- ~~Venda offline entra no dia em que sincronizou~~ ✅ **Resolvido** (ADR-0030): entra na
+  hora em que foi feita, nunca no futuro.
 - **Crediário vendido depois das 21h vence um dia depois.** O vencimento soma dias
   ao instante em UTC. Erra a favor do cliente, e corrigir passa por levar o fuso
   até `planoDeParcelas`, no domínio.
@@ -291,12 +297,9 @@ não para uma loja operar legalmente.** Quem vender o produto precisa saber diss
   não são varridas na migração. **Gatilho:** um `VALIDATE CONSTRAINT` numa
   migração futura, depois de conferir que nenhuma linha antiga aponta para
   usuário inexistente.
-- **A restauração de cópia espera os caixas fecharem.** Venda que o Agente envia
-  e o servidor recusa sai da fila da estação (fica no log e no arquivo da fila).
-  Restaurar com caixa aberto depois da cópia faria isso com as vendas guardadas
-  durante a troca; por isso há trava, e a saída "mesmo assim" (ADR-0027).
-  **Gatilho:** se o Agente passar a guardar as recusadas para reenvio, a trava
-  pode virar aviso.
+- **A restauração de cópia espera os caixas fecharem** (ADR-0027). O motivo original —
+  a venda recusada saía da fila — não existe mais: a recusada fica guardada e a tela
+  oferece "Tentar de novo" (ADR-0030). A trava pode virar aviso, e ainda não virou.
 - **Reabertura de caixa não existe.** A permissão `caixa:reabrir` está definida e
   não é usada por nada. Não foi implementada de propósito: reabrir invertendo o
   status é o `UPDATE` que o princípio 5 proíbe. Se o negócio precisar, o caminho é
@@ -314,22 +317,19 @@ não para uma loja operar legalmente.** Quem vender o produto precisa saber diss
   workflow — nada no produto muda.
 - **O modo "somente estação de caixa" não existe.** O instalador instala tudo.
   A estação precisaria só do Agente Local (ADR-0023).
-- **O Agente Local não é ativado pelo instalador.** O workflow copia `agente/`
-  para a carga, mas o NSIS não registra serviço nem o inicia — e a tela ainda o
-  autentica com um segredo provisório (`apps/pdv/src/balcao.ts`), porque a rota
-  que entregaria o segredo da instalação à PWA não existe. Efeito hoje:
-  comprovante pelo navegador, gaveta sem abertura automática, nenhuma venda sem
-  servidor. **Próximo passo da contingência**; só se valida num Windows, e o NSIS
-  já mordeu três vezes quem o alterou sem rodar (ver §3).
+- **O 2º computador não tem Agente.** O instalador põe servidor e Agente na mesma
+  máquina: cobre a queda do programa, não a da máquina. Depende do modo "somente
+  estação", acima. É o próximo passo da contingência.
+- **A impressora se aponta à mão**, no `config.json` do Agente (`INSTALACAO.md`). Uma
+  tela para isso evitaria o chamado.
 - **O 2º computador funciona online, sem tela guardada** (ADR-0028): HTTP puro não
   é contexto seguro. HTTPS na rede da loja foi adiado por custo de suporte; a
   casca de quiosque pode marcar a origem como confiável.
 - **O ícone do PWA é provisório.** Gerado por `apps/pdv/scripts/gerar-icones.mjs`,
   um cupom estilizado sem tipografia. Serve para a instalabilidade; a marca do
   produto substitui os três PNG sem tocar em código.
-- **O segredo do Agente vem de `VITE_SEGREDO_AGENTE` no build da PWA.** É
-  provisório e está marcado como tal em `balcao.ts`: o certo é o servidor da loja
-  entregá-lo junto com a sessão, para não viajar dentro de um bundle público.
+- ~~O segredo do Agente vem no build da PWA~~ ✅ **Resolvido** (ADR-0030): o servidor o
+  entrega depois do login.
 - ~~Cancelar a venda não cancela os títulos dela~~ ✅ **Resolvido**:
   `CancelarVenda` alcança
   `titulos.porDocumento(vendaId)` na mesma transação.
@@ -429,6 +429,7 @@ Cada item abaixo custou tempo real. Estão aqui para não custar duas vezes.
 | **Log do CI soterrado** | A suíte que falhou não aparece no log | O MCP do GitHub devolve só as últimas 5.000 linhas, e o servidor imprimia cada consulta do Prisma no teste. Consulta registrada só com `NODE_ENV=development` |
 | **`inject` dispara o `onReady`** | Relógio de fundo ligando no meio da suíte | Gancho de `onReady` roda em todo teste com `inject`. Relógio de fundo leva `unref()` e para no `onClose` |
 | **Proteção que outra camada esconde** | Teste de isolamento verde mesmo sem a proteção | O teste "o token do treino não abre a loja" passava **com o emissor igual nos dois modos**: a rota consultada procurava o usuário, que não existe no outro banco. Rotas que só exigem token (`/api/caixa/aberto`) ficariam abertas ao PIN público do treino. **Prove cada trava com uma mutação**: tire-a e veja o teste cair |
+| **Peças testadas sozinhas, com o par simulado** | "Pronta e testada", e a venda offline se perdia | Fila, sincronizador, rota e tela tinham cobertura alta, cada um contra um dublê que concordava com ele. O que atravessa processos só conta como pronto com teste que atravessa processos (`servidor-fora.spec.ts`, ADR-0030) |
 | **Contingência atravessando o modo** | Venda de treino entregue ao banco da loja | No treino, a queda do servidor levava a venda para a fila do Agente — que a entrega ao servidor **de verdade**. Todo caminho que grava fora do servidor (fila, `localStorage`, gaveta) pergunta o modo antes (ADR-0026) |
 | **Testar só no servidor prova só o servidor** | Instalação testada cinco vezes, e o 2º computador **não entrava**: "Sem conexão com o servidor" com o servidor de pé; depois, sessão derrubada a cada 15 min | `localhost` é contexto seguro; `http://NOME:3000` não é. Lá faltam `crypto.randomUUID`, service worker, e o cookie `Secure` é descartado. Código de navegador não usa essas APIs (o lint reprova), `Secure` segue o protocolo, e o E2E abre o sistema **pelo IP da máquina** (ADR-0028). Teste novo de tela ou instalação passa também pela segunda origem |
 | **Prefixo novo de API fora das listas** | Resposta de API guardada no cache da PWA; HTML no lugar de JSON | `NUNCA_CACHEIA` (service worker) e `NAO_SAO_TELA` (servidor) só conheciam `/api/`. Prefixo novo de API — como `/treino/` — entra **nas duas** |
