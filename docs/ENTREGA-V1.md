@@ -103,7 +103,7 @@ completa (23/12/2026):
 |---|---|---|
 | Domínio | 1.331 | As regras, isoladas: dinheiro, peso, troco, desconto, estoque, caixa, permissões |
 | Casos de uso | 567 | Os fluxos, com dublês: venda, devolução, cópia, treino |
-| Banco (PostgreSQL de verdade) | 283 | Gatilhos de imutabilidade, índices únicos, reversão de migração, `pg_dump`/`pg_restore` |
+| Banco (PostgreSQL de verdade) | 285 | Gatilhos de imutabilidade, índices únicos, reversão de migração, `pg_dump`/`pg_restore` |
 | Servidor (HTTP + PostgreSQL) | 495 + 23 | As rotas que a tela chama; os **23 cenários de aceitação** abaixo |
 | PDV (tela) | 340 | Cada tecla, janela e mensagem, contra um servidor falso com estado |
 | Retaguarda, Agente, instalador e demais | 841 | — |

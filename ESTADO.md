@@ -109,7 +109,7 @@ movimentação é o pior de resolver.
 | **Servidor entrega as telas** | ✅ PDV na raiz, retaguarda em `/retaguarda`. **É o que faz o service worker registrar** | `apps/server/src/http/estaticos.ts` |
 | **Instalador Windows** | ⚠️ Instalado e reinstalado num Windows em 02/08/2026 (defeitos achados, corrigidos). **O da V1 ainda não foi instalado.** O `0.3.0-teste`, já gerado, não ativa o Agente Local; o próximo ativa — ver §2.1.1 | `apps/instalador/`, `.github/workflows/instalador.yml` |
 
-**3.880 testes passando**, e mais **16 no navegador** (`pnpm e2e`). Todos os portões do `CLAUDE.md` §7 verdes — o de E2E para venda completa e fechamento de caixa; o de emissão fiscal espera o fiscal.
+**3.882 testes passando**, e mais **16 no navegador** (`pnpm e2e`). Todos os portões do `CLAUDE.md` §7 verdes — o de E2E para venda completa e fechamento de caixa; o de emissão fiscal espera o fiscal.
 O grafo de dependências está **sem nenhum órfão**.
 
 Verificação completa em um comando:

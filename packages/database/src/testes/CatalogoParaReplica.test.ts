@@ -3,6 +3,7 @@ import {
   Dinheiro,
   Identificador,
   Produto,
+  ReferenciaProduto,
   type TipoProduto,
 } from "@erp/domain";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -52,6 +53,7 @@ async function cadastrar(dados: {
   readonly preco: string;
   readonly custo?: string;
   readonly codigoBarras?: string;
+  readonly referencia?: string;
   readonly tipo?: TipoProduto;
   readonly ativo?: boolean;
 }): Promise<void> {
@@ -67,6 +69,11 @@ async function cadastrar(dados: {
     ...(dados.codigoBarras === undefined
       ? {}
       : { codigoBarras: CodigoBarras.criar(dados.codigoBarras).unwrap() }),
+    ...(dados.referencia === undefined
+      ? {}
+      : {
+          referencias: [ReferenciaProduto.criar("FABRICANTE", dados.referencia).unwrap()],
+        }),
   }).unwrap();
 
   if (dados.ativo === false) produto.desativar(AGORA);
@@ -99,6 +106,21 @@ describe("catalogoParaReplica", () => {
         ativo: true,
       },
     ]);
+  });
+
+  it("🔑 a peça sai com o código do fabricante, já sem pontuação", async () => {
+    // Autopeça se vende pelo número escrito num papel. Sem ele na réplica, a loja
+    // de peças pararia com o servidor fora, mesmo com a fila funcionando.
+    await cadastrar({
+      sku: "FILTRO",
+      descricaoPdv: "FILTRO DE OLEO",
+      preco: "35,00",
+      referencia: "PSL-560/1",
+    });
+
+    const catalogo = await catalogoParaReplica(prisma, AGORA);
+
+    expect(catalogo.produtos[0]?.referencias).toEqual(["psl5601"]);
   });
 
   it("🔑 o custo nunca sai da loja", async () => {
