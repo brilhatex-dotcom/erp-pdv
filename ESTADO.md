@@ -107,7 +107,7 @@ movimentação é o pior de resolver.
 | **Relatórios — vendas e margem** | ✅ Completo, ponta a ponta. Por dia, forma, operador, categoria e produto, com planilha para o Excel. Já sem as devoluções; margem com custo congelado (ADR-0029) | `consultas/relatorioDe*.ts`, `rotas/relatorios.ts`, `telas/Relatorios.tsx` |
 | **Dia da loja** | ✅ Período de relatório, caixa e vencimento no fuso da loja (`FUSO_HORARIO`, padrão: o da máquina) | `apps/server/src/http/periodo.ts`, `apps/web/src/periodo.ts` |
 | **Servidor entrega as telas** | ✅ PDV na raiz, retaguarda em `/retaguarda`. **É o que faz o service worker registrar** | `apps/server/src/http/estaticos.ts` |
-| **Instalador Windows** | ⚠️ Instalado e reinstalado num Windows em 02/08/2026 (defeitos achados, corrigidos). **O da V1 ainda não foi instalado.** O `0.3.0-teste`, já gerado, não ativa o Agente Local; o próximo ativa — ver §2.1.1 | `apps/instalador/`, `.github/workflows/instalador.yml` |
+| **Instalador Windows** | ⚠️ Instalado e reinstalado num Windows em 02/08/2026 (defeitos achados, corrigidos). **O da V1 ainda não foi instalado.** O `0.4.0-teste` (23/12/2026) é o primeiro que ativa o Agente Local — ver §2.1.1 | `apps/instalador/`, `.github/workflows/instalador.yml` |
 
 **3.882 testes passando**, e mais **16 no navegador** (`pnpm e2e`). Todos os portões do `CLAUDE.md` §7 verdes — o de E2E para venda completa e fechamento de caixa; o de emissão fiscal espera o fiscal.
 O grafo de dependências está **sem nenhum órfão**.
@@ -173,7 +173,7 @@ duplicada a cada reinstalação; e as portas nunca eram conferidas, apesar de
 | Montagem do conteúdo no runner Windows | ✅ **Executada** |
 | Servidor subindo pela carga do instalador | ✅ **Executado** — PDV, `sw.js`, manifesto e retaguarda respondendo 200, lendo o `.env` gerado, contra Postgres real |
 | Script NSIS | ✅ **Compila** — run 30746227226 |
-| Executável gerado | ✅ `erp-pdv-0.3.0-teste-instalador.exe`, **78,1 MB** (de 459,7 MB de carga) — run 51341929248, de `60c765b`, com a V1, os Relatórios e o Início |
+| Executável gerado | ✅ `erp-pdv-0.4.0-teste-instalador.exe`, **78,2 MB** (de 466,2 MB de carga) — run 51354144890, de `d095102`, com a V1, os Relatórios, o Início e o Agente Local. O workflow ligou o Agente a partir da carga, no Windows do runner, e ele respondeu |
 | Sequência completa ensaiada no Linux | ✅ `preparar` → `conferir` → `initdb` → `criar-banco` → `migrar` → `verificar`, com Postgres real, 27 tabelas, primeiro acesso e reinstalação por cima preservando os segredos |
 | Instalação numa máquina Windows | ✅ **Feita em 02/08/2026** (sete correções vindas dessas instalações, ver abaixo): falhou no `initdb`, depois no serviço, e a primeira instalação que chegou ao fim (`a28420a`) subiu o serviço e abriu o PDV. Reinstalação por cima também testada. O último build verde foi o run #10 (`fb755e0`). ⚠️ **Nada disso inclui a V1**: balcão completo, cópias de segurança, treino e as correções de 18/10 nunca foram instalados |
 
@@ -184,7 +184,7 @@ manualmente ou em tag `v*`**, para não gastar minuto de runner Windows a cada
 commit.
 
 > 🔴 **Não use nenhum `.exe` de agosto.** Nenhum tem a V1, e o do run 30746227226 abre
-> a retaguarda **em branco**. Use o `0.3.0-teste`.
+> a retaguarda **em branco**. Use o `0.4.0-teste`.
 
 **O que as instalações reais de 02/08/2026 acharam** (cada item virou um commit,
 todos já na `main`):
@@ -204,8 +204,8 @@ origem** — o 2º computador, por `http://NOME:3000` — foi achado em 18/10/20
 
 **O próximo passo é:**
 
-1. ~~gerar o instalador da `main`~~ ✅ feito em 23/12/2026 (`0.3.0-teste`). Baixar o
-   artefato `instalador-windows` do run 51341929248 — **expira em 22/01/2027**; depois
+1. ~~gerar o instalador~~ ✅ feito em 23/12/2026 (`0.4.0-teste`). Baixar o
+   artefato `instalador-windows` do run 51354144890 — **expira em 22/01/2027**; depois
    disso, Actions → **Instalador Windows** → *Run workflow* em `main`;
 2. instalar num Windows **de teste**, não numa loja;
 3. seguir `docs/operacao/PRIMEIROS-PASSOS.md` e, depois, o roteiro de usabilidade.
@@ -225,8 +225,8 @@ O instalador `0.2.0-teste` **não tem o Início** nem as duas correções de 22/
 devolução em dinheiro aparecia como falta na conferência de caixa, e a lista do
 Financeiro escondia contas vencidas atrás das já quitadas. O `0.3.0-teste` tem tudo.
 
-O `0.3.0-teste` **não ativa o Agente Local**. A partir do próximo build, o
-instalador registra três serviços, e há mais a observar no Windows:
+O `0.3.0-teste` **não ativa o Agente Local**; o `0.4.0-teste` registra três
+serviços, e há mais a observar no Windows:
 
 1. `ERP PDV — Agente do caixa` aparece em execução nos Serviços;
 2. com o caixa aberto, parar **só** o `ERP PDV — Servidor`, vender, iniciá-lo de
