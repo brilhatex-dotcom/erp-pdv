@@ -70,11 +70,17 @@ incêndio ou disco queimado**. Para isso, uma cópia precisa estar fora da loja.
 
 Uma vez por semana, pelo menos:
 
-1. Abra a pasta das cópias — o caminho aparece no pé da tela de cópias. Numa
+1. Entre no Windows com a **conta de administrador** do computador do servidor.
+2. Abra a pasta das cópias — o caminho aparece no pé da tela de cópias. Numa
    instalação padrão: `C:\ProgramData\ERP PDV\backup`.
-2. Copie **os dois arquivos** da cópia mais recente — o `.dump` e o `.json` de
+   O Windows avisa que você não tem permissão: clique em **Continuar**.
+3. Copie **os dois arquivos** da cópia mais recente — o `.dump` e o `.json` de
    mesmo nome — para um pendrive.
-3. Guarde o pendrive **fora da loja**.
+4. Guarde o pendrive **fora da loja**.
+
+> A pasta só abre para administradores porque cada cópia tem a loja inteira
+> (ADR-0033). **Não clique em Continuar na conta usada no caixa**: o Windows
+> guardaria a permissão, e a pasta ficaria aberta para sempre naquela conta.
 
 > ⚠️ **O pendrive leva os dados da loja inteira**, inclusive os dos clientes.
 > Guarde-o como se guarda a chave da loja. A cópia em nuvem, cifrada, ainda não
@@ -150,7 +156,8 @@ solto na pasta não vira "cópia conferida" sem ter passado pela conferência.
 
 1. Instale o sistema na máquina nova, na **mesma versão** da cópia (ver
    `INSTALACAO.md`).
-2. Copie o `.dump` e o `.json` do pendrive para a pasta das cópias.
+2. Como administrador do Windows, copie o `.dump` e o `.json` do pendrive para a
+   pasta das cópias.
 3. Entre na retaguarda como administrador e restaure pela tela. Na instalação
    nova não há caixa aberto, e a cópia aparece na lista.
 
@@ -164,7 +171,8 @@ net stop ERPPDVServidor
 
 cd "C:\Program Files\ERP PDV\postgres\bin"
 rem A senha está no DATABASE_URL do servidor\.env, entre "erp:" e "@localhost".
-rem Só administrador lê esse arquivo: abra o Prompt e o editor como administrador.
+rem Só administrador lê esse arquivo e a pasta das cópias: abra o Prompt e o
+rem editor como administrador.
 set PGPASSWORD=<senha do banco>
 
 pg_restore --clean --if-exists --no-owner --no-privileges --exit-on-error ^
