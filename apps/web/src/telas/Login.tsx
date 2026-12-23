@@ -1,4 +1,4 @@
-import { Botao, CampoTexto } from "@erp/ui";
+import { Botao, CampoTexto, somenteDigitos } from "@erp/ui";
 import { type SyntheticEvent, type ReactNode, useRef, useState } from "react";
 
 import { mensagemDe } from "@erp/cliente-api";
@@ -73,7 +73,9 @@ export function Login(): ReactNode {
           autoFocus
           value={matricula}
           onChange={(evento) => {
-            setMatricula(evento.target.value);
+            // Também recusa o e-mail que o navegador guardou de outro sistema
+            // aberto antes neste endereço, como em `localhost`.
+            setMatricula(somenteDigitos(evento.target.value));
           }}
         />
 

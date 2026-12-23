@@ -109,7 +109,7 @@ movimentação é o pior de resolver.
 | **Servidor entrega as telas** | ✅ PDV na raiz, retaguarda em `/retaguarda`. **É o que faz o service worker registrar** | `apps/server/src/http/estaticos.ts` |
 | **Instalador Windows** | ⚠️ Instalado e reinstalado num Windows em 02/08/2026 (defeitos achados, corrigidos). A V1 foi instalada pela primeira vez em 23/12/2026 (`0.4.0-teste`): o caixa e o treino abrem; falta o roteiro completo — ver §2.1.1 | `apps/instalador/`, `.github/workflows/instalador.yml` |
 
-**3.892 testes passando**, e mais **16 no navegador** (`pnpm e2e`). Todos os portões do `CLAUDE.md` §7 verdes — o de E2E para venda completa e fechamento de caixa; o de emissão fiscal espera o fiscal.
+**3.893 testes passando**, e mais **16 no navegador** (`pnpm e2e`). Todos os portões do `CLAUDE.md` §7 verdes — o de E2E para venda completa e fechamento de caixa; o de emissão fiscal espera o fiscal.
 O grafo de dependências está **sem nenhum órfão**.
 
 Verificação completa em um comando:
@@ -211,11 +211,11 @@ origem** — o 2º computador, por `http://NOME:3000` — foi achado em 18/10/20
 3. seguir `docs/operacao/PRIMEIROS-PASSOS.md` e, depois, o roteiro de usabilidade.
 
 **O que a instalação de 23/12/2026 achou** — corrigido depois do `0.4.0-teste`,
-que ainda tem os três:
+que ainda tem os três (a retaguarda, depois do `0.4.1-teste`):
 
 | Achado | Correção |
 |---|---|
-| O Chrome preencheu a entrada do caixa com o acesso de outro sistema aberto antes em `localhost` | `CampoPin`: o PIN saiu do gerenciador de senhas; matrícula e PIN só aceitam números. Provado num Chromium com senha guardada: o campo antigo era preenchido, o novo não |
+| O Chrome preencheu a entrada do caixa com o acesso de outro sistema aberto antes em `localhost` | `CampoPin`: o PIN saiu do gerenciador de senhas; matrícula (caixa e retaguarda) e PIN só aceitam números. Provado num Chromium com senha guardada: o campo antigo era preenchido, o novo não |
 | O atalho abre o caixa, e nada dizia onde criar o primeiro acesso | A entrada avisa que ninguém está cadastrado e leva à retaguarda |
 | Produto sem foto mostrava "▢" e parecia figura quebrada | Aparece o desenho da categoria |
 
