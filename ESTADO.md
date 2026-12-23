@@ -170,7 +170,7 @@ duplicada a cada reinstalação; e as portas nunca eram conferidas, apesar de
 | Montagem do conteúdo no runner Windows | ✅ **Executada** |
 | Servidor subindo pela carga do instalador | ✅ **Executado** — PDV, `sw.js`, manifesto e retaguarda respondendo 200, lendo o `.env` gerado, contra Postgres real |
 | Script NSIS | ✅ **Compila** — run 30746227226 |
-| Executável gerado | ✅ `erp-pdv-0.2.0-teste-instalador.exe`, **78,1 MB** (de 459,6 MB de carga) — run 51089490348, de `94f5145`, o primeiro com a V1 e os Relatórios |
+| Executável gerado | ✅ `erp-pdv-0.3.0-teste-instalador.exe`, **78,1 MB** (de 459,7 MB de carga) — run 51341929248, de `60c765b`, com a V1, os Relatórios e o Início |
 | Sequência completa ensaiada no Linux | ✅ `preparar` → `conferir` → `initdb` → `criar-banco` → `migrar` → `verificar`, com Postgres real, 27 tabelas, primeiro acesso e reinstalação por cima preservando os segredos |
 | Instalação numa máquina Windows | ✅ **Feita em 02/08/2026** (sete correções vindas dessas instalações, ver abaixo): falhou no `initdb`, depois no serviço, e a primeira instalação que chegou ao fim (`a28420a`) subiu o serviço e abriu o PDV. Reinstalação por cima também testada. O último build verde foi o run #10 (`fb755e0`). ⚠️ **Nada disso inclui a V1**: balcão completo, cópias de segurança, treino e as correções de 18/10 nunca foram instalados |
 
@@ -181,7 +181,7 @@ manualmente ou em tag `v*`**, para não gastar minuto de runner Windows a cada
 commit.
 
 > 🔴 **Não use nenhum `.exe` de agosto.** Nenhum tem a V1, e o do run 30746227226 abre
-> a retaguarda **em branco**. O primeiro que serve é o `0.2.0-teste`.
+> a retaguarda **em branco**. Use o `0.3.0-teste`.
 
 **O que as instalações reais de 02/08/2026 acharam** (cada item virou um commit,
 todos já na `main`):
@@ -201,8 +201,8 @@ origem** — o 2º computador, por `http://NOME:3000` — foi achado em 18/10/20
 
 **O próximo passo é:**
 
-1. ~~gerar o instalador da `main`~~ ✅ feito em 22/12/2026 (`0.2.0-teste`). Baixar o
-   artefato `instalador-windows` do run 51089490348 — **expira em 21/01/2027**; depois
+1. ~~gerar o instalador da `main`~~ ✅ feito em 23/12/2026 (`0.3.0-teste`). Baixar o
+   artefato `instalador-windows` do run 51341929248 — **expira em 22/01/2027**; depois
    disso, Actions → **Instalador Windows** → *Run workflow* em `main`;
 2. instalar num Windows **de teste**, não numa loja;
 3. seguir `docs/operacao/PRIMEIROS-PASSOS.md` e, depois, o roteiro de usabilidade.
@@ -220,7 +220,7 @@ origem** — o 2º computador, por `http://NOME:3000` — foi achado em 18/10/20
 
 O instalador `0.2.0-teste` **não tem o Início** nem as duas correções de 22/12/2026:
 devolução em dinheiro aparecia como falta na conferência de caixa, e a lista do
-Financeiro escondia contas vencidas atrás das já quitadas. Gere outro depois do merge.
+Financeiro escondia contas vencidas atrás das já quitadas. O `0.3.0-teste` tem tudo.
 
 Depois do instalador, o próximo passo recomendado é **ativar o Agente Local na
 instalação**: sem ele, a loja para de vender quando o servidor desliga.
