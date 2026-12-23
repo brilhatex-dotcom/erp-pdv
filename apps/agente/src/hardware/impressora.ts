@@ -29,7 +29,10 @@ import { connect } from "node:net";
  */
 
 export type ResultadoImpressao =
-  { readonly tipo: "IMPRESSO" } | { readonly tipo: "FALHOU"; readonly motivo: string };
+  | { readonly tipo: "IMPRESSO" }
+  | { readonly tipo: "FALHOU"; readonly motivo: string }
+  /** Não há impressora nesta estação: quem pediu imprime por outro caminho. */
+  | { readonly tipo: "SEM_IMPRESSORA" };
 
 export interface Impressora {
   imprimir(bytes: Uint8Array): Promise<ResultadoImpressao>;
@@ -162,11 +165,14 @@ export function impressoraDeArquivo(caminho: string): Impressora {
  * existe gente assim entre os segmentos-alvo. Sem ela, a ausência de impressora
  * viraria erro em toda venda, e o operador aprenderia a ignorar mensagem de
  * erro — que é como um erro de verdade passa despercebido.
+ *
+ * Ela **diz** que não existe, em vez de fingir que imprimiu: é o que faz a tela
+ * imprimir pelo navegador, na impressora comum que a loja já tem.
  */
 export function impressoraNula(): Impressora {
   return {
     imprimir() {
-      return Promise.resolve(IMPRESSO);
+      return Promise.resolve({ tipo: "SEM_IMPRESSORA" });
     },
   };
 }

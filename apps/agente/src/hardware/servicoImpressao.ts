@@ -21,6 +21,7 @@ import type { Impressora, ResultadoImpressao } from "./impressora.js";
 
 export type Aviso =
   | { readonly tipo: "IMPRESSO" }
+  | { readonly tipo: "SEM_IMPRESSORA" }
   | { readonly tipo: "NAO_IMPRESSO"; readonly mensagem: string };
 
 export interface DadosImpressaoCupom {
@@ -73,7 +74,7 @@ export class ServicoImpressao {
       };
     }
 
-    if (resultado.tipo === "IMPRESSO") return { tipo: "IMPRESSO" };
+    if (resultado.tipo !== "FALHOU") return resultado;
 
     // O detalhe técnico vai para o log — é o que permite diagnosticar sem ir à
     // loja. Para o operador vai a frase que ele consegue agir sobre.

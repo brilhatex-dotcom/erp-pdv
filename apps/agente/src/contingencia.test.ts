@@ -1,4 +1,11 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -52,7 +59,12 @@ describe("catálogo replicado", () => {
       }),
     );
 
-    const contingencia = montarContingencia({ pasta, api: "http://loja", buscar });
+    const contingencia = montarContingencia({
+      pasta,
+      api: "http://loja",
+      credencial: "c",
+      buscar,
+    });
 
     await expect(contingencia.atualizarCatalogo()).resolves.toBe(true);
     expect(contingencia.replica.porCodigo("789")?.descricaoPdv).toBe("CAFE");
@@ -72,6 +84,7 @@ describe("catálogo replicado", () => {
     const contingencia = montarContingencia({
       pasta,
       api: "http://loja",
+      credencial: "c",
       buscar,
       registrar,
     });
@@ -102,7 +115,12 @@ describe("catálogo replicado", () => {
     );
 
     const buscar = vi.fn().mockResolvedValue(resposta({ produtos: "não é lista" }));
-    const contingencia = montarContingencia({ pasta, api: "http://loja", buscar });
+    const contingencia = montarContingencia({
+      pasta,
+      api: "http://loja",
+      credencial: "c",
+      buscar,
+    });
 
     await expect(contingencia.atualizarCatalogo()).resolves.toBe(false);
     expect(contingencia.replica.porCodigo("111")?.sku).toBe("ANTIGO");
@@ -110,7 +128,12 @@ describe("catálogo replicado", () => {
 
   it("servidor que recusa não vira réplica vazia", async () => {
     const buscar = vi.fn().mockResolvedValue(resposta({}, 401));
-    const contingencia = montarContingencia({ pasta, api: "http://loja", buscar });
+    const contingencia = montarContingencia({
+      pasta,
+      api: "http://loja",
+      credencial: "c",
+      buscar,
+    });
 
     await expect(contingencia.atualizarCatalogo()).resolves.toBe(false);
   });
@@ -121,6 +144,7 @@ describe("envio das vendas da fila", () => {
     const contingencia = montarContingencia({
       pasta,
       api: "http://loja",
+      credencial: "c",
       buscar,
       novoId: () => "venda-1",
     });
@@ -171,10 +195,9 @@ describe("envio das vendas da fila", () => {
     expect(contingencia.fila.quantidadePendente()).toBe(1);
   });
 
-  it("🔑 5xx espera; 4xx desiste", async () => {
-    // Insistir num 400 é tentar para sempre o que nunca vai passar, e a fila
-    // nunca esvazia. Desistir de um 503 perde uma venda que só precisava de
-    // mais um minuto.
+  it("🔑 5xx espera; recusa explicada para de tentar sozinha", async () => {
+    // Insistir numa recusa é tentar para sempre o que não vai passar. Desistir
+    // de um 503 tiraria do envio uma venda que só precisava de mais um minuto.
     const comCincoXX = comFila(
       vi.fn().mockResolvedValue(resposta({}, 503)) as typeof fetch,
     );
@@ -185,12 +208,76 @@ describe("envio das vendas da fila", () => {
     pasta = mkdtempSync(join(tmpdir(), "contingencia-"));
 
     const comQuatroXX = comFila(
-      vi.fn().mockResolvedValue(resposta({}, 422)) as typeof fetch,
+      vi
+        .fn()
+        .mockResolvedValue(
+          resposta({ erro: { codigo: "PRODUTO_X", mensagem: "Produto sumiu." } }, 422),
+        ) as typeof fetch,
     );
     const resumo = await comQuatroXX.sincronizar();
 
     expect(resumo.recusadas).toBe(1);
     expect(comQuatroXX.fila.quantidadePendente()).toBe(0);
+    expect(comQuatroXX.estado()).toMatchObject({
+      recusadas: 1,
+      motivoDaRecusa: "Produto sumiu.",
+    });
+  });
+
+  it.each([
+    [401, { erro: { codigo: "AGENTE_NAO_RECONHECIDO", mensagem: "x" } }, true],
+    [429, {}, true],
+    [409, { erro: { codigo: "BANCO_INDISPONIVEL", mensagem: "x" } }, true],
+    [422, { erro: { codigo: "CAIXA_FECHADO", mensagem: "x" } }, false],
+    [404, { erro: { codigo: "NAO_ENCONTRADO", mensagem: "x" } }, false],
+    [404, {}, false],
+    [409, { erro: { codigo: "CONFLITO", mensagem: "x" } }, false],
+    [500, {}, false],
+  ])(
+    "🔑 %i com %j não é defeito da venda: ela continua na fila",
+    async (status, corpo, interrompida) => {
+      const contingencia = comFila(
+        vi.fn().mockResolvedValue(resposta(corpo, status)) as typeof fetch,
+      );
+
+      expect(await contingencia.sincronizar()).toEqual({
+        enviadas: 0,
+        recusadas: 0,
+        interrompida,
+      });
+      expect(contingencia.fila.quantidadePendente()).toBe(1);
+    },
+  );
+
+  it("🔑 vai com a credencial da instalação, o operador e a hora da venda", async () => {
+    // Era o que faltava: sem se apresentar, toda venda voltava recusada e saía
+    // da fila.
+    const buscar = vi.fn().mockResolvedValue(resposta({}, 201));
+    await comFila(buscar as typeof fetch).sincronizar();
+
+    const [url, opcoes] = buscar.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("http://loja/api/sincronizacao/vendas");
+    expect(opcoes.headers).toMatchObject({ authorization: "Agente c" });
+    expect(JSON.parse(opcoes.body as string)).toEqual({
+      chave: "venda-1",
+      estacaoId: "estacao-1",
+      operadorId: "operador-1",
+      registradaEm: "2026-08-01T12:00:00.000Z",
+      itens: [{ codigo: "789" }],
+      pagamentos: [{ forma: "DINHEIRO", valor: "1990" }],
+    });
+  });
+
+  it("resposta sem corpo legível, mas aceita, é aceita", async () => {
+    const contingencia = comFila(
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 201,
+        json: () => Promise.reject(new SyntaxError("vazio")),
+      }) as typeof fetch,
+    );
+
+    expect((await contingencia.sincronizar()).enviadas).toBe(1);
   });
 
   it("🔑 conectado também conta a fila, antes da primeira tentativa", async () => {
@@ -202,15 +289,48 @@ describe("envio das vendas da fila", () => {
       vi.fn().mockRejectedValue(new TypeError("sem rede")) as typeof fetch,
     );
 
-    expect(contingencia.estado()).toEqual({ tipo: "CONECTADO", pendentes: 1 });
+    expect(contingencia.estado()).toMatchObject({ tipo: "CONECTADO", pendentes: 1 });
 
     await contingencia.sincronizar();
 
-    expect(contingencia.estado()).toEqual({ tipo: "OFFLINE", pendentes: 1 });
+    expect(contingencia.estado()).toMatchObject({ tipo: "OFFLINE", pendentes: 1 });
   });
 });
 
 describe("a montagem entrega a venda offline inteira", () => {
+  it("🔑 cria a pasta de dados: sem ela, a primeira venda não teria onde ficar", () => {
+    const nova = join(pasta, "dados", "agente");
+    const contingencia = montarContingencia({
+      pasta: nova,
+      api: "http://loja",
+      credencial: "c",
+      buscar: vi.fn(),
+    });
+
+    expect(contingencia.fila.compactar()).toBe(0);
+    expect(contingencia.fila.quantidadePendente()).toBe(0);
+    expect(existsSync(nova)).toBe(true);
+  });
+
+  it("assume a venda do servidor pelo catálogo da estação", () => {
+    const contingencia = montarContingencia({
+      pasta,
+      api: "http://loja",
+      credencial: "c",
+      buscar: vi.fn(),
+    });
+
+    expect(
+      contingencia.assumir({
+        estacaoId: "e",
+        operadorId: "o",
+        continuaDe: "v",
+        itens: [{ produtoId: "1", quantidade: { milesimos: "1000", unidade: "UN" } }],
+        pagamentos: [],
+      }).tipo,
+    ).toBe("ERRO");
+  });
+
   it("do primeiro item ao troco, passando pela fila", async () => {
     const buscar = vi.fn().mockResolvedValue(
       resposta({
@@ -233,6 +353,7 @@ describe("a montagem entrega a venda offline inteira", () => {
     const contingencia = montarContingencia({
       pasta,
       api: "http://loja",
+      credencial: "c",
       buscar,
       novoId: () => "venda-1",
     });
@@ -259,6 +380,7 @@ describe("a montagem entrega a venda offline inteira", () => {
     const contingencia = montarContingencia({
       pasta,
       api: "http://loja",
+      credencial: "c",
       buscar: vi.fn(),
     });
 
@@ -271,6 +393,81 @@ describe("a montagem entrega a venda offline inteira", () => {
 });
 
 describe("relógio de sincronização", () => {
+  const CATALOGO = { atualizadoEm: "2026-08-01T00:00:00.000Z", produtos: [] };
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Quantas vezes o catálogo foi pedido. */
+  const downloads = (buscar: ReturnType<typeof vi.fn>): number =>
+    buscar.mock.calls.filter(([url]) => String(url).endsWith("/api/catalogo/replica"))
+      .length;
+
+  it("🔑 o catálogo é renovado sozinho, e não só na partida", async () => {
+    // Era a idade do preço cobrado na queda: a loja que não desliga o
+    // computador venderia na sexta com os preços de segunda.
+    vi.useFakeTimers();
+    const buscar = vi.fn().mockResolvedValue(resposta(CATALOGO));
+    const parar = montarContingencia({
+      pasta,
+      api: "http://loja",
+      credencial: "c",
+      buscar,
+    }).iniciarRelogio();
+
+    await vi.advanceTimersByTimeAsync(14 * 60_000);
+    expect(downloads(buscar)).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    expect(downloads(buscar)).toBe(2);
+    parar();
+  });
+
+  it("🔑 baixa assim que o servidor aparece, e não insiste a cada volta se ele falhar", async () => {
+    vi.useFakeTimers();
+    let noAr = false;
+    const buscar = vi.fn((url: string) => {
+      if (!noAr) return Promise.reject(new TypeError("sem rede"));
+      return Promise.resolve(
+        url.endsWith("/saude/pronto") ? resposta({}) : resposta({}, 500),
+      );
+    });
+    const contingencia = montarContingencia({
+      pasta,
+      api: "http://loja",
+      credencial: "c",
+      buscar: buscar as unknown as typeof fetch,
+    });
+    const parar = contingencia.iniciarRelogio();
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(contingencia.estado().tipo).toBe("OFFLINE");
+    expect(downloads(buscar)).toBe(0);
+
+    noAr = true;
+    await vi.advanceTimersByTimeAsync(16_000);
+    expect(contingencia.estado().tipo).toBe("CONECTADO");
+    expect(downloads(buscar)).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(downloads(buscar)).toBe(1);
+    parar();
+  });
+
+  it("servidor de pé com o banco fora também é queda", async () => {
+    const contingencia = montarContingencia({
+      pasta,
+      api: "http://loja",
+      credencial: "c",
+      buscar: vi.fn().mockResolvedValue(resposta({}, 503)),
+    });
+
+    await contingencia.sincronizar();
+
+    expect(contingencia.estado().tipo).toBe("OFFLINE");
+  });
+
   it("🔑 fila ilegível não derruba o relógio", async () => {
     // Instalação corrompida — o caminho da fila virou pasta. Sem o `catch`, a
     // rejeição sobe para o processo principal e derruba o PDV inteiro.
@@ -280,6 +477,7 @@ describe("relógio de sincronização", () => {
     const contingencia = montarContingencia({
       pasta,
       api: "http://loja",
+      credencial: "c",
       buscar: vi.fn().mockResolvedValue(resposta({})),
       registrar,
     });
@@ -298,7 +496,12 @@ describe("relógio de sincronização", () => {
     vi.useFakeTimers();
 
     const buscar = vi.fn().mockResolvedValue(resposta({}));
-    const contingencia = montarContingencia({ pasta, api: "http://loja", buscar });
+    const contingencia = montarContingencia({
+      pasta,
+      api: "http://loja",
+      credencial: "c",
+      buscar,
+    });
 
     const parar = contingencia.iniciarRelogio();
     await vi.advanceTimersByTimeAsync(10);

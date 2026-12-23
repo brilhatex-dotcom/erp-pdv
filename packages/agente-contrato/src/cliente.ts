@@ -8,6 +8,7 @@ import type {
   ResultadoPagamentoNoAgente,
   ResumoSincronizacaoNoAgente,
   VendaNoAgente,
+  VendaParaAssumir,
 } from "./tipos.js";
 
 /**
@@ -31,10 +32,21 @@ import type {
 
 const TEMPO_LIMITE_MS = 1000;
 
-export interface AvisoDeImpressao {
-  readonly tipo: "IMPRESSO" | "NAO_IMPRESSO";
-  readonly mensagem?: string;
-}
+/**
+ * O que depende de mais que a memória do Agente espera mais: a impressora de
+ * rede tem três segundos para responder, o disco lento segura a gravação da
+ * venda, e o envio da fila fala com o servidor. Desistir antes diria "cupom não
+ * impresso" com o papel saindo.
+ */
+const TEMPO_IMPRESSAO_MS = 6000;
+const TEMPO_GRAVACAO_MS = 6000;
+const TEMPO_ENVIO_MS = 10_000;
+
+export type AvisoDeImpressao =
+  | { readonly tipo: "IMPRESSO" }
+  /** Não há impressora no Agente: imprimir pelo navegador. */
+  | { readonly tipo: "SEM_IMPRESSORA" }
+  | { readonly tipo: "NAO_IMPRESSO"; readonly mensagem: string };
 
 export interface OpcoesClienteAgente {
   /** Segredo gravado na instalação, compartilhado com o Agente. */
@@ -65,7 +77,7 @@ export class ClienteAgente {
   /** Verdadeiro quando há Agente nesta estação. Nunca lança. */
   async disponivel(): Promise<boolean> {
     try {
-      const resposta = await this.#chamar(ROTAS.saude, undefined, "GET");
+      const resposta = await this.#chamar(ROTAS.saude);
       return resposta.ok;
     } catch {
       return false;
@@ -73,7 +85,7 @@ export class ClienteAgente {
   }
 
   async estado(): Promise<EstadoConexaoNoAgente> {
-    return this.#json<EstadoConexaoNoAgente>(ROTAS.estado, undefined, "GET");
+    return this.#json<EstadoConexaoNoAgente>(ROTAS.estado);
   }
 
   async iniciarVenda(dados: {
@@ -81,6 +93,11 @@ export class ClienteAgente {
     readonly operadorId: string;
   }): Promise<VendaNoAgente> {
     return this.#json<VendaNoAgente>(ROTAS.iniciarVenda, dados);
+  }
+
+  /** Passa para a estação a venda que o servidor deixou pela metade. */
+  async assumirVenda(venda: VendaParaAssumir): Promise<ResultadoItemNoAgente> {
+    return this.#json<ResultadoItemNoAgente>(ROTAS.assumirVenda, venda);
   }
 
   async adicionarItem(codigo: string): Promise<ResultadoItemNoAgente> {
@@ -94,8 +111,13 @@ export class ClienteAgente {
     return this.#json<ResultadoPagamentoNoAgente>(ROTAS.pagamento, { forma, valor });
   }
 
-  async finalizar(): Promise<ResultadoFinalizacaoNoAgente> {
-    return this.#json<ResultadoFinalizacaoNoAgente>(ROTAS.finalizar, {});
+  /** O identificador deixa repetir sem medo quando a resposta se perde. */
+  async finalizar(vendaId: string): Promise<ResultadoFinalizacaoNoAgente> {
+    return this.#json<ResultadoFinalizacaoNoAgente>(
+      ROTAS.finalizar,
+      { vendaId },
+      TEMPO_GRAVACAO_MS,
+    );
   }
 
   async cancelar(): Promise<void> {
@@ -103,58 +125,75 @@ export class ClienteAgente {
   }
 
   async sincronizar(): Promise<ResumoSincronizacaoNoAgente> {
-    return this.#json<ResumoSincronizacaoNoAgente>(ROTAS.sincronizar, {});
+    return this.#json<ResumoSincronizacaoNoAgente>(ROTAS.sincronizar, {}, TEMPO_ENVIO_MS);
   }
 
   /**
    * Imprime o cupom **sem nunca lançar**.
    *
-   * Chamada depois de a venda estar gravada. Devolve `undefined` quando não há
-   * o que avisar — impresso, ou estação sem Agente, que não é erro: avisar
-   * "sem impressora" a cada venda ensina o operador a ignorar avisos.
+   * Chamada depois de a venda estar gravada: qualquer problema é aviso.
    */
   async imprimirCupom(dados: {
     readonly cupom: DadosCupom;
     readonly houveDinheiro: boolean;
     /** Colunas do papel (32 no de 58 mm, 48 no de 80 mm). Ausente: a do Agente. */
     readonly colunas?: number | undefined;
-  }): Promise<string | undefined> {
+  }): Promise<AvisoDeImpressao> {
     try {
-      const aviso = await this.#json<AvisoDeImpressao>(ROTAS.imprimirCupom, dados);
-
-      return aviso.tipo === "IMPRESSO" ? undefined : aviso.mensagem;
+      return await this.#json<AvisoDeImpressao>(
+        ROTAS.imprimirCupom,
+        dados,
+        TEMPO_IMPRESSAO_MS,
+      );
     } catch {
       // A venda já está gravada. O operador precisa saber do cupom, não de um
       // erro de rede local.
-      return "Cupom não impresso. A venda foi registrada normalmente.";
+      return {
+        tipo: "NAO_IMPRESSO",
+        mensagem: "Cupom não impresso. A venda foi registrada normalmente.",
+      };
     }
   }
 
-  /** Abre a gaveta. Falha vira aviso, nunca exceção. */
+  /**
+   * Abre a gaveta. Falha vira aviso, nunca exceção.
+   *
+   * Sem impressora não há gaveta, porque é ela quem a abre — e isso não é
+   * aviso: repetido a cada venda, ensinaria o operador a ignorar avisos.
+   */
   async abrirGaveta(): Promise<string | undefined> {
     try {
-      const aviso = await this.#json<AvisoDeImpressao>(ROTAS.abrirGaveta, {});
+      const aviso = await this.#json<AvisoDeImpressao>(
+        ROTAS.abrirGaveta,
+        {},
+        TEMPO_IMPRESSAO_MS,
+      );
 
-      return aviso.tipo === "IMPRESSO" ? undefined : aviso.mensagem;
+      return aviso.tipo === "NAO_IMPRESSO" ? aviso.mensagem : undefined;
     } catch {
       return "Gaveta não abriu.";
     }
   }
 
-  async #json<T>(caminho: string, corpo?: unknown, metodo = "POST"): Promise<T> {
-    const resposta = await this.#chamar(caminho, corpo, metodo);
+  async #json<T>(caminho: string, corpo?: unknown, limiteMs?: number): Promise<T> {
+    const resposta = await this.#chamar(caminho, corpo, limiteMs);
 
     if (!resposta.ok) throw new AgenteIndisponivel();
 
     return (await resposta.json()) as T;
   }
 
-  async #chamar(caminho: string, corpo: unknown, metodo: string): Promise<Response> {
-    const cancelamento = AbortSignal.timeout(TEMPO_LIMITE_MS);
+  /** Com corpo, é `POST`; sem, é `GET`. */
+  async #chamar(
+    caminho: string,
+    corpo?: unknown,
+    limiteMs = TEMPO_LIMITE_MS,
+  ): Promise<Response> {
+    const cancelamento = AbortSignal.timeout(limiteMs);
 
     try {
       return await this.#buscar(`${this.#endereco}${caminho}`, {
-        method: metodo,
+        method: corpo === undefined ? "GET" : "POST",
         headers: {
           [CABECALHO_SEGREDO]: this.#segredo,
           ...(corpo === undefined ? {} : { "content-type": "application/json" }),

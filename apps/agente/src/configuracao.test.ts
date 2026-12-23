@@ -55,6 +55,17 @@ describe("Configuração válida", () => {
     });
   });
 
+  it("🔑 aceita o arquivo salvo pelo Bloco de Notas", () => {
+    // É nele que o técnico aponta a impressora, e ele grava uma marca invisível
+    // no começo. Rejeitar o arquivo desligaria o Agente inteiro por causa dela.
+    const { configuracao, aviso } = interpretarConfiguracao(
+      `\uFEFF${JSON.stringify({ credencial: "abc" })}`,
+    );
+
+    expect(aviso).toBeUndefined();
+    expect(configuracao.credencial).toBe("abc");
+  });
+
   it("campos ausentes caem no padrão", () => {
     const { configuracao } = interpretarConfiguracao(JSON.stringify({ colunas: 32 }));
 

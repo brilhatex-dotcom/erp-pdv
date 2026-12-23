@@ -31,11 +31,15 @@ function venda(id: string): VendaPendente {
   };
 }
 
-function montar(respostas: ResultadoEnvio[] | ((v: VendaPendente) => ResultadoEnvio)) {
+function montar(
+  respostas: ResultadoEnvio[] | ((v: VendaPendente) => ResultadoEnvio),
+  sondar: () => Promise<string | undefined> = () => Promise.resolve(undefined),
+) {
   const enviadas: VendaPendente[] = [];
   let indice = 0;
 
   const envio: EnvioDeVendas = {
+    sondar,
     enviar(v) {
       enviadas.push(v);
       const resposta =
@@ -137,6 +141,7 @@ describe("Servidor fora do ar", () => {
       motivo: "sem rede",
     }));
 
+    await sincronizador.sincronizar();
     expect(sincronizador.proximaTentativaEmMs).toBe(1000);
 
     await sincronizador.sincronizar();
@@ -146,7 +151,7 @@ describe("Servidor fora do ar", () => {
     expect(sincronizador.proximaTentativaEmMs).toBe(4000);
 
     for (let i = 0; i < 20; i += 1) await sincronizador.sincronizar();
-    expect(sincronizador.proximaTentativaEmMs).toBe(60_000);
+    expect(sincronizador.proximaTentativaEmMs).toBe(15_000);
   });
 
   it("o recuo volta ao início quando o servidor responde", async () => {
@@ -157,19 +162,22 @@ describe("Servidor fora do ar", () => {
       disponivel ? { tipo: "ACEITA" } : { tipo: "INDISPONIVEL", motivo: "x" },
     );
 
-    await sincronizador.sincronizar();
-    await sincronizador.sincronizar();
-    expect(sincronizador.proximaTentativaEmMs).toBeGreaterThan(1000);
+    for (let i = 0; i < 4; i += 1) await sincronizador.sincronizar();
+    expect(sincronizador.proximaTentativaEmMs).toBe(8000);
 
     disponivel = true;
     await sincronizador.sincronizar();
+    expect(sincronizador.proximaTentativaEmMs).toBe(5000);
 
+    disponivel = false;
+    fila.enfileirar(venda("v2"));
+    await sincronizador.sincronizar();
     expect(sincronizador.proximaTentativaEmMs).toBe(1000);
   });
 });
 
 describe("Venda recusada por regra", () => {
-  it("🔑 sai da fila — insistir não resolveria e a fila nunca esvaziaria", async () => {
+  it("🔑 não trava as outras, nem é tentada sozinha outra vez", async () => {
     fila.enfileirar(venda("v1"));
     fila.enfileirar(venda("v2"));
 
@@ -185,18 +193,120 @@ describe("Venda recusada por regra", () => {
     // A recusa fica registrada para o gerente resolver.
     expect(registrar).toHaveBeenCalledWith(expect.stringContaining("Caixa já fechado"));
   });
+
+  it("🔑 continua guardada e contada: o dinheiro dela está na gaveta", async () => {
+    fila.enfileirar(venda("v1"));
+    const { sincronizador, enviadas } = montar([
+      { tipo: "RECUSADA", motivo: "Produto não encontrado." },
+    ]);
+
+    await sincronizador.sincronizar();
+    await sincronizador.sincronizar();
+
+    expect(enviadas).toHaveLength(1);
+    expect(sincronizador.estado()).toEqual({
+      tipo: "CONECTADO",
+      pendentes: 0,
+      recusadas: 1,
+      motivoDaRecusa: "Produto não encontrado.",
+    });
+  });
+
+  it("🔑 volta a ser enviada quando alguém pede, depois de resolver", async () => {
+    fila.enfileirar(venda("v1"));
+    const { sincronizador } = montar([
+      { tipo: "RECUSADA", motivo: "Produto não encontrado." },
+      { tipo: "ACEITA" },
+    ]);
+    await sincronizador.sincronizar();
+
+    const resumo = await sincronizador.sincronizar({ comRecusadas: true });
+
+    expect(resumo.enviadas).toBe(1);
+    expect(sincronizador.estado()).toMatchObject({ pendentes: 0, recusadas: 0 });
+  });
+
+  it("🔑 a que só está adiada espera na fila, sem segurar as outras nem encher o log", async () => {
+    // Caixa fechado: a venda entra quando ele abrir. Ela não tem defeito.
+    fila.enfileirar(venda("v1"));
+    fila.enfileirar(venda("v2"));
+    const { sincronizador, registrar } = montar((v) =>
+      v.id === "v1" ? { tipo: "ADIADA", motivo: "Caixa fechado" } : { tipo: "ACEITA" },
+    );
+
+    await sincronizador.sincronizar();
+    await sincronizador.sincronizar();
+
+    expect(fila.ler().pendentes.map((v) => v.id)).toEqual(["v1"]);
+    expect(sincronizador.conectado).toBe(true);
+    expect(registrar).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Uma passada de cada vez", () => {
+  it("🔑 o relógio e a tela ao mesmo tempo não mandam a mesma venda duas vezes", async () => {
+    fila.enfileirar(venda("v1"));
+    const { sincronizador, enviadas } = montar([]);
+
+    const [relogioPediu, telaPediu] = await Promise.all([
+      sincronizador.sincronizar(),
+      sincronizador.sincronizar({ comRecusadas: true }),
+    ]);
+
+    expect(enviadas).toHaveLength(1);
+    expect(relogioPediu.enviadas).toBe(1);
+    expect(telaPediu.enviadas).toBe(0);
+  });
+
+  it("quem chega durante uma passada comum recebe o resultado dela", async () => {
+    fila.enfileirar(venda("v1"));
+    const { sincronizador, enviadas } = montar([]);
+
+    const resumos = await Promise.all([
+      sincronizador.sincronizar(),
+      sincronizador.sincronizar(),
+    ]);
+
+    expect(enviadas).toHaveLength(1);
+    expect(resumos.map((r) => r.enviadas)).toEqual([1, 1]);
+  });
+});
+
+describe("Queda sem nada na fila", () => {
+  it("🔑 a estação parada percebe a queda e a volta, e registra cada uma só uma vez", async () => {
+    let motivo: string | undefined = "ECONNREFUSED";
+    const { sincronizador, registrar } = montar([], () => Promise.resolve(motivo));
+
+    await sincronizador.sincronizar();
+    await sincronizador.sincronizar();
+    expect(sincronizador.estado().tipo).toBe("OFFLINE");
+    expect(registrar).toHaveBeenCalledTimes(1);
+
+    motivo = undefined;
+    await sincronizador.sincronizar();
+    expect(sincronizador.estado().tipo).toBe("CONECTADO");
+    expect(registrar).toHaveBeenLastCalledWith("Servidor voltou.");
+  });
 });
 
 describe("Estado que o operador vê", () => {
   it("conectado enquanto tudo vai bem", async () => {
     const { sincronizador } = montar([]);
 
-    expect(sincronizador.estado()).toEqual({ tipo: "CONECTADO", pendentes: 0 });
+    expect(sincronizador.estado()).toEqual({
+      tipo: "CONECTADO",
+      pendentes: 0,
+      recusadas: 0,
+    });
 
     fila.enfileirar(venda("v1"));
     await sincronizador.sincronizar();
 
-    expect(sincronizador.estado()).toEqual({ tipo: "CONECTADO", pendentes: 0 });
+    expect(sincronizador.estado()).toEqual({
+      tipo: "CONECTADO",
+      pendentes: 0,
+      recusadas: 0,
+    });
   });
 
   it("🔑 offline mostra quantas vendas estão esperando", async () => {
@@ -210,7 +320,11 @@ describe("Estado que o operador vê", () => {
 
     await sincronizador.sincronizar();
 
-    expect(sincronizador.estado()).toEqual({ tipo: "OFFLINE", pendentes: 2 });
+    expect(sincronizador.estado()).toEqual({
+      tipo: "OFFLINE",
+      pendentes: 2,
+      recusadas: 0,
+    });
   });
 
   it("🔑 passadas quatro horas, vira alerta para o gerente", async () => {
@@ -250,7 +364,11 @@ describe("Estado que o operador vê", () => {
     disponivel = true;
     await sincronizador.sincronizar();
 
-    expect(sincronizador.estado()).toEqual({ tipo: "CONECTADO", pendentes: 0 });
+    expect(sincronizador.estado()).toEqual({
+      tipo: "CONECTADO",
+      pendentes: 0,
+      recusadas: 0,
+    });
   });
 });
 
@@ -262,11 +380,18 @@ describe("Sem relógio nem log injetados", () => {
 
     const sincronizador = new Sincronizador({
       fila,
-      envio: { enviar: () => Promise.resolve({ tipo: "ACEITA" as const }) },
+      envio: {
+        sondar: () => Promise.resolve(undefined),
+        enviar: () => Promise.resolve({ tipo: "ACEITA" as const }),
+      },
     });
 
     expect(await sincronizador.sincronizar()).toMatchObject({ enviadas: 1 });
-    expect(sincronizador.estado()).toEqual({ tipo: "CONECTADO", pendentes: 0 });
+    expect(sincronizador.estado()).toEqual({
+      tipo: "CONECTADO",
+      pendentes: 0,
+      recusadas: 0,
+    });
   });
 
   it("o registrador padrão não estoura ao receber uma falha", async () => {
@@ -275,6 +400,7 @@ describe("Sem relógio nem log injetados", () => {
     const sincronizador = new Sincronizador({
       fila,
       envio: {
+        sondar: () => Promise.resolve(undefined),
         enviar: () =>
           Promise.resolve({ tipo: "INDISPONIVEL" as const, motivo: "sem rede" }),
       },

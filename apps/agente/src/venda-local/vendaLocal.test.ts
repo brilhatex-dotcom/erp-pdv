@@ -49,7 +49,6 @@ function montar(): VendaLocal {
   return new VendaLocal({
     replica,
     fila,
-    layoutBalanca: LAYOUT_BALANCA_PADRAO,
     novoId: () => `venda-${String(++sequencia)}`,
     agora: () => new Date("2026-08-01T12:00:00.000Z"),
   });
@@ -215,7 +214,12 @@ describe("venda offline", () => {
     expect(pendente.operadorId).toBe("operador-9");
     expect(pendente.total).toBe("1990");
     expect(pendente.itens).toEqual([
-      { codigo: "7891000100103", quantidade: { milesimos: "1000", unidade: "UN" } },
+      {
+        codigo: "7891000100103",
+        produtoId: "1",
+        quantidade: { milesimos: "1000", unidade: "UN" },
+        precoUnitario: "1990",
+      },
     ]);
     expect(pendente.pagamentos).toEqual([{ forma: "PIX", valor: "1990" }]);
   });
@@ -389,12 +393,7 @@ describe("cantos do catálogo local", () => {
   it("🔑 etiqueta de preço em produto sem preço não vira quantidade adivinhada", () => {
     // Sem preço unitário não há divisão possível. Adivinhar cobraria errado,
     // que é o defeito mais caro do balcão.
-    replica.substituir({
-      atualizadoEm: "2026-08-01T00:00:00.000Z",
-      produtos: [{ ...PICANHA, precoVenda: "0" }],
-    });
-
-    const venda = montarComLayoutDePreco();
+    const venda = montarComLayoutDePreco({ ...PICANHA, precoVenda: "0" });
     venda.iniciar("estacao-1", "operador-1");
 
     const resultado = venda.adicionarItem(etiquetaDeValor("000123", 4495));
@@ -406,11 +405,17 @@ describe("cantos do catálogo local", () => {
 });
 
 /** Balança que grava preço no lugar do peso — configuração menos comum, mas real. */
-function montarComLayoutDePreco(): VendaLocal {
+function montarComLayoutDePreco(produto = PICANHA): VendaLocal {
+  // O formato vem com o catálogo, como o servidor o manda.
+  replica.substituir({
+    atualizadoEm: "2026-08-01T00:00:00.000Z",
+    produtos: [produto],
+    layoutBalanca: { ...LAYOUT_BALANCA_PADRAO, conteudo: "PRECO", casasDecimais: 2 },
+  });
+
   return new VendaLocal({
     replica,
     fila,
-    layoutBalanca: { ...LAYOUT_BALANCA_PADRAO, conteudo: "PRECO", casasDecimais: 2 },
     novoId: () => `venda-${String(++sequencia)}`,
   });
 }
@@ -436,3 +441,140 @@ function digitoEan13(doze: string): string {
 
   return String((10 - (soma % 10)) % 10);
 }
+
+describe("a venda que o servidor deixou pela metade", () => {
+  const PELA_METADE = {
+    estacaoId: "estacao-1",
+    operadorId: "operador-1",
+    continuaDe: "venda-do-servidor",
+    itens: [
+      { produtoId: "1", quantidade: { milesimos: "2000", unidade: "UN" } },
+      { produtoId: "2", quantidade: { milesimos: "500", unidade: "KG" } },
+    ],
+    pagamentos: [{ forma: "PIX", valor: "1000" }],
+  };
+
+  it("🔑 vem inteira: itens, peso e o que já foi pago", () => {
+    const venda = montar();
+
+    const assumida = venda.assumir(PELA_METADE);
+
+    // 2 × R$ 19,90 + 0,500 kg × R$ 89,90 = R$ 84,75, com R$ 10,00 já pagos.
+    expect(assumida).toMatchObject({
+      tipo: "OK",
+      venda: { offline: true, total: "8475", faltaPagar: "7475" },
+    });
+  });
+
+  it("🔑 sobe dizendo de qual venda é continuação", () => {
+    // É o que permite ao servidor tirar de cena a metade que ficou aberta lá —
+    // ou reconhecer que ela já tinha sido concluída.
+    const venda = montar();
+    venda.assumir(PELA_METADE);
+    venda.registrarPagamento("DINHEIRO", "7475");
+    venda.finalizar();
+
+    expect(fila.ler().pendentes[0]).toMatchObject({
+      continuaDe: "venda-do-servidor",
+      itens: [{ produtoId: "1" }, { produtoId: "2" }],
+      pagamentos: [
+        { forma: "PIX", valor: "1000" },
+        { forma: "DINHEIRO", valor: "7475" },
+      ],
+    });
+  });
+
+  it.each([
+    [
+      "produto fora do catálogo",
+      { itens: [{ produtoId: "9", quantidade: { milesimos: "1000", unidade: "UN" } }] },
+    ],
+    [
+      "quantidade zerada",
+      { itens: [{ produtoId: "1", quantidade: { milesimos: "0", unidade: "UN" } }] },
+    ],
+    [
+      "quantidade em outra unidade",
+      { itens: [{ produtoId: "1", quantidade: { milesimos: "1000", unidade: "KG" } }] },
+    ],
+    ["fiado já lançado", { pagamentos: [{ forma: "CREDIARIO", valor: "1000" }] }],
+  ])("🔑 %s: não assume metade, e a venda anterior continua", (_caso, mudanca) => {
+    const venda = montar();
+    venda.iniciar("estacao-1", "operador-1");
+    venda.adicionarItem("7891000100103");
+
+    expect(venda.assumir({ ...PELA_METADE, ...mudanca }).tipo).toBe("ERRO");
+
+    expect(venda.registrarPagamento("DINHEIRO", "1990")).toMatchObject({
+      tipo: "OK",
+      faltaPagar: "0",
+    });
+  });
+
+  it("preço ilegível no catálogo também não assume", () => {
+    replica.substituir({
+      atualizadoEm: "",
+      produtos: [{ ...CAFE, precoVenda: "x" }, PICANHA],
+    });
+
+    expect(montar().assumir(PELA_METADE).tipo).toBe("ERRO");
+  });
+});
+
+describe("conclusão repetida", () => {
+  it("🔑 devolve o mesmo troco e não grava outra venda", () => {
+    // A tela não ouviu a primeira resposta. "Nenhuma venda aberta" faria o
+    // operador registrar de novo o que o cliente já pagou.
+    const venda = montar();
+    const { id } = venda.iniciar("estacao-1", "operador-1");
+    venda.adicionarItem("7891000100103");
+    venda.registrarPagamento("DINHEIRO", "2000");
+
+    expect(venda.finalizar(id)).toEqual({ tipo: "OK", troco: "10" });
+    expect(venda.finalizar(id)).toEqual({ tipo: "OK", troco: "10" });
+    expect(fila.quantidadePendente()).toBe(1);
+  });
+});
+
+describe("o que só o servidor pode aceitar", () => {
+  it.each(["CREDIARIO", "INVENTADA"])("%s é recusado sem conexão", (forma) => {
+    const venda = montar();
+    venda.iniciar("estacao-1", "operador-1");
+    venda.adicionarItem("7891000100103");
+
+    expect(venda.registrarPagamento(forma, "1990")).toMatchObject({
+      tipo: "ERRO",
+      mensagem: expect.stringContaining("precisa do servidor") as string,
+    });
+  });
+});
+
+describe("etiqueta de peso e a unidade do produto", () => {
+  it("🔑 produto cadastrado em gramas não sai mil vezes mais barato", () => {
+    replica.substituir({
+      atualizadoEm: "",
+      produtos: [{ ...PICANHA, unidade: "G", precoVenda: "9" }],
+    });
+    const venda = montar();
+    venda.iniciar("estacao-1", "operador-1");
+
+    expect(venda.adicionarItem(etiquetaDePeso("000123", 500))).toMatchObject({
+      tipo: "OK",
+      venda: { total: "4500" },
+    });
+  });
+
+  it("etiqueta de peso num produto vendido por unidade é recusada", () => {
+    replica.substituir({
+      atualizadoEm: "",
+      produtos: [{ ...CAFE, codigoBalanca: "000123" }],
+    });
+    const venda = montar();
+    venda.iniciar("estacao-1", "operador-1");
+
+    expect(venda.adicionarItem(etiquetaDePeso("000123", 500))).toMatchObject({
+      tipo: "ERRO",
+      mensagem: expect.stringContaining("não é vendido por peso") as string,
+    });
+  });
+});

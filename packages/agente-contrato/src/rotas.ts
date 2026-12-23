@@ -9,6 +9,7 @@ export const ROTAS = {
   saude: "/saude",
   estado: "/estado",
   iniciarVenda: "/venda/iniciar",
+  assumirVenda: "/venda/assumir",
   item: "/venda/item",
   pagamento: "/venda/pagamento",
   finalizar: "/venda/finalizar",
@@ -33,7 +34,8 @@ export const ENDERECO_AGENTE = `http://127.0.0.1:${String(PORTA_AGENTE)}`;
 /**
  * Cabeçalho com o segredo de emparelhamento.
  *
- * O Agente e o servidor da loja compartilham este valor, gravado na instalação.
+ * O instalador grava o mesmo valor no Agente e no servidor da loja, e o servidor
+ * o entrega à tela de quem entrou no caixa.
  * Ele **não** é a defesa principal — a defesa é o `Origin` conferido pelo
  * Agente, que o navegador não deixa forjar. Este cabeçalho é a segunda camada,
  * para o caso de um programa local qualquer resolver falar com o Agente.

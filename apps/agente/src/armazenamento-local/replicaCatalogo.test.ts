@@ -1,10 +1,11 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
   type CatalogoEmDisco,
+  interpretarCatalogo,
   type ProdutoReplicado,
   ReplicaCatalogo,
 } from "./replicaCatalogo.js";
@@ -280,5 +281,42 @@ describe("Volume", () => {
     // Vinte vezes é folga enorme para ruído de medição e continua reprovando
     // qualquer coisa que cresça com o tamanho do catálogo.
     expect(noGrande).toBeLessThan(Math.max(noPequeno, 1) * 20);
+  });
+});
+
+describe("Referência, balança e formato da etiqueta", () => {
+  it("🔑 acha pelo código do fabricante, com ou sem traço — o caminho da autopeça", () => {
+    const replica = new ReplicaCatalogo();
+    replica.substituir(catalogo([produto({ referencias: ["hg1234"] })]));
+
+    expect(replica.porCodigo("HG 12.34")?.sku).toBe("REF001");
+  });
+
+  it("código da balança não se confunde com um SKU igual", () => {
+    const replica = new ReplicaCatalogo();
+    replica.substituir(catalogo([produto({ sku: "000123" })]));
+
+    expect(replica.porCodigoBalanca("000123")).toBeUndefined();
+  });
+
+  it("🔑 o formato da etiqueta sobrevive ao reinício da estação", () => {
+    const layoutBalanca = {
+      prefixos: ["20"],
+      tamanhoCodigoProduto: 5,
+      conteudo: "PRECO" as const,
+      casasDecimais: 2,
+    };
+    new ReplicaCatalogo().gravarEm(caminho, { ...catalogo([produto()]), layoutBalanca });
+
+    const depois = new ReplicaCatalogo();
+    depois.carregarDe(caminho);
+
+    expect(depois.layoutBalanca).toEqual(layoutBalanca);
+    expect(depois.porId(produto().id)?.sku).toBe("REF001");
+    expect(existsSync(`${caminho}.novo`)).toBe(false);
+  });
+
+  it("catálogo com produto malformado não substitui o que havia", () => {
+    expect(interpretarCatalogo({ produtos: [{ id: 1 }] })).toBeUndefined();
   });
 });

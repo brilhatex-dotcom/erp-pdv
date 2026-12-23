@@ -142,7 +142,7 @@ describe("Impressora nula", () => {
   it("🔑 é configuração válida — há loja que vende sem cupom", async () => {
     // Sem ela, a ausência de impressora viraria erro em toda venda, e o
     // operador aprenderia a ignorar mensagem de erro.
-    expect((await impressoraNula().imprimir(BYTES)).tipo).toBe("IMPRESSO");
+    expect((await impressoraNula().imprimir(BYTES)).tipo).toBe("SEM_IMPRESSORA");
   });
 });
 
@@ -152,7 +152,7 @@ describe("Montagem a partir da configuração", () => {
     const { porta } = await impressoraFalsa();
 
     expect((await montarImpressora({ tipo: "NENHUMA" }).imprimir(BYTES)).tipo).toBe(
-      "IMPRESSO",
+      "SEM_IMPRESSORA",
     );
     expect(
       (await montarImpressora({ tipo: "ARQUIVO", caminho: alvo }).imprimir(BYTES)).tipo,
