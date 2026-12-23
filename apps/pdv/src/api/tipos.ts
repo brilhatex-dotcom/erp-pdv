@@ -119,6 +119,11 @@ export interface ContextoDoPdv {
     | undefined;
   readonly configuracao: ConfiguracaoNoFio;
   readonly integracoes: readonly IntegracaoNoFio[];
+  /**
+   * Com que a tela fala com o Agente desta estação. Só em memória, nunca
+   * gravado no navegador. Ausente no treino e na instalação sem Agente.
+   */
+  readonly agente?: { readonly segredo: string } | undefined;
   /** Só no treino: os códigos para treinar sem leitor, que a ajuda (F1) mostra. */
   readonly treinamento?: { readonly exemplos: readonly ExemploDeCodigo[] } | undefined;
 }
@@ -194,9 +199,10 @@ export interface Comprovante {
   readonly loja?:
     | {
         readonly nome: string;
-        readonly razaoSocial: string;
-        readonly cnpj: string;
-        readonly endereco: string;
+        /** Ausentes no papel da venda sem conexão, montado pela própria tela. */
+        readonly razaoSocial?: string | undefined;
+        readonly cnpj?: string | undefined;
+        readonly endereco?: string | undefined;
         readonly telefone?: string | undefined;
       }
     | undefined;

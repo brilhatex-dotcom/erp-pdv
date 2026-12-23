@@ -24,8 +24,13 @@ import { agente } from "./balcao.js";
  * ### Uma vez offline, offline até o fim da venda
  *
  * Metade dos itens no servidor e metade na fila produziria duas vendas
- * parciais, nenhuma cobrável. Assim que um item cai para o caminho local, a
- * venda inteira segue por ele.
+ * parciais, nenhuma cobrável. Se o servidor some no meio, a venda **inteira**
+ * passa para a estação — itens e o que já foi pago —, e sobe depois dizendo de
+ * qual venda é continuação, para o servidor não ficar com as duas (ADR-0030).
+ *
+ * O que só o servidor sabe não passa: desconto (é ele quem confere o limite de
+ * cada operador) e fiado (é ele quem conhece a dívida do cliente). O desconto
+ * sai e a tela avisa; com fiado lançado, a venda espera o servidor.
  *
  * ### O que a fila faz e o que não faz
  *
@@ -86,12 +91,20 @@ export interface Leitura {
   readonly supervisor?: CredencialSupervisor | undefined;
 }
 
-export interface Bipado {
+/** A venda depois da operação, e por qual caminho ela segue. */
+export interface Seguimento {
   readonly venda: VendaNoFio;
   readonly origem: Origem;
+  /** O que o operador precisa saber sobre a passagem para a estação. */
+  readonly aviso?: string | undefined;
+}
+
+export interface Bipado extends Seguimento {
   /** O item que a leitura criou ou engordou. Ausente na fila. */
   readonly item?: ItemNoFio | undefined;
   readonly somado: boolean;
+  /** A venda passou para a estação, mas este item não entrou — e por quê. */
+  readonly recusa?: string | undefined;
 }
 
 /**
@@ -120,9 +133,9 @@ export async function biparItem(
     };
   }
 
-  try {
-    let aberta = vendaAberta;
+  let aberta = vendaAberta;
 
+  try {
     if (aberta === undefined) {
       aberta = await contexto.api.iniciarVenda(contexto.estacaoId);
       aoAbrir?.(aberta);
@@ -145,19 +158,83 @@ export async function biparItem(
       somado: resposta.somado,
     };
   } catch (causa) {
-    if (!ehQuedaDeServidor(causa)) throw causa;
-    if (contexto.treinamento === true) throw new VendaIndisponivel(TREINO_SEM_SERVIDOR);
+    exigirQueda(contexto, causa);
+    vezesNaFila(leitura);
 
-    // O servidor sumiu. Se já havia itens registrados nele, eles ficaram lá —
-    // e a venda local recomeça do zero, com os itens rebipados. Tentar migrar a
-    // venda parcial exigiria que a estação conhecesse o estado do servidor
-    // justamente quando não consegue falar com ele.
-    return {
-      venda: await biparNaFila(contexto, undefined, leitura),
-      origem: "FILA",
-      somado: false,
-    };
+    if (aberta === undefined) {
+      return {
+        venda: await biparNaFila(contexto, undefined, leitura),
+        origem: "FILA",
+        somado: false,
+      };
+    }
+
+    const assumida = await passarParaAEstacao(contexto, aberta, causa);
+
+    try {
+      return {
+        ...assumida,
+        venda: await biparNaFila(contexto, assumida.venda, leitura),
+        somado: false,
+      };
+    } catch (recusa) {
+      // A venda já é da estação, mesmo que este item não entre: devolvê-la para
+      // o servidor deixaria a próxima bipada recomeçar a passagem do zero.
+      if (!(recusa instanceof VendaIndisponivel)) throw recusa;
+
+      return { ...assumida, somado: false, recusa: recusa.message };
+    }
   }
+}
+
+/** Relança o que não é queda. No treino, a queda para a venda (ADR-0026). */
+function exigirQueda(contexto: ContextoVenda, causa: unknown): void {
+  if (!ehQuedaDeServidor(causa)) throw causa;
+  if (contexto.treinamento === true) throw new VendaIndisponivel(TREINO_SEM_SERVIDOR);
+}
+
+/**
+ * Entrega à estação a venda que o servidor deixou pela metade.
+ *
+ * Se a estação não puder assumir tudo, a venda continua como estava, do lado do
+ * servidor, e quem chama recebe o motivo.
+ */
+async function passarParaAEstacao(
+  contexto: ContextoVenda,
+  venda: VendaNoFio,
+  queda: unknown,
+): Promise<Seguimento> {
+  const ponte = await agente();
+  // Computador sem Agente: vale o que o servidor disse, se disse alguma coisa.
+  if (ponte === undefined) throw queda;
+
+  if (venda.pagamentos.some(({ forma }) => forma === "CREDIARIO")) {
+    throw new VendaIndisponivel(
+      "O servidor não respondeu, e só ele registra o fiado. Aguarde a conexão voltar.",
+    );
+  }
+
+  const assumida = await ponte.assumirVenda({
+    estacaoId: contexto.estacaoId,
+    operadorId: contexto.operadorId,
+    continuaDe: venda.id,
+    itens: venda.itens.map(({ produtoId, quantidade }) => ({ produtoId, quantidade })),
+    pagamentos: venda.pagamentos.map(({ forma, valor }) => ({ forma, valor })),
+  });
+  if (assumida.tipo === "ERRO") throw new VendaIndisponivel(assumida.mensagem);
+
+  const naEstacao = daFila(assumida.venda, venda.pagamentos);
+
+  return {
+    venda: naEstacao,
+    origem: "FILA",
+    aviso:
+      naEstacao.total === venda.total
+        ? "O servidor parou de responder. A venda continua nesta estação."
+        : venda.descontoTotal === "0"
+          ? "O servidor parou de responder e o total mudou. Confira com o cliente."
+          : "O servidor parou de responder e o desconto saiu da venda. Confira o total com o cliente.",
+  };
 }
 
 /** Quantas vezes bipar na fila, que só sabe receber um código de cada vez. */
@@ -189,8 +266,7 @@ async function biparNaFila(
   const vezes = vezesNaFila(leitura);
   const ponte = await agente();
 
-  // Navegador, sem processo principal: não há fila. É o único caso em que a
-  // venda realmente para, e ele não existe na estação instalada.
+  // Computador sem Agente: não há fila. É o único caso em que a venda para.
   if (ponte === undefined) throw new VendaIndisponivel(SEM_CONEXAO);
 
   if (vendaAberta === undefined) {
@@ -223,19 +299,26 @@ export interface Pagando {
 }
 
 /**
- * Registra um pagamento.
+ * Registra um pagamento, levando a venda para a estação se o servidor sumir.
  *
- * Não cai para a fila: se a venda começou no servidor, o pagamento vai para o
- * servidor. Uma venda cujos itens estão lá e cujo pagamento ficou aqui não
- * fecharia em lugar nenhum.
+ * Se na passagem o total mudou — o desconto saiu —, o pagamento **não** é
+ * registrado: o cliente concordou com outro valor. A venda volta para a tela
+ * com o aviso, e o operador recebe de novo.
+ *
+ * O servidor pode ter registrado o pagamento e só a resposta ter se perdido.
+ * Não cobra duas vezes: a venda de lá é substituída pela da estação.
  */
 export async function pagar(
   contexto: ContextoVenda,
   origem: Origem,
   venda: VendaNoFio,
   pagamento: Pagando,
-): Promise<VendaNoFio> {
-  if (origem === "SERVIDOR") {
+): Promise<Seguimento> {
+  if (origem === "FILA") {
+    return { venda: await pagarNaFila(venda, pagamento), origem };
+  }
+
+  try {
     const resposta = await contexto.api.registrarPagamento(venda.id, {
       forma: pagamento.forma,
       valor: pagamento.valor,
@@ -246,9 +329,25 @@ export async function pagar(
       supervisor: pagamento.supervisor,
     });
 
-    return resposta.venda;
-  }
+    return { venda: resposta.venda, origem };
+  } catch (causa) {
+    exigirQueda(contexto, causa);
 
+    // Repetir com a mesma chave não lança duas vezes: vale esperar.
+    if (pagamento.forma === "CREDIARIO" && (await agente()) !== undefined) {
+      throw new VendaIndisponivel(
+        "O servidor não respondeu, e só ele registra o fiado. Escolha outra forma ou aguarde.",
+      );
+    }
+
+    const assumida = await passarParaAEstacao(contexto, venda, causa);
+    if (assumida.venda.total !== venda.total) return assumida;
+
+    return { ...assumida, venda: await pagarNaFila(assumida.venda, pagamento) };
+  }
+}
+
+async function pagarNaFila(venda: VendaNoFio, pagamento: Pagando): Promise<VendaNoFio> {
   const ponte = await agente();
   if (ponte === undefined) throw new VendaIndisponivel(SEM_CONEXAO);
 
@@ -278,20 +377,35 @@ export async function pagar(
 /**
  * Fecha a venda. Na fila, retorna só depois de o disco ter confirmado.
  *
- * Devolve a venda como ficou; o troco vem nela.
+ * Devolve a venda como ficou; o troco vem nela. Se o servidor sumir aqui, a
+ * estação assume e conclui — e se ele já tinha concluído antes de sumir, a
+ * importação reconhece a venda em vez de criar outra. Se o total mudou na
+ * passagem, a venda volta **aberta**, para o operador receber a diferença.
  */
 export async function finalizar(
   contexto: ContextoVenda,
   origem: Origem,
   venda: VendaNoFio,
-  crediario?: { readonly parcelas: number },
-): Promise<VendaNoFio> {
-  if (origem === "SERVIDOR") return contexto.api.finalizar(venda.id, crediario);
+): Promise<Seguimento> {
+  if (origem === "FILA") return { venda: await finalizarNaFila(venda), origem };
 
+  try {
+    return { venda: await contexto.api.finalizar(venda.id), origem };
+  } catch (causa) {
+    exigirQueda(contexto, causa);
+
+    const assumida = await passarParaAEstacao(contexto, venda, causa);
+    if (assumida.venda.total !== venda.total) return assumida;
+
+    return { ...assumida, venda: await finalizarNaFila(assumida.venda) };
+  }
+}
+
+async function finalizarNaFila(venda: VendaNoFio): Promise<VendaNoFio> {
   const ponte = await agente();
   if (ponte === undefined) throw new VendaIndisponivel(SEM_CONEXAO);
 
-  const resultado = await ponte.finalizar();
+  const resultado = await ponte.finalizar(venda.id);
   if (resultado.tipo === "ERRO") throw new VendaIndisponivel(resultado.mensagem);
 
   return { ...venda, status: "FINALIZADA", faltaPagar: "0", troco: resultado.troco };

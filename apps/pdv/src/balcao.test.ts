@@ -1,7 +1,12 @@
 import { ClienteAgente } from "@erp/agente-contrato";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { agente, definirAgenteParaTeste, esquecerAgente } from "./balcao.js";
+import {
+  agente,
+  definirAgenteParaTeste,
+  definirSegredoDoAgente,
+  esquecerAgente,
+} from "./balcao.js";
 
 /**
  * A descoberta do Agente Local.
@@ -16,6 +21,20 @@ beforeEach(() => {
   esquecerAgente();
 });
 
+/** O cliente guarda o `fetch` ao nascer: o segredo vem depois do dublê. */
+function comAgente(...respostas: readonly boolean[]) {
+  const buscar = vi.spyOn(globalThis, "fetch");
+  buscar.mockImplementation(() => {
+    const noAr = respostas[Math.min(buscar.mock.calls.length, respostas.length) - 1];
+    return noAr === true
+      ? Promise.resolve(new Response(JSON.stringify({ estado: "ok" })))
+      : Promise.reject(new TypeError("conexão recusada"));
+  });
+  definirSegredoDoAgente("segredo-1");
+
+  return buscar;
+}
+
 afterEach(() => {
   definirAgenteParaTeste(undefined);
   vi.restoreAllMocks();
@@ -23,15 +42,13 @@ afterEach(() => {
 
 describe("descoberta", () => {
   it("🔑 sem Agente respondendo, a tela recebe undefined em vez de erro", async () => {
-    vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("conexão recusada"));
+    comAgente(false);
 
     await expect(agente()).resolves.toBeUndefined();
   });
 
   it("com Agente no ar, devolve o cliente", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify({ estado: "ok" }), { status: 200 }),
-    );
+    comAgente(true);
 
     await expect(agente()).resolves.toBeInstanceOf(ClienteAgente);
   });
@@ -39,9 +56,7 @@ describe("descoberta", () => {
   it("🔑 pergunta uma vez só, não a cada bipada", async () => {
     // Uma ida à rede local por item registrado seria latência somada ao caminho
     // mais quente do produto, para uma resposta que não muda no atendimento.
-    const buscar = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValue(new Response(JSON.stringify({ estado: "ok" }), { status: 200 }));
+    const buscar = comAgente(true);
 
     await agente();
     await agente();
@@ -50,16 +65,37 @@ describe("descoberta", () => {
     expect(buscar).toHaveBeenCalledTimes(1);
   });
 
-  it("esquecer faz a próxima chamada procurar de novo", async () => {
-    const buscar = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValue(new Response(JSON.stringify({ estado: "ok" }), { status: 200 }));
+  it("trocar o segredo faz procurar de novo; repetir o mesmo, não", async () => {
+    const buscar = comAgente(true);
 
     await agente();
-    esquecerAgente();
+    definirSegredoDoAgente("segredo-2");
+    await agente();
+    definirSegredoDoAgente("segredo-2");
     await agente();
 
     expect(buscar).toHaveBeenCalledTimes(2);
+  });
+
+  it("🔑 a tela que abriu antes do serviço o encontra depois, sem recarregar", async () => {
+    // É o computador ligando de manhã. Guardar o "não há Agente" deixaria o
+    // caixa o dia inteiro sem contingência, em silêncio.
+    vi.useFakeTimers();
+    comAgente(false, true);
+
+    await expect(agente()).resolves.toBeUndefined();
+    vi.advanceTimersByTime(11_000);
+    await expect(agente()).resolves.toBeInstanceOf(ClienteAgente);
+
+    vi.useRealTimers();
+  });
+
+  it("🔑 sem segredo não há Agente, e ninguém bate na porta dele", async () => {
+    const buscar = comAgente(true);
+    definirSegredoDoAgente(undefined);
+
+    await expect(agente()).resolves.toBeUndefined();
+    expect(buscar).not.toHaveBeenCalled();
   });
 });
 

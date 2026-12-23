@@ -66,6 +66,7 @@ function contexto(api: ApiDoBalcao): ContextoVenda {
 type PonteFalsa = Record<
   | "disponivel"
   | "iniciarVenda"
+  | "assumirVenda"
   | "adicionarItem"
   | "registrarPagamento"
   | "finalizar"
@@ -86,6 +87,25 @@ function ponteFalsa(sobrescritas: Partial<PonteFalsa> = {}): PonteFalsa {
       total: "0",
       faltaPagar: "0",
       itens: [],
+    }),
+    assumirVenda: vi.fn().mockResolvedValue({
+      tipo: "OK",
+      venda: {
+        id: "local-1",
+        offline: true,
+        total: "1990",
+        faltaPagar: "1990",
+        itens: [
+          {
+            numero: 1,
+            codigo: "CAFE",
+            descricao: "CAFE 500G",
+            quantidade: { milesimos: "1000", unidade: "UN" },
+            precoUnitario: "1990",
+            total: "1990",
+          },
+        ],
+      },
     }),
     adicionarItem: vi.fn().mockResolvedValue({
       tipo: "OK",
@@ -318,7 +338,7 @@ describe("pagamento e fechamento seguem a origem da venda", () => {
       confirmacao: "MANUAL",
     });
 
-    expect(paga.totalPago).toBe("1000");
+    expect(paga.venda.totalPago).toBe("1000");
     expect(registrarPagamento).toHaveBeenCalledWith(
       "venda-1",
       expect.objectContaining({ chave: "chave-1", confirmacao: "MANUAL" }),
@@ -339,8 +359,9 @@ describe("pagamento e fechamento seguem a origem da venda", () => {
       chave: "chave-1",
     });
 
-    expect(paga).toMatchObject({ faltaPagar: "0", totalPago: "2000", troco: "10" });
-    expect(paga.pagamentos).toEqual([
+    expect(paga.origem).toBe("FILA");
+    expect(paga.venda).toMatchObject({ faltaPagar: "0", totalPago: "2000", troco: "10" });
+    expect(paga.venda.pagamentos).toEqual([
       expect.objectContaining({
         forma: "DINHEIRO",
         valor: "2000",
@@ -381,13 +402,16 @@ describe("pagamento e fechamento seguem a origem da venda", () => {
     const finalizada = { ...VENDA, status: "FINALIZADA" as const };
     const api = apiFalsa({ finalizar: vi.fn().mockResolvedValue(finalizada) });
 
-    expect(await finalizar(contexto(api), "SERVIDOR", VENDA)).toBe(finalizada);
+    expect(await finalizar(contexto(api), "SERVIDOR", VENDA)).toEqual({
+      venda: finalizada,
+      origem: "SERVIDOR",
+    });
   });
 
   it("🔑 fechar na fila devolve o troco calculado localmente", async () => {
     instalar(ponteFalsa());
 
-    const finalizada = await finalizar(contexto(apiFalsa({})), "FILA", VENDA);
+    const { venda: finalizada } = await finalizar(contexto(apiFalsa({})), "FILA", VENDA);
 
     expect(finalizada).toMatchObject({
       status: "FINALIZADA",
@@ -419,5 +443,219 @@ describe("pagamento e fechamento seguem a origem da venda", () => {
     await descartarNaFila();
 
     expect(ponte.cancelar).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("o servidor cai no meio da venda", () => {
+  const PELA_METADE: VendaNoFio = {
+    ...VENDA,
+    itens: [ITEM],
+    subtotal: "1990",
+    total: "1990",
+    faltaPagar: "1990",
+  };
+  const COM_DESCONTO: VendaNoFio = {
+    ...PELA_METADE,
+    descontoVenda: "190",
+    descontoTotal: "190",
+    total: "1800",
+    faltaPagar: "1800",
+  };
+  const DINHEIRO = {
+    forma: "DINHEIRO",
+    descricao: "Dinheiro",
+    valor: "1990",
+    chave: "c",
+  };
+  const FORA = {
+    adicionarItem: () => Promise.reject(QUEDA),
+    registrarPagamento: () => Promise.reject(new ErroDaApi("X", "x", 503)),
+    finalizar: () => Promise.reject(QUEDA),
+  };
+
+  it("🔑 ao bipar, os itens já passados vão junto — ninguém passa a compra de novo", async () => {
+    const ponte = ponteFalsa();
+    instalar(ponte);
+
+    const bipado = await biparItem(contexto(apiFalsa(FORA)), "SERVIDOR", PELA_METADE, {
+      codigo: "789",
+    });
+
+    expect(bipado).toMatchObject({
+      origem: "FILA",
+      aviso: expect.stringContaining("continua nesta estação") as string,
+    });
+    expect(ponte.assumirVenda).toHaveBeenCalledWith({
+      estacaoId: "estacao-1",
+      operadorId: "operador-1",
+      continuaDe: "venda-1",
+      itens: [{ produtoId: "produto-1", quantidade: ITEM.quantidade }],
+      pagamentos: [],
+    });
+    expect(ponte.adicionarItem).toHaveBeenCalledWith("789");
+    expect(ponte.iniciarVenda).not.toHaveBeenCalled();
+  });
+
+  it("🔑 se o item novo não entra, a venda já é da estação e diz por quê", async () => {
+    instalar(
+      ponteFalsa({
+        adicionarItem: vi.fn().mockResolvedValue({
+          tipo: "ERRO",
+          mensagem: "Produto não está no catálogo desta estação.",
+        }),
+      }),
+    );
+
+    expect(
+      await biparItem(contexto(apiFalsa(FORA)), "SERVIDOR", PELA_METADE, {
+        codigo: "999",
+      }),
+    ).toMatchObject({
+      origem: "FILA",
+      venda: { id: "local-1", total: "1990" },
+      recusa: "Produto não está no catálogo desta estação.",
+    });
+  });
+
+  it("Agente que some no meio da passagem é erro, e não item recusado", async () => {
+    const falha = new Error("sem agente");
+    instalar(ponteFalsa({ adicionarItem: vi.fn().mockRejectedValue(falha) }));
+
+    await expect(
+      biparItem(contexto(apiFalsa(FORA)), "SERVIDOR", PELA_METADE, { codigo: "789" }),
+    ).rejects.toBe(falha);
+  });
+
+  it("🔑 ao receber, o pagamento segue na estação", async () => {
+    const ponte = ponteFalsa();
+    instalar(ponte);
+
+    const paga = await pagar(contexto(apiFalsa(FORA)), "SERVIDOR", PELA_METADE, DINHEIRO);
+
+    expect(paga).toMatchObject({ origem: "FILA", venda: { faltaPagar: "0" } });
+    expect(ponte.registrarPagamento).toHaveBeenCalledWith("DINHEIRO", "1990");
+  });
+
+  it("🔑 com desconto, o total muda: avisa e não recebe pelo cliente", async () => {
+    // O desconto é conferido pelo servidor, contra o limite do operador. Sem
+    // ele o preço volta ao cheio, e o cliente tinha concordado com o outro.
+    const ponte = ponteFalsa();
+    instalar(ponte);
+
+    const paga = await pagar(contexto(apiFalsa(FORA)), "SERVIDOR", COM_DESCONTO, {
+      ...DINHEIRO,
+      valor: "1800",
+    });
+
+    expect(paga).toMatchObject({
+      origem: "FILA",
+      venda: { total: "1990", faltaPagar: "1990", pagamentos: [] },
+      aviso: expect.stringContaining("o desconto saiu da venda") as string,
+    });
+    expect(ponte.registrarPagamento).not.toHaveBeenCalled();
+  });
+
+  it("preço diferente no catálogo da estação também avisa", async () => {
+    instalar(ponteFalsa());
+
+    const paga = await pagar(
+      contexto(apiFalsa(FORA)),
+      "SERVIDOR",
+      { ...PELA_METADE, total: "1890", faltaPagar: "1890" },
+      DINHEIRO,
+    );
+
+    expect(paga.aviso).toContain("o total mudou");
+  });
+
+  it("🔑 ao concluir, a estação conclui; com o total diferente, a venda volta aberta", async () => {
+    const ponte = ponteFalsa();
+    instalar(ponte);
+    const paga = {
+      ...PELA_METADE,
+      faltaPagar: "0",
+      pagamentos: [
+        {
+          indice: 0,
+          forma: "PIX",
+          descricao: "Pix",
+          valor: "1990",
+          parcelas: 1,
+          confirmacao: "MANUAL" as const,
+        },
+      ],
+    };
+
+    expect(await finalizar(contexto(apiFalsa(FORA)), "SERVIDOR", paga)).toMatchObject({
+      origem: "FILA",
+      venda: { status: "FINALIZADA" },
+    });
+    expect(ponte.assumirVenda).toHaveBeenCalledWith(
+      expect.objectContaining({ pagamentos: [{ forma: "PIX", valor: "1990" }] }),
+    );
+    expect(ponte.finalizar).toHaveBeenCalledTimes(1);
+
+    expect(
+      await finalizar(contexto(apiFalsa(FORA)), "SERVIDOR", COM_DESCONTO),
+    ).toMatchObject({ origem: "FILA", venda: { status: "ABERTA", total: "1990" } });
+    expect(ponte.finalizar).toHaveBeenCalledTimes(1);
+  });
+
+  it("🔑 fiado não passa: a venda espera o servidor, e nada é gravado aqui", async () => {
+    const ponte = ponteFalsa();
+    instalar(ponte);
+    const fiado = { ...DINHEIRO, forma: "CREDIARIO" };
+
+    await expect(
+      pagar(contexto(apiFalsa(FORA)), "SERVIDOR", PELA_METADE, fiado),
+    ).rejects.toThrow("só ele registra o fiado");
+    await expect(
+      finalizar(contexto(apiFalsa(FORA)), "SERVIDOR", {
+        ...PELA_METADE,
+        pagamentos: [
+          {
+            indice: 0,
+            forma: "CREDIARIO",
+            descricao: "Fiado",
+            valor: "1990",
+            parcelas: 1,
+            confirmacao: "MANUAL",
+          },
+        ],
+      }),
+    ).rejects.toThrow("só ele registra o fiado");
+    expect(ponte.assumirVenda).not.toHaveBeenCalled();
+  });
+
+  it("estação que não pode assumir deixa a venda como estava", async () => {
+    instalar(
+      ponteFalsa({
+        assumirVenda: vi
+          .fn()
+          .mockResolvedValue({ tipo: "ERRO", mensagem: "Item fora do catálogo." }),
+      }),
+    );
+    await expect(
+      finalizar(contexto(apiFalsa(FORA)), "SERVIDOR", PELA_METADE),
+    ).rejects.toThrow("Item fora do catálogo.");
+
+    definirAgenteParaTeste(undefined);
+    await expect(
+      finalizar(contexto(apiFalsa(FORA)), "SERVIDOR", PELA_METADE),
+    ).rejects.toBe(QUEDA);
+  });
+
+  it("🔑 recusa de negócio não é queda, também ao receber e ao concluir", async () => {
+    const recusa = new ErroDaApi("X", "x", 422);
+    const api = apiFalsa({
+      registrarPagamento: vi.fn().mockRejectedValue(recusa),
+      finalizar: vi.fn().mockRejectedValue(recusa),
+    });
+    instalar(ponteFalsa());
+
+    await expect(pagar(contexto(api), "SERVIDOR", PELA_METADE, DINHEIRO)).rejects.toBe(
+      recusa,
+    );
+    await expect(finalizar(contexto(api), "SERVIDOR", PELA_METADE)).rejects.toBe(recusa);
   });
 });

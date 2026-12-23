@@ -93,7 +93,13 @@ export class ClienteApi {
     // repetir **uma vez** — repetir em laço transformaria sessão morta em
     // tempestade de requisições contra o servidor da loja.
     if (primeira.status === 401 && caminho !== "/api/acesso/renovar") {
-      const renovou = await this.#renovar();
+      const tinhaSessao = this.sessao.token !== undefined;
+      const renovou = await this.#renovar().catch((causa: unknown) => {
+        // Sem sessão não havia o que renovar: o 401 é a resposta de verdade —
+        // a senha errada, na tela de entrada.
+        if (tinhaSessao) throw causa;
+        return false;
+      });
 
       if (renovou) {
         const segunda = await this.#enviar(caminho, opcoes);
@@ -126,7 +132,11 @@ export class ClienteApi {
   async #executarRenovacao(): Promise<boolean> {
     const resposta = await this.#enviar("/api/acesso/renovar", { metodo: "POST" });
 
-    if (!resposta.ok) return false;
+    // Só a recusa encerra a sessão. Banco fora, manutenção ou limite de pedidos
+    // passam: derrubar o operador nessa hora o deixaria na tela de entrada, que
+    // é a única que não funciona sem servidor — e a venda pararia.
+    if (resposta.status === 401 || resposta.status === 403) return false;
+    if (!resposta.ok) return this.#interpretar<never>(resposta);
 
     const corpo = (await resposta.json()) as { token?: string };
 

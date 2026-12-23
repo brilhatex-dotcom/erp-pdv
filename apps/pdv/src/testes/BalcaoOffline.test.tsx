@@ -11,6 +11,7 @@ import {
   montar,
   type OpcoesServidor,
   pularOrientacao,
+  REFRI,
   ServidorFalso,
   totalDaVenda,
 } from "./servidorFalso.js";
@@ -45,7 +46,7 @@ function agenteComFila(
   sobrescritas: Parameters<typeof instalarAgente>[0] = {},
 ): AgenteFalso {
   return instalarAgente({
-    estado: vi.fn().mockResolvedValue({ tipo: "OFFLINE", pendentes: 2 }),
+    estado: vi.fn().mockResolvedValue({ tipo: "OFFLINE", pendentes: 2, recusadas: 0 }),
     adicionarItem: vi.fn().mockResolvedValue({ tipo: "OK", venda: VENDA_LOCAL }),
     registrarPagamento: vi.fn().mockResolvedValue({ tipo: "OK", faltaPagar: "0" }),
     finalizar: vi.fn().mockResolvedValue({ tipo: "OK", troco: "10" }),
@@ -316,5 +317,147 @@ describe("venda com o servidor fora do ar", () => {
     await bipar(usuario, "789");
     await totalDaVenda("R$ 9,90");
     expect(agente.adicionarItem).toHaveBeenCalledWith("789");
+  });
+});
+
+describe("o servidor cai no meio da venda", () => {
+  const ASSUMIDA = {
+    ...VENDA_LOCAL,
+    itens: [{ ...ITEM_LOCAL, codigo: "REF001" }],
+  };
+  const COM_DOIS = {
+    ...VENDA_LOCAL,
+    total: "1980",
+    faltaPagar: "1980",
+    itens: [ITEM_LOCAL, { ...ITEM_LOCAL, numero: 2 }],
+  };
+
+  async function comUmItemNoServidor(
+    sobrescritas: Parameters<typeof instalarAgente>[0] = {},
+  ) {
+    const agente = agenteComFila({
+      assumirVenda: vi.fn().mockResolvedValue({ tipo: "OK", venda: ASSUMIDA }),
+      adicionarItem: vi.fn().mockResolvedValue({ tipo: "OK", venda: COM_DOIS }),
+      ...sobrescritas,
+    });
+    const balcao = montar();
+    await bipar(balcao.usuario, REFRI.codigoBarras ?? "");
+    await totalDaVenda("R$ 9,90");
+    balcao.servidor.fora = true;
+
+    return { ...balcao, agente };
+  }
+
+  it("🔑 o item já passado continua na tela, e a venda segue na estação", async () => {
+    const { usuario, agente } = await comUmItemNoServidor();
+
+    await bipar(usuario, "789");
+
+    await totalDaVenda("R$ 19,80");
+    expect(
+      screen.getByText("O servidor parou de responder. A venda continua nesta estação."),
+    ).toBeVisible();
+    expect(agente.assumirVenda).toHaveBeenCalledTimes(1);
+  });
+
+  it("🔑 item que não entra na passagem diz por quê, e o resto fica", async () => {
+    const { usuario } = await comUmItemNoServidor({
+      adicionarItem: vi.fn().mockResolvedValue({
+        tipo: "ERRO",
+        mensagem: "Produto não está no catálogo desta estação.",
+      }),
+    });
+
+    await bipar(usuario, "999");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Produto não está no catálogo desta estação. (código 999)",
+    );
+    await totalDaVenda("R$ 9,90");
+  });
+
+  it("🔑 cai na hora de receber: o Enter do operador conclui a venda do mesmo jeito", async () => {
+    const { usuario, agente } = await comUmItemNoServidor();
+
+    await usuario.type(await campoDeCodigo(), "{Enter}");
+    await usuario.keyboard("1{Enter}");
+
+    expect(
+      await screen.findByRole("region", { name: "Venda concluída" }),
+    ).toHaveTextContent("Venda concluída sem conexão");
+    expect(agente.finalizar).toHaveBeenCalledWith("local-1");
+  });
+
+  it("🔑 o total mudou na passagem: mostra o novo e espera o operador receber", async () => {
+    const { usuario, agente } = await comUmItemNoServidor({
+      assumirVenda: vi.fn().mockResolvedValue({
+        tipo: "OK",
+        venda: { ...ASSUMIDA, total: "1090", faltaPagar: "1090" },
+      }),
+    });
+
+    await usuario.type(await campoDeCodigo(), "{Enter}");
+    await usuario.keyboard("1{Enter}");
+
+    expect(await screen.findByText(/o total mudou/)).toBeVisible();
+    expect(screen.getByLabelText("Falta receber")).toHaveTextContent("R$ 10,90");
+    expect(agente.registrarPagamento).not.toHaveBeenCalled();
+  });
+
+  it("🔑 cai depois de paga, com o total diferente: não conclui sozinha", async () => {
+    const { usuario, servidor, agente } = await comUmItemNoServidor({
+      assumirVenda: vi.fn().mockResolvedValue({
+        tipo: "OK",
+        venda: { ...ASSUMIDA, total: "1090", faltaPagar: "100" },
+      }),
+    });
+    servidor.fora = false;
+    servidor.responder("POST /api/vendas/:id/finalizar", () => {
+      throw new TypeError("Failed to fetch");
+    });
+
+    await usuario.type(await campoDeCodigo(), "{Enter}");
+    await usuario.keyboard("1{Enter}");
+
+    expect(await screen.findByText(/o total mudou/)).toBeVisible();
+    expect(screen.getByLabelText("Falta receber")).toHaveTextContent("R$ 1,00");
+    expect(agente.finalizar).not.toHaveBeenCalled();
+  });
+
+  it("🔑 desistir avisa que a venda continua aberta no servidor", async () => {
+    // Sem o aviso, ela reaparece na tela horas depois e ninguém sabe de quem é.
+    const { usuario } = await comUmItemNoServidor();
+    await bipar(usuario, "789");
+    await totalDaVenda("R$ 19,80");
+
+    await usuario.keyboard("{F9}");
+    await screen.findByRole("dialog", { name: "Desistir da venda" });
+    await usuario.keyboard("{Enter}");
+
+    expect(await screen.findByText(/continua aberta lá/)).toBeVisible();
+  });
+});
+
+describe("quando o servidor volta", () => {
+  it("🔑 a fila sobe antes de a tela perguntar o que ficou aberto", async () => {
+    // A venda que começou no servidor e terminou na estação ainda está aberta
+    // lá. Perguntar antes a traria de volta, para ser cobrada de novo.
+    const ordem: string[] = [];
+    const agente = instalarAgente({
+      sincronizar: vi.fn().mockImplementation(() => {
+        ordem.push("fila");
+        return Promise.reject(new Error("sem agente"));
+      }),
+    });
+    const servidor = new ServidorFalso();
+    servidor.responder("GET /api/vendas/abertas", () => {
+      ordem.push("abertas");
+      return new Response("[]", { headers: { "content-type": "application/json" } });
+    });
+    montar({}, servidor);
+
+    await campoDeCodigo();
+    expect(agente.sincronizar).toHaveBeenCalledTimes(1);
+    expect(ordem).toEqual(["fila", "abertas"]);
   });
 });
