@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   ESPACO_MINIMO_BYTES,
   espacoSuficiente,
+  esperarAgente,
   esperarServidor,
   portaLivre,
   type ResultadoDaVerificacao,
@@ -29,6 +30,34 @@ function relogioFalso(inicio = 0) {
     },
   };
 }
+
+describe("espera pelo Agente do caixa", () => {
+  const URL_DO_AGENTE = "http://127.0.0.1:9787/estado";
+
+  it("aceita assim que responder", async () => {
+    const buscar = vi.fn(() => Promise.resolve({ ok: true }));
+
+    const resultado = await esperarAgente(URL_DO_AGENTE, { buscar, ...relogioFalso() });
+
+    expect(resultado.tipo).toBe("OK");
+    expect(buscar).toHaveBeenCalledWith(URL_DO_AGENTE);
+  });
+
+  it("🔑 quando desiste, diz que o sistema funciona e o que ficou faltando", async () => {
+    // Tratar isto como falha da instalação mandaria o técnico reinstalar uma
+    // loja que já vende.
+    const resultado = await esperarAgente(
+      URL_DO_AGENTE,
+      { buscar: () => Promise.resolve({ ok: false }), ...relogioFalso() },
+      1_000,
+    );
+
+    expect(resultado).toMatchObject({
+      tipo: "FALHOU",
+      comoResolver: expect.stringMatching(/O sistema funciona.*Agente do caixa/),
+    });
+  });
+});
 
 describe("espera pelo servidor", () => {
   it("aceita assim que responder", async () => {

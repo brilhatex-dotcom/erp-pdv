@@ -7,7 +7,8 @@
 ;      porque é a configuração que escolhe a senha que o `initdb` vai usar;
 ;   4. inicializa o cluster do Postgres numa porta dedicada;
 ;   5. cria o banco e aplica as migrações;
-;   6. registra dois serviços do Windows e os inicia;
+;   6. registra três serviços do Windows — banco, servidor e Agente do caixa —
+;      e os inicia;
 ;   7. **verifica** que o sistema respondeu antes de dizer "concluído".
 ;
 ; O passo 7 é o que separa este instalador de um que entrega "concluído" com um
@@ -117,6 +118,8 @@ Section "Sistema" SEC_SISTEMA
   ; Falha aqui é esperada e ignorada: numa instalação nova não há serviço nenhum
   ; para parar.
   DetailPrint "Parando os serviços, se já estiverem instalados..."
+  nsExec::ExecToLog 'net stop ERPPDVAgente'
+  Pop $0
   nsExec::ExecToLog 'net stop ERPPDVServidor'
   Pop $0
   nsExec::ExecToLog 'net stop ERPPDVBanco'
@@ -293,6 +296,50 @@ Section "Sistema" SEC_SISTEMA
   nsExec::ExecToLog 'net start ERPPDVServidor'
   Pop $0
 
+  ; ── Agente do caixa ─────────────────────────────────────────────────────
+  ;
+  ; É ele que imprime, abre a gaveta e guarda as vendas quando o servidor para
+  ; (ADR-0030). **Nada aqui aborta a instalação**: sem o Agente, o caixa ainda
+  ; vende com o servidor no ar.
+  ;
+  ; Sem `DependOnService`, e não é esquecimento: com ele, o Windows pararia o
+  ; Agente junto com o servidor — no exato momento em que ele é necessário.
+  ;
+  ; Sem regra de firewall: ele só escuta na própria máquina.
+  DetailPrint "Registrando o Agente do caixa..."
+
+  ; O arquivo tem a credencial que registra venda no servidor. Só o serviço e
+  ; os administradores o leem; `ProgramData` por padrão deixaria qualquer um.
+  ; Os números são os do Windows para SYSTEM e Administradores: os nomes mudam
+  ; com o idioma da máquina.
+  nsExec::ExecToLog 'icacls "$Dados\agente" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F /grant:r *S-1-5-32-544:(OI)(CI)F'
+  Pop $0
+
+  nsExec::ExecToLog '"$INSTDIR\nssm.exe" install "ERPPDVAgente" "$INSTDIR\node\node.exe"'
+  Pop $0
+  ; Caminho relativo pelo mesmo motivo do servidor, logo acima.
+  nsExec::ExecToLog '"$INSTDIR\nssm.exe" set "ERPPDVAgente" AppParameters index.js'
+  Pop $0
+  nsExec::ExecToLog '"$INSTDIR\nssm.exe" set "ERPPDVAgente" AppDirectory "$INSTDIR\agente"'
+  Pop $0
+  nsExec::ExecToLog '"$INSTDIR\nssm.exe" set "ERPPDVAgente" AppEnvironmentExtra "ERP_AGENTE_CONFIG=$Dados\agente\config.json"'
+  Pop $0
+  nsExec::ExecToLog '"$INSTDIR\nssm.exe" set "ERPPDVAgente" DisplayName "ERP PDV — Agente do caixa"'
+  Pop $0
+  nsExec::ExecToLog '"$INSTDIR\nssm.exe" set "ERPPDVAgente" Start SERVICE_AUTO_START'
+  Pop $0
+  nsExec::ExecToLog '"$INSTDIR\nssm.exe" set "ERPPDVAgente" AppStdout "$Dados\log\agente.log"'
+  Pop $0
+  nsExec::ExecToLog '"$INSTDIR\nssm.exe" set "ERPPDVAgente" AppStderr "$Dados\log\agente.log"'
+  Pop $0
+  nsExec::ExecToLog '"$INSTDIR\nssm.exe" set "ERPPDVAgente" AppRotateFiles 1'
+  Pop $0
+  nsExec::ExecToLog '"$INSTDIR\nssm.exe" set "ERPPDVAgente" AppRotateBytes 10485760'
+  Pop $0
+
+  nsExec::ExecToLog 'net start ERPPDVAgente'
+  Pop $0
+
   ; ── Firewall ────────────────────────────────────────────────────────────
   ;
   ; Só a porta do servidor, e só na rede privada. Sem a regra, a segunda
@@ -315,6 +362,13 @@ Section "Sistema" SEC_SISTEMA
   Pop $0
   ${If} $0 != 0
     MessageBox MB_ICONEXCLAMATION "O sistema foi instalado, mas não respondeu na verificação.$\n$\nAbra os Serviços do Windows e confira se $\"ERP PDV — Servidor$\" está em execução.$\n$\nO relatório está em:$\n$Dados\log\servidor.log"
+  ${EndIf}
+
+  DetailPrint "Conferindo o Agente do caixa..."
+  nsExec::ExecToLog '"$INSTDIR\node\node.exe" "$INSTDIR\instalador\index.js" verificar-agente --dados "$Dados"'
+  Pop $0
+  ${If} $0 != 0
+    MessageBox MB_ICONEXCLAMATION "O sistema foi instalado, mas o Agente do caixa não respondeu.$\n$\nO caixa vende normalmente enquanto o servidor estiver ligado, mas ainda não vende com ele parado.$\n$\nAbra os Serviços do Windows e confira se $\"ERP PDV — Agente do caixa$\" está em execução.$\n$\nO relatório está em:$\n$Dados\log\agente.log"
   ${EndIf}
 
   ; ── Atalhos ─────────────────────────────────────────────────────────────
@@ -359,6 +413,13 @@ FunctionEnd
 Section "Uninstall"
   SetShellVarContext all
   StrCpy $Dados "$APPDATA\ERP PDV"
+
+  ; A fila de vendas e a configuração do Agente ficam em `$Dados\agente`: uma
+  ; venda feita sem servidor pode ainda não ter chegado ao banco.
+  nsExec::ExecToLog 'net stop ERPPDVAgente'
+  Pop $0
+  nsExec::ExecToLog '"$INSTDIR\nssm.exe" remove "ERPPDVAgente" confirm'
+  Pop $0
 
   nsExec::ExecToLog 'net stop ERPPDVServidor'
   Pop $0

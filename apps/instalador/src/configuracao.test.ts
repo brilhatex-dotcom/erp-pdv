@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  configuracaoDoAgente,
   conteudoDoEnv,
-  conteudoDoEnvDoAgente,
   type DadosDaInstalacao,
   gerarSegredos,
   lerSegredosDoEnv,
@@ -29,6 +29,7 @@ function dados(sobrescritas: Partial<DadosDaInstalacao> = {}): DadosDaInstalacao
       senhaBanco: "senha-de-teste",
       segredoToken: "token-de-teste-com-mais-de-32-caracteres",
       segredoAgente: "agente-de-teste",
+      credencialAgente: "credencial-de-teste-com-mais-de-32-caracteres",
     },
     estacao: "BALCAO-01",
     ...sobrescritas,
@@ -45,6 +46,7 @@ describe("segredos", () => {
     expect(primeira.segredoToken).not.toBe(segunda.segredoToken);
     expect(primeira.senhaBanco).not.toBe(segunda.senhaBanco);
     expect(primeira.segredoAgente).not.toBe(segunda.segredoAgente);
+    expect(primeira.credencialAgente).not.toBe(segunda.credencialAgente);
   });
 
   it("🔑 o token tem tamanho suficiente para o servidor aceitar", () => {
@@ -54,6 +56,7 @@ describe("segredos", () => {
     const segredos = gerarSegredos();
 
     expect(segredos.segredoToken.length).toBeGreaterThanOrEqual(32);
+    expect(segredos.credencialAgente.length).toBeGreaterThanOrEqual(32);
   });
 
   it("🔑 a senha do banco não tem caractere que quebre a URL de conexão", () => {
@@ -159,17 +162,69 @@ describe("arquivo de configuração do servidor", () => {
   });
 });
 
-describe("configuração do agente na estação", () => {
-  it("aponta para o servidor da loja e leva o segredo", () => {
-    const env = conteudoDoEnvDoAgente({
-      servidor: "SERVIDOR-LOJA",
+describe("configuração do Agente na estação", () => {
+  const PASTA = "C:\\ProgramData\\ERP PDV\\agente";
+
+  function gerar(anterior?: string) {
+    const { conteudo, anteriorIlegivel } = configuracaoDoAgente({
+      pasta: PASTA,
       portaServidor: 3000,
-      segredoAgente: "abc123",
+      estacao: "BALCAO-01",
+      segredos: dados().segredos,
+      anterior,
     });
 
-    expect(env).toContain("ERP_SERVIDOR=http://SERVIDOR-LOJA:3000");
-    expect(env).toContain("ERP_SEGREDO_AGENTE=abc123");
+    return { lido: JSON.parse(conteudo) as Record<string, unknown>, anteriorIlegivel };
+  }
+
+  it("🔑 leva os mesmos segredos que o servidor recebe", () => {
+    // Divergir aqui é silencioso: a tela não fala com o Agente, ou a venda feita
+    // sem servidor fica na fila para sempre.
+    const env = conteudoDoEnv(dados());
+    const { lido } = gerar();
+
+    expect(env).toContain(`SEGREDO_AGENTE=${String(lido["segredo"])}\n`);
+    expect(env).toContain(`CREDENCIAL_AGENTE=${String(lido["credencial"])}\n`);
   });
+
+  it("aponta para o servidor desta máquina e guarda a fila fora do programa", () => {
+    const { lido, anteriorIlegivel } = gerar();
+
+    expect(lido["api"]).toBe("http://127.0.0.1:3000");
+    expect(lido["pastaDados"]).toBe("C:/ProgramData/ERP PDV/agente");
+    expect(lido["impressora"]).toEqual({ tipo: "NENHUMA" });
+    expect(anteriorIlegivel).toBe(false);
+  });
+
+  it("🔑 aceita a tela pelo nome da máquina como o navegador o escreve", () => {
+    expect(gerar().lido["origensPermitidas"]).toEqual([
+      "http://localhost:3000",
+      "http://127.0.0.1:3000",
+      "http://balcao-01:3000",
+    ]);
+  });
+
+  it("🔑 a reinstalação preserva a impressora e troca o resto", () => {
+    const impressora = { tipo: "REDE", host: "192.168.0.50", porta: 9100 };
+    const { lido } = gerar(
+      `\uFEFF${JSON.stringify({ impressora, colunas: 32, segredo: "velho", api: "http://velho" })}`,
+    );
+
+    expect(lido["impressora"]).toEqual(impressora);
+    expect(lido["colunas"]).toBe(32);
+    expect(lido["segredo"]).toBe("agente-de-teste");
+    expect(lido["api"]).toBe("http://127.0.0.1:3000");
+  });
+
+  it.each(['{"impressora": {"tipo": "REDE",}', "null", ""])(
+    "🔑 avisa quando não dá para ler a anterior (%j), para ninguém perder a impressora calado",
+    (anterior) => {
+      const { lido, anteriorIlegivel } = gerar(anterior);
+
+      expect(anteriorIlegivel).toBe(true);
+      expect(lido["impressora"]).toEqual({ tipo: "NENHUMA" });
+    },
+  );
 });
 
 describe("reinstalação por cima de uma loja em operação", () => {
@@ -184,6 +239,7 @@ describe("reinstalação por cima de uma loja em operação", () => {
       senhaBanco: "senha-de-teste",
       segredoToken: "token-de-teste-com-mais-de-32-caracteres",
       segredoAgente: "agente-de-teste",
+      credencialAgente: "credencial-de-teste-com-mais-de-32-caracteres",
     });
   });
 
@@ -206,10 +262,18 @@ describe("reinstalação por cima de uma loja em operação", () => {
     expect(lerSegredosDoEnv("")).toBeUndefined();
   });
 
-  it("grava o segredo do Agente, para não desemparelhar as estações", () => {
-    // O servidor não lê este segredo, mas o instalador da estação lê. Se ele
-    // sumisse do `.env`, a reinstalação geraria outro e o caixa pararia de
-    // imprimir.
-    expect(conteudoDoEnv(dados())).toContain("SEGREDO_AGENTE=agente-de-teste");
+  it("🔑 atualizar da versão sem credencial gera só ela", () => {
+    // A loja que atualiza tem os outros três e um banco que só abre com a senha
+    // deles. Tratar a falta da credencial como arquivo truncado trocaria tudo.
+    const daVersaoAnterior = conteudoDoEnv(dados()).replace(
+      /^CREDENCIAL_AGENTE=.*\n/m,
+      "",
+    );
+    const lidos = lerSegredosDoEnv(daVersaoAnterior, () => Buffer.alloc(32, 7));
+
+    expect(lidos).toEqual({
+      ...dados().segredos,
+      credencialAgente: Buffer.alloc(32, 7).toString("base64url"),
+    });
   });
 });

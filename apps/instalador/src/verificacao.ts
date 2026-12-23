@@ -56,17 +56,9 @@ export async function esperarServidor(
   dependencias: DependenciasDaEspera,
   esperaMaximaMs = ESPERA_MAXIMA_MS,
 ): Promise<ResultadoDaVerificacao> {
-  const limite = dependencias.agora() + esperaMaximaMs;
-
-  for (;;) {
-    const respondeu = await tentou(url, dependencias);
-
-    if (respondeu) {
-      return { tipo: "OK", nome: "Servidor", detalhe: "Respondeu em /saude." };
-    }
-
-    if (dependencias.agora() >= limite) {
-      return {
+  return (await respondeuATempo(url, dependencias, esperaMaximaMs))
+    ? { tipo: "OK", nome: "Servidor", detalhe: "Respondeu em /saude." }
+    : {
         tipo: "FALHOU",
         nome: "Servidor",
         comoResolver:
@@ -74,7 +66,41 @@ export async function esperarServidor(
           '"ERP PDV — Servidor" está em execução. Se estiver parado, inicie-o e ' +
           "tente novamente.",
       };
-    }
+}
+
+/**
+ * Espera o Agente Local responder.
+ *
+ * O `buscar` de quem chama leva o segredo da configuração gravada: assim a
+ * conferência prova também que o Agente leu o arquivo certo, e não só que há
+ * alguma coisa na porta.
+ */
+export async function esperarAgente(
+  url: string,
+  dependencias: DependenciasDaEspera,
+  esperaMaximaMs = ESPERA_MAXIMA_MS,
+): Promise<ResultadoDaVerificacao> {
+  return (await respondeuATempo(url, dependencias, esperaMaximaMs))
+    ? { tipo: "OK", nome: "Agente do caixa" }
+    : {
+        tipo: "FALHOU",
+        nome: "Agente do caixa",
+        comoResolver:
+          "O sistema funciona, mas o caixa ainda não vende com o servidor parado. " +
+          'Confira o serviço "ERP PDV — Agente do caixa" e o arquivo agente.log.',
+      };
+}
+
+async function respondeuATempo(
+  url: string,
+  dependencias: DependenciasDaEspera,
+  esperaMaximaMs: number,
+): Promise<boolean> {
+  const limite = dependencias.agora() + esperaMaximaMs;
+
+  for (;;) {
+    if (await tentou(url, dependencias)) return true;
+    if (dependencias.agora() >= limite) return false;
 
     await dependencias.esperar(INTERVALO_MS);
   }

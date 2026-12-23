@@ -135,6 +135,16 @@ jobs:
           New-Item -ItemType Directory -Force -Path "$conteudo/agente" | Out-Null
           Copy-Item -Recurse "apps/agente/dist/*" "$conteudo/agente/"
 
+          # Com as dependências e o `package.json`, pelos mesmos motivos do
+          # servidor. Sem elas o serviço morre no primeiro `import`, e a loja só
+          # descobre no dia em que o servidor cair.
+          pnpm --filter @erp/agente deploy --prod --legacy "dist-instalador/agente-deps"
+          Copy-Item -Recurse "dist-instalador/agente-deps/node_modules" "$conteudo/agente/"
+          Copy-Item "dist-instalador/agente-deps/package.json" "$conteudo/agente/"
+          Remove-Item -Recurse -Force "dist-instalador/agente-deps"
+
+          Limpar-Arvore "$conteudo/agente/node_modules"
+
           # ── Instalador ────────────────────────────────────────────────────
           #
           # Vai com `node_modules` porque é ele quem aplica as migrações, e o
@@ -247,7 +257,11 @@ jobs:
             "instalador/package.json",
             "instalador/node_modules/prisma/build/index.js",
             "instalador/engines/schema-engine-windows.exe",
-            "agente/index.js"
+            "agente/index.js",
+            "agente/package.json",
+            "agente/node_modules/@erp/agente-contrato/dist/index.js",
+            "agente/node_modules/zod/package.json",
+            "instalador/node_modules/@erp/agente-contrato/dist/index.js"
           )
 
           $faltando = $exigidos | Where-Object { -not (Test-Path "$conteudo/$_") }
@@ -303,6 +317,31 @@ jobs:
             $exemplo = $longos | Sort-Object Length -Descending | Select-Object -First 3
             throw "Caminhos acima de $LIMITE caracteres ($($longos.Count)): o NSIS falharia ao copiá-los.`n$($exemplo -join "`n")"
           }
+
+          # ── O Agente sobe a partir do que vai ser instalado ───────────────
+          #
+          # Conferir arquivo por arquivo não pega dependência que faltou. Subir
+          # o processo, com o Node embarcado e a configuração que o próprio
+          # instalador grava, pega — e é o que a loja vai fazer.
+          $prova = Join-Path $env:RUNNER_TEMP "erp pdv prova"
+          New-Item -ItemType Directory -Force -Path "$prova/raiz/servidor" | Out-Null
+          $node = (Resolve-Path "$conteudo/node/node.exe").Path
+          $instalador = (Resolve-Path "$conteudo/instalador/index.js").Path
+
+          & $node $instalador preparar --raiz "$prova/raiz" --dados "$prova/dados"
+          if ($LASTEXITCODE -ne 0) { throw "O passo preparar falhou com código $LASTEXITCODE" }
+
+          $env:ERP_AGENTE_CONFIG = "$prova/dados/agente/config.json"
+          $agente = Start-Process $node -ArgumentList "index.js" `
+            -WorkingDirectory "$conteudo/agente" -PassThru -NoNewWindow `
+            -RedirectStandardError "$prova/agente.log"
+
+          & $node $instalador verificar-agente --dados "$prova/dados"
+          $respondeu = $LASTEXITCODE -eq 0
+
+          Stop-Process -Id $agente.Id -Force -ErrorAction SilentlyContinue
+          Get-Content "$prova/agente.log" -ErrorAction SilentlyContinue | Write-Host
+          if (-not $respondeu) { throw "O Agente do caixa não subiu a partir do conteúdo do instalador." }
 
           $mb = [math]::Round(
             ((Get-ChildItem $conteudo -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), 1)
