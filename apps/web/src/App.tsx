@@ -14,6 +14,7 @@ import { CopiasDeSeguranca } from "./telas/CopiasDeSeguranca.js";
 import { Empresa } from "./telas/Empresa.js";
 import { Financeiro } from "./telas/Financeiro.js";
 import { ConsultarProduto } from "./telas/ConsultarProduto.js";
+import { EscolherSenha } from "./telas/EscolherSenha.js";
 import { Estoque } from "./telas/Estoque.js";
 import { Fornecedores } from "./telas/Fornecedores.js";
 import { Inicio } from "./telas/Inicio.js";
@@ -82,6 +83,8 @@ export function App(): ReactNode {
   }
 
   if (usuario === undefined) return <Login />;
+
+  if (usuario.precisaTrocarCredencial) return <EscolherSenha />;
 
   return <Retaguarda />;
 }

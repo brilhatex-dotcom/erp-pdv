@@ -5,6 +5,8 @@ import {
   type Identificador,
   Identificador as Id,
   type Permissao,
+  type SessaoAcesso,
+  type Usuario,
 } from "@erp/domain";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { jwtVerify, SignJWT } from "jose";
@@ -12,6 +14,9 @@ import { jwtVerify, SignJWT } from "jose";
 import type { Container } from "../composicao/container.js";
 
 import { responderErro } from "./erros.js";
+
+/** Nome do campo do token que marca a credencial provisória. */
+const TROCA_PENDENTE = "trc";
 
 /** Quem está por trás da requisição, depois do token conferido. */
 export interface Autenticado {
@@ -54,7 +59,8 @@ function emissor(container: Container): string {
  */
 export async function emitirTokenAcesso(
   container: Container,
-  dados: Autenticado,
+  usuario: Usuario,
+  sessao: SessaoAcesso,
 ): Promise<string> {
   const segredo = new TextEncoder().encode(container.ambiente.SEGREDO_TOKEN);
   const agora = container.relogio.agora();
@@ -63,26 +69,44 @@ export async function emitirTokenAcesso(
   );
 
   return new SignJWT({
-    sid: dados.sessaoId.valor,
-    ctx: dados.contexto,
-    mat: dados.matricula,
+    sid: sessao.id.valor,
+    ctx: sessao.contexto,
+    mat: usuario.matricula.valor,
+    // Vai no token para a recusa não custar uma consulta por requisição.
+    ...(usuario.precisaTrocarEm(sessao.contexto) ? { [TROCA_PENDENTE]: true } : {}),
   })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuer(emissor(container))
-    .setSubject(dados.usuarioId.valor)
+    .setSubject(usuario.id.valor)
     .setIssuedAt(Math.floor(agora.getTime() / 1000))
     .setExpirationTime(Math.floor(expiraEm.getTime() / 1000))
     .sign(segredo);
 }
 
+export interface OpcoesDaAutenticacao {
+  /**
+   * A rota atende quem ainda não escolheu a própria credencial.
+   *
+   * Só as três que servem para escolher ou desistir: saber quem é, trocar e sair.
+   */
+  readonly aceitaTrocaPendente?: boolean;
+}
+
 /**
  * Exige token válido.
+ *
+ * E, por padrão, que a credencial já seja da pessoa: enquanto for a que o
+ * administrador definiu, dois a conhecem, e o que fosse feito com ela não provaria
+ * quem fez (ADR-0032). A tela pede a troca; quem impede o resto é esta recusa.
  *
  * Devolve 401 em qualquer falha, sem distinguir token ausente de token
  * adulterado na mensagem — a distinção existe só no `codigo`, para o cliente
  * decidir entre renovar e reautenticar.
  */
-export function exigirAutenticacao(container: Container) {
+export function exigirAutenticacao(
+  container: Container,
+  { aceitaTrocaPendente = false }: OpcoesDaAutenticacao = {},
+) {
   const segredo = new TextEncoder().encode(container.ambiente.SEGREDO_TOKEN);
   const deQuem = emissor(container);
 
@@ -99,6 +123,8 @@ export function exigirAutenticacao(container: Container) {
       );
       return;
     }
+
+    let trocaPendente: boolean;
 
     try {
       const { payload } = await jwtVerify(cabecalho.slice("Bearer ".length), segredo, {
@@ -118,12 +144,26 @@ export function exigirAutenticacao(container: Container) {
         contexto: payload["ctx"] as ContextoSessao,
         matricula: String(payload["mat"]),
       };
+      trocaPendente = payload[TROCA_PENDENTE] === true;
     } catch {
       // Assinatura inválida, expirado ou malformado — todos 401. Distinguir
       // ajudaria mais quem está forjando token do que quem está operando.
       await responderErro(
         resposta,
         new ErroNaoAutorizado("TOKEN_INVALIDO", "Sua sessão expirou. Entre de novo."),
+      );
+      return;
+    }
+
+    if (trocaPendente && !aceitaTrocaPendente) {
+      await responderErro(
+        resposta,
+        new ErroNaoAutorizado(
+          "TROCA_DE_CREDENCIAL_OBRIGATORIA",
+          requisicao.autenticado.contexto === "PDV"
+            ? "Escolha o seu PIN para continuar."
+            : "Escolha a sua senha para continuar.",
+        ),
       );
       return;
     }

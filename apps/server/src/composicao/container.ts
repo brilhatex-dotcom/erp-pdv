@@ -59,6 +59,7 @@ import {
   RemoverPagamento,
   RetomarVenda,
   SuspenderVenda,
+  TrocarCredencialProvisoria,
   type Relogio,
   type Repositorios,
   type UnitOfWork,
@@ -167,6 +168,7 @@ export interface Container {
   readonly cadastrarUsuario: CadastrarUsuario;
   readonly alterarUsuario: AlterarUsuario;
   readonly definirCredencial: DefinirCredencial;
+  readonly trocarCredencialProvisoria: TrocarCredencialProvisoria;
   readonly redefinirSenhaDoAdministrador: RedefinirSenhaDoAdministrador;
   readonly criarPrimeiroAdministrador: CriarPrimeiroAdministrador;
   readonly instalacaoPrecisaConfiguracao: InstalacaoPrecisaConfiguracao;
@@ -319,7 +321,12 @@ export function montarContainer(
 
     cadastrarUsuario: new CadastrarUsuario(unitOfWork, geradorId, hasher),
     alterarUsuario: new AlterarUsuario(unitOfWork, geradorId),
-    definirCredencial: new DefinirCredencial(unitOfWork, hasher),
+    definirCredencial: new DefinirCredencial(unitOfWork, relogio, geradorId, hasher),
+    trocarCredencialProvisoria: new TrocarCredencialProvisoria(
+      unitOfWork,
+      relogio,
+      hasher,
+    ),
     redefinirSenhaDoAdministrador: new RedefinirSenhaDoAdministrador(
       unitOfWork,
       relogio,

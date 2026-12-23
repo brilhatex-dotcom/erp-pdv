@@ -1,5 +1,6 @@
 import {
   type CodigoPapelPadrao,
+  type CredencialHash,
   type DomainError,
   err,
   ErroConflito,
@@ -10,12 +11,16 @@ import {
   ok,
   Papel,
   papelPadrao,
+  Pin,
   type Result,
+  Senha,
   Usuario,
 } from "@erp/domain";
 
+import { auditar } from "../../auditoria/RegistroAuditoria.js";
 import type { GeradorId } from "../../portas/infraestrutura/GeradorId.js";
 import type { Hasher } from "../../portas/infraestrutura/Hasher.js";
+import type { Relogio } from "../../portas/infraestrutura/Relogio.js";
 import type { UnitOfWork } from "../../portas/infraestrutura/UnitOfWork.js";
 
 /**
@@ -66,12 +71,9 @@ export class CadastrarUsuario {
       );
     }
 
-    // O hash é caro e fica **fora** da transação: mantê-lo dentro seguraria a
-    // conexão do banco por centenas de milissegundos a cada cadastro.
-    const hashPin =
-      entrada.pin === undefined ? undefined : await this.hasher.hash(entrada.pin);
-    const hashSenha =
-      entrada.senha === undefined ? undefined : await this.hasher.hash(entrada.senha);
+    const hashes = await calcularHashes(this.hasher, entrada);
+    if (hashes.isErr()) return err(hashes.error);
+    const { hashPin, hashSenha } = hashes.unwrap();
 
     return this.unitOfWork.transacao(async (repositorios) => {
       const existente = await repositorios.usuarios.porMatricula(matricula.unwrap());
@@ -189,20 +191,21 @@ export interface EntradaDefinirCredencial {
   readonly id: Identificador;
   readonly pin?: string | undefined;
   readonly senha?: string | undefined;
-  /** Verdadeiro quando é o próprio usuário trocando a sua. */
-  readonly propria: boolean;
+  /** Quem está definindo. Quando é a própria pessoa, a credencial já é dela. */
+  readonly executadoPor: Identificador;
 }
 
 /**
- * Define ou troca PIN e senha.
+ * Define ou repõe PIN e senha, por quem gere usuários.
  *
- * Quando o **administrador** define a de outra pessoa, ela nasce marcada para
- * troca: ele acabou de conhecê-la. Quando é o **próprio usuário** trocando a
- * sua, a marca sai — é exatamente o ato de trocar que a satisfaz.
+ * A credencial definida para **outra** pessoa nasce provisória: quem a digitou
+ * acabou de conhecê-la, e o próximo acesso obriga a escolher outra (ADR-0032).
  */
 export class DefinirCredencial {
   constructor(
     private readonly unitOfWork: UnitOfWork,
+    private readonly relogio: Relogio,
+    private readonly geradorId: GeradorId,
     private readonly hasher: Hasher,
   ) {}
 
@@ -213,10 +216,9 @@ export class DefinirCredencial {
       );
     }
 
-    const hashPin =
-      entrada.pin === undefined ? undefined : await this.hasher.hash(entrada.pin);
-    const hashSenha =
-      entrada.senha === undefined ? undefined : await this.hasher.hash(entrada.senha);
+    const hashes = await calcularHashes(this.hasher, entrada);
+    if (hashes.isErr()) return err(hashes.error);
+    const { hashPin, hashSenha } = hashes.unwrap();
 
     return this.unitOfWork.transacao(async (repositorios) => {
       const usuario = await repositorios.usuarios.porId(entrada.id);
@@ -227,27 +229,77 @@ export class DefinirCredencial {
         );
       }
 
-      if (hashPin !== undefined) usuario.definirPin(hashPin);
-      if (hashSenha !== undefined) usuario.definirSenha(hashSenha);
-
-      if (!entrada.propria) {
-        // Definida por outra pessoa: ela conhece a credencial, então o próximo
-        // acesso obriga a trocar. `definirPin` e `definirSenha` já limpam a
-        // marca — daí ela ser reposta aqui, e não o contrário.
-        usuario.exigirTrocaDeCredencial();
-
-        // E destrava: o caso real desta operação é "o operador esqueceu o PIN e
-        // ficou bloqueado". Sem isto, o administrador reporia a credencial e o
-        // operador continuaria preso até o bloqueio expirar sozinho — que é
-        // como o suporte é acionado duas vezes pelo mesmo problema.
-        usuario.desbloquear();
+      if (entrada.executadoPor.equals(entrada.id)) {
+        if (hashPin !== undefined) usuario.definirPin(hashPin);
+        if (hashSenha !== undefined) usuario.definirSenha(hashSenha);
+        await repositorios.usuarios.salvar(usuario);
+        return ok(undefined);
       }
 
+      if (hashPin !== undefined) usuario.definirPinProvisorio(hashPin);
+      if (hashSenha !== undefined) usuario.definirSenhaProvisoria(hashSenha);
+
+      // E destrava: o caso real desta operação é "o operador esqueceu o PIN e
+      // ficou bloqueado". Sem isto, o administrador reporia a credencial e o
+      // operador continuaria preso até o bloqueio expirar sozinho — que é
+      // como o suporte é acionado duas vezes pelo mesmo problema.
+      usuario.desbloquear();
+
       await repositorios.usuarios.salvar(usuario);
+
+      // Até a pessoa trocar, duas a conhecem: o que for feito no nome dela nesse
+      // intervalo só se esclarece sabendo quem definiu, e quando.
+      await auditar(repositorios, this.geradorId, {
+        ocorridoEm: this.relogio.agora(),
+        acao: "CREDENCIAL_REPOSTA",
+        usuarioId: entrada.executadoPor,
+        descricao: `${oQueMudou(hashPin, hashSenha)} de ${usuario.nome} (matrícula ${usuario.matricula.valor}), até ela trocar no próximo acesso`,
+        entidade: "usuario",
+        entidadeId: usuario.id,
+      });
 
       return ok(undefined);
     });
   }
+}
+
+function oQueMudou(
+  hashPin: CredencialHash | undefined,
+  hashSenha: CredencialHash | undefined,
+): string {
+  if (hashSenha === undefined) return "PIN provisório";
+  return hashPin === undefined ? "Senha provisória" : "PIN e senha provisórios";
+}
+
+/**
+ * Confere e calcula o hash do que veio.
+ *
+ * Chamada **fora** da transação: o hash é caro de propósito, e dentro seguraria a
+ * conexão do banco por centenas de milissegundos.
+ */
+export async function calcularHashes(
+  hasher: Hasher,
+  entrada: { readonly pin?: string | undefined; readonly senha?: string | undefined },
+): Promise<
+  Result<
+    {
+      readonly hashPin: CredencialHash | undefined;
+      readonly hashSenha: CredencialHash | undefined;
+    },
+    DomainError
+  >
+> {
+  const pin = entrada.pin === undefined ? undefined : Pin.criar(entrada.pin);
+  if (pin?.isErr() === true) return err(pin.error);
+
+  const senha = entrada.senha === undefined ? undefined : Senha.criar(entrada.senha);
+  if (senha?.isErr() === true) return err(senha.error);
+
+  return ok({
+    hashPin: pin === undefined ? undefined : await hasher.hash(pin.unwrap().valorEmClaro),
+    hashSenha:
+      senha === undefined ? undefined : await hasher.hash(senha.unwrap().valorEmClaro),
+  });
 }
 
 interface RepositorioDePapeis {

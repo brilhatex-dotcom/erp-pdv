@@ -312,6 +312,18 @@ describe("Sessão de acesso — ida e volta pelo banco", () => {
     expect((await sessoes.porId(SESSAO_2))?.estaRevogada).toBe(true);
   });
 
+  it("poupa a sessão de quem está trocando a própria credencial", async () => {
+    await preparar();
+    const sessoes = new SessaoAcessoRepositorioPrisma(prisma);
+    await sessoes.salvar(sessao());
+    await sessoes.salvar(sessao(SESSAO_2, SESSAO_2));
+
+    await sessoes.revogarDoUsuario(USUARIO_ID, AGORA, SESSAO_2);
+
+    expect((await sessoes.porId(SESSAO_ID))?.estaRevogada).toBe(true);
+    expect((await sessoes.porId(SESSAO_2))?.estaRevogada).toBe(false);
+  });
+
   it("não sobrescreve a revogação já registrada", async () => {
     await preparar();
     const sessoes = new SessaoAcessoRepositorioPrisma(prisma);

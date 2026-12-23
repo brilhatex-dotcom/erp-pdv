@@ -68,6 +68,9 @@ O caixa entra com **PIN** de 6 números; a retaguarda, com **senha** de pelo
 menos 12 caracteres. PIN esquecido não se recupera: o administrador define um
 novo na mesma tela.
 
+O que você digita aqui é **provisório**. Na primeira entrada, o sistema pede que a
+pessoa escolha outro, que só ela saiba. Avise a equipe antes de abrir a loja.
+
 **Uma matrícula por pessoa, sempre.** O sistema registra quem vendeu, quem deu
 desconto e quem liberou — e esse registro só vale se ninguém empresta o PIN.
 

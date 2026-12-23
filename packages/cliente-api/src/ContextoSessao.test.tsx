@@ -364,3 +364,70 @@ describe("provedor sem cliente injetado", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("credencial provisória", () => {
+  const EXIGE_TROCA = json(403, {
+    erro: { codigo: "TROCA_DE_CREDENCIAL_OBRIGATORIA", mensagem: "Escolha a sua senha." },
+  });
+
+  async function comPendencia(rotas: Rotas) {
+    const { result } = renderHook(() => useSessao(), {
+      wrapper: envolver(
+        montarCliente({
+          "/api/acesso/eu": () =>
+            json(200, { ...USUARIO, precisaTrocarCredencial: true }),
+          ...rotas,
+        }),
+      ),
+    });
+    await waitFor(() => {
+      expect(result.current.usuario).toBeDefined();
+    });
+    return result;
+  }
+
+  it("🔑 escolhida a nova, segue com o token novo e sem entrar de novo", async () => {
+    const sessao = await comPendencia({
+      "/api/acesso/minha-credencial": () => json(200, { token: "livre" }),
+    });
+    expect(sessao.current.usuario?.precisaTrocarCredencial).toBe(true);
+
+    await act(() => sessao.current.trocarCredencial("girafa violino janela"));
+
+    expect(sessao.current.usuario?.precisaTrocarCredencial).toBe(false);
+    expect(sessao.current.cliente.sessao.token).toBe("livre");
+  });
+
+  it("a recusa chega à tela, e a exigência continua", async () => {
+    const sessao = await comPendencia({
+      "/api/acesso/minha-credencial": () =>
+        json(400, {
+          erro: { codigo: "CREDENCIAL_REPETIDA", mensagem: "Escolha outra." },
+        }),
+    });
+
+    await act(async () => {
+      await expect(sessao.current.trocarCredencial("a mesma")).rejects.toMatchObject({
+        codigo: "CREDENCIAL_REPETIDA",
+      });
+    });
+
+    expect(sessao.current.usuario?.precisaTrocarCredencial).toBe(true);
+  });
+
+  it("🔑 PIN reposto no meio do turno: a recusa do servidor leva à troca", async () => {
+    const sessao = await comPendencia({
+      "/api/acesso/eu": () => json(200, USUARIO),
+      "/api/produtos": () => EXIGE_TROCA,
+    });
+    expect(sessao.current.usuario?.precisaTrocarCredencial).toBe(false);
+
+    await act(async () => {
+      await expect(
+        sessao.current.cliente.requisitar("/api/produtos"),
+      ).rejects.toMatchObject({ status: 403 });
+    });
+
+    expect(sessao.current.usuario?.precisaTrocarCredencial).toBe(true);
+  });
+});

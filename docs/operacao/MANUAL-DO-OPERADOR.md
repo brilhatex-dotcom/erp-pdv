@@ -42,6 +42,9 @@ venda em andamento volta sozinha.
 
 Digite a **matrícula**, a **senha numérica (PIN, 6 números)** e aperte Enter.
 
+- **É a sua primeira vez**, ou o administrador trocou seu PIN? A tela pede que você
+  escolha um só seu: digite 6 números, Enter, repita e Enter. Evite repetidos ou em
+  sequência.
 - Errou o PIN? A tela apaga só o PIN — digite de novo.
 - Muitos erros seguidos **bloqueiam o usuário por um tempo**. Não insista:
   chame o supervisor.

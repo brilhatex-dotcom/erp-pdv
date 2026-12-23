@@ -103,6 +103,67 @@ describe("Restauração de sessão", () => {
   });
 });
 
+describe("senha provisória", () => {
+  const COM_PENDENCIA: Rotas = {
+    "/api/acesso/eu": () =>
+      json(200, { ...USUARIO_GERENTE, precisaTrocarCredencial: true }),
+  };
+
+  async function preencher(senha: string, repetida: string): Promise<void> {
+    const nova = await screen.findByLabelText(/Senha nova/);
+    await userEvent.clear(nova);
+    if (senha !== "") await userEvent.type(nova, senha);
+    const repita = screen.getByLabelText(/Repita a senha/);
+    await userEvent.clear(repita);
+    if (repetida !== "") await userEvent.type(repita, repetida);
+    await userEvent.click(screen.getByRole("button", { name: "Guardar e continuar" }));
+  }
+
+  it("🔑 pede a senha da pessoa antes de mostrar a retaguarda", async () => {
+    montarApp({
+      ...COM_PENDENCIA,
+      "/api/acesso/minha-credencial": () => json(200, { token: "livre" }),
+    });
+
+    expect(
+      await screen.findByRole("heading", { name: "Escolha a sua senha" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+
+    await preencher("curta", "curta");
+    expect(screen.getByRole("alert")).toHaveTextContent("ao menos 12 caracteres");
+
+    await preencher("girafa violino janela", "girafa violino janelas");
+    expect(screen.getByRole("alert")).toHaveTextContent("não são iguais");
+
+    await preencher("girafa violino janela", "girafa violino janela");
+    expect(
+      await screen.findByRole("navigation", { name: "Seções da retaguarda" }),
+    ).toBeVisible();
+  });
+
+  it("mostra o motivo da recusa e deixa sair", async () => {
+    montarApp({
+      ...COM_PENDENCIA,
+      "/api/acesso/minha-credencial": () =>
+        json(400, {
+          erro: {
+            codigo: "CREDENCIAL_REPETIDA",
+            mensagem: "Escolha uma senha diferente da que você recebeu.",
+          },
+        }),
+      "/api/acesso/sair": () => json(200, {}),
+    });
+
+    await preencher("senha que o dono criou", "senha que o dono criou");
+    expect(await screen.findByRole("alert")).toHaveTextContent("diferente da que você");
+    expect(screen.getByLabelText(/Senha nova/)).toHaveValue("");
+
+    await userEvent.click(screen.getByRole("button", { name: "Sair" }));
+    expect(await screen.findByRole("button", { name: "Entrar" })).toBeVisible();
+  });
+});
+
 describe("Login da retaguarda", () => {
   it("🔑 o e-mail que o navegador guardou de outro sistema não fica na matrícula", async () => {
     montarApp(SEM_SESSAO);

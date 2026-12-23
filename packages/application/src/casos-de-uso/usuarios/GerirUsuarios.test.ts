@@ -23,7 +23,12 @@ function montar() {
       ambiente.hasher,
     ),
     alterar: new AlterarUsuario(ambiente.unitOfWork, ambiente.geradorId),
-    definirCredencial: new DefinirCredencial(ambiente.unitOfWork, ambiente.hasher),
+    definirCredencial: new DefinirCredencial(
+      ambiente.unitOfWork,
+      ambiente.relogio,
+      ambiente.geradorId,
+      ambiente.hasher,
+    ),
     primeiroAdmin: new CriarPrimeiroAdministrador(
       ambiente.unitOfWork,
       ambiente.geradorId,
@@ -420,13 +425,21 @@ describe("Definição de credencial", () => {
     const reposta = await sistema.definirCredencial.executar({
       id: criado.id,
       pin: "999888",
-      propria: false,
+      executadoPor: ADMIN_ID,
     });
 
     expect(reposta.isOk()).toBe(true);
     expect(criado.estaBloqueado(AGORA)).toBe(false);
     // E exige troca: o administrador acabou de conhecer o PIN novo.
     expect(criado.precisaTrocarCredencial).toBe(true);
+    // E fica escrito quem o definiu: até a troca, duas pessoas o conhecem.
+    expect(sistema.auditoria.registros).toHaveLength(1);
+    expect(sistema.auditoria.registros[0]).toMatchObject({
+      acao: "CREDENCIAL_REPOSTA",
+      usuarioId: ADMIN_ID,
+      descricao:
+        "PIN provisório de Maria (matrícula 42), até ela trocar no próximo acesso",
+    });
   });
 
   it("🔑 quando é o próprio usuário, a exigência de troca é satisfeita", async () => {
@@ -444,10 +457,67 @@ describe("Definição de credencial", () => {
     await sistema.definirCredencial.executar({
       id: criado.id,
       pin: "999888",
-      propria: true,
+      executadoPor: criado.id,
     });
 
     expect(criado.precisaTrocarCredencial).toBe(false);
+  });
+
+  it.each([
+    [{ senha: "outra-senha-bem-longa" }, "Senha provisória de"],
+    [{ pin: "860412", senha: "outra-senha-bem-longa" }, "PIN e senha provisórios de"],
+  ])("a auditoria diz o que foi reposto (%#)", async (credencial, inicio) => {
+    const criado = (
+      await sistema.cadastrar.executar({
+        matricula: "42",
+        nome: "Maria",
+        papelCodigo: "GERENTE",
+        pin: "419273",
+      })
+    ).unwrap();
+
+    await sistema.definirCredencial.executar({
+      id: criado.id,
+      executadoPor: ADMIN_ID,
+      ...credencial,
+    });
+
+    expect(criado.senhaProvisoria).toBe(true);
+    expect(sistema.auditoria.registros[0]?.descricao.startsWith(inicio)).toBe(true);
+    expect(JSON.stringify(sistema.auditoria.registros)).not.toContain("bem-longa");
+  });
+
+  it("🔑 PIN óbvio e senha fraca são recusados em todo cadastro", async () => {
+    // Seis dígitos o formulário já confere; "123456" também tem seis dígitos.
+    const admin = await comAdministrador();
+    const pessoa = {
+      matricula: "42",
+      nome: "Maria",
+      papelCodigo: "OPERADOR_CAIXA",
+    } as const;
+
+    const recusas = [
+      await sistema.cadastrar.executar({ ...pessoa, pin: "123456" }),
+      await sistema.cadastrar.executar({ ...pessoa, senha: "aaaaaaaaaaaaaa" }),
+      await sistema.definirCredencial.executar({
+        id: admin.id,
+        pin: "111111",
+        executadoPor: admin.id,
+      }),
+      await sistema.primeiroAdmin.executar({
+        matricula: "2",
+        nome: "Ana",
+        senha: "senha-bem-longa-aqui",
+        pin: "654321",
+      }),
+    ].map((resultado) => resultado.isErr() && resultado.error.codigo);
+
+    expect(recusas).toEqual([
+      "PIN_PREVISIVEL",
+      "SENHA_POUCO_VARIADA",
+      "PIN_PREVISIVEL",
+      "PIN_PREVISIVEL",
+    ]);
   });
 
   it("define senha e PIN de uma vez", async () => {
@@ -457,7 +527,7 @@ describe("Definição de credencial", () => {
       id: admin.id,
       pin: "419273",
       senha: "outra-senha-bem-longa",
-      propria: true,
+      executadoPor: ADMIN_ID,
     });
 
     expect(definida.isOk()).toBe(true);
@@ -469,7 +539,7 @@ describe("Definição de credencial", () => {
 
     const definida = await sistema.definirCredencial.executar({
       id: admin.id,
-      propria: true,
+      executadoPor: ADMIN_ID,
     });
 
     expect(definida.isErr()).toBe(true);
@@ -479,7 +549,7 @@ describe("Definição de credencial", () => {
     const definida = await sistema.definirCredencial.executar({
       id: Identificador.criar("018f3a2b-7c1d-7e4f-8a9b-1c2d3e809999").unwrap(),
       pin: "419273",
-      propria: false,
+      executadoPor: ADMIN_ID,
     });
 
     expect(definida.isErr()).toBe(true);

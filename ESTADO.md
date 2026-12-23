@@ -109,7 +109,7 @@ movimentação é o pior de resolver.
 | **Servidor entrega as telas** | ✅ PDV na raiz, retaguarda em `/retaguarda`. **É o que faz o service worker registrar** | `apps/server/src/http/estaticos.ts` |
 | **Instalador Windows** | ⚠️ Instalado e reinstalado num Windows em 02/08/2026 (defeitos achados, corrigidos). A V1 foi instalada pela primeira vez em 23/12/2026 (`0.4.0-teste`): o caixa e o treino abrem; falta o roteiro completo — ver §2.1.1 | `apps/instalador/`, `.github/workflows/instalador.yml` |
 
-**3.918 testes passando**, e mais **16 no navegador** (`pnpm e2e`). Todos os portões do `CLAUDE.md` §7 verdes — o de E2E para venda completa e fechamento de caixa; o de emissão fiscal espera o fiscal.
+**3.948 testes passando**, e mais **17 no navegador** (`pnpm e2e`). Todos os portões do `CLAUDE.md` §7 verdes — o de E2E para venda completa e fechamento de caixa; o de emissão fiscal espera o fiscal.
 O grafo de dependências está **sem nenhum órfão**.
 
 Verificação completa em um comando:
@@ -332,15 +332,16 @@ não para uma loja operar legalmente.** Quem vender o produto precisa saber diss
   workflow — nada no produto muda.
 - **O modo "somente estação de caixa" não existe.** O instalador instala tudo.
   A estação precisaria só do Agente Local (ADR-0023).
-- **A troca obrigatória de senha não é cobrada.** O usuário novo nasce marcado com
-  `precisaTrocarCredencial`, o servidor informa e tem a rota
-  (`/api/acesso/minha-credencial`), mas nenhuma tela pede. ARQUITETURA.md §8.3 a
-  promete no primeiro acesso.
-- **O reset feito em Usuários não vai para a auditoria.** Só o do servidor vai
-  (ADR-0031); a §8.3 promete os dois.
-- **As cópias de segurança são legíveis por qualquer conta do Windows do servidor.**
-  `C:\ProgramData\ERP PDV\backup` herda a permissão da pasta. Fechá-la muda o passo
-  de copiar para o pendrive (`BACKUP.md`) — decidir junto com ele.
+- ~~A troca obrigatória de senha não é cobrada~~ e ~~o reset feito em Usuários não vai
+  para a auditoria~~ ✅ **Resolvidos** (ADR-0032): o servidor recusa tudo até a pessoa
+  escolher a própria credencial, uma marca para o PIN e outra para a senha.
+- ~~As cópias de segurança são legíveis por qualquer conta do Windows~~ ✅ **Resolvido no
+  instalador** (ADR-0033), junto com a pasta do banco. ⚠️ Falta rodar o workflow, que
+  confere as permissões, faz uma cópia e reinstala por cima.
+- **`usuarios.precisa_trocar_credencial` sai numa migração futura.** Só continua gravada
+  para a versão anterior poder voltar.
+- **Ninguém troca a própria credencial fora do primeiro acesso.** Passa pelo
+  administrador. Se for pedido, a tela tem de perguntar a atual (ADR-0032).
 - **O 2º computador não tem Agente.** O instalador põe servidor e Agente na mesma
   máquina: cobre a queda do programa, não a da máquina. Depende do modo "somente
   estação", acima. É o próximo passo da contingência.

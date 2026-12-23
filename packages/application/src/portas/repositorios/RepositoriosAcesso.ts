@@ -35,6 +35,14 @@ export interface SessaoAcessoRepository {
    */
   revogarFamilia(familiaId: Identificador, agora: Date): Promise<void>;
 
-  /** Encerra tudo de um usuário — troca de senha, demissão, suspeita. */
-  revogarDoUsuario(usuarioId: Identificador, agora: Date): Promise<void>;
+  /**
+   * Encerra tudo de um usuário — troca de senha, demissão, suspeita.
+   *
+   * `excetoFamilia` poupa a sessão de quem está trocando a própria credencial.
+   */
+  revogarDoUsuario(
+    usuarioId: Identificador,
+    agora: Date,
+    excetoFamilia?: Identificador,
+  ): Promise<void>;
 }

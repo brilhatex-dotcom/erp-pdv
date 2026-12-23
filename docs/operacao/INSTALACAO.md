@@ -283,6 +283,13 @@ apagado** — o desinstalador mantém banco, log e backups de propósito, porque
 estão todas as vendas da loja. Reinstalar por cima reaproveita o banco e
 preserva os segredos.
 
+**Atualizando de uma versão até a `0.4.2`**, avise a equipe antes: quem ainda usa o
+PIN ou a senha que o administrador criou terá de escolher outro na próxima entrada
+(ADR-0032).
+
+As pastas `backup`, `dados` e `agente` só abrem para administradores do Windows, porque
+têm a loja inteira dentro (ADR-0033). A `log` abre para todos.
+
 Para começar do zero — e **perder tudo** —, apague `C:\ProgramData\ERP PDV` à
 mão antes de reinstalar.
 

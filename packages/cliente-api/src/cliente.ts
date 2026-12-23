@@ -49,6 +49,8 @@ export class Sessao {
   #token: string | undefined;
   /** Avisado quando a sessão morre de vez. */
   #aoPerder: (() => void) | undefined;
+  /** Avisado quando o servidor passa a exigir a troca da credencial. */
+  #aoExigirTroca: (() => void) | undefined;
 
   get token(): string | undefined {
     return this.#token;
@@ -65,6 +67,14 @@ export class Sessao {
   perder(): void {
     this.#token = undefined;
     this.#aoPerder?.();
+  }
+
+  aoExigirTrocaDeCredencial(ouvinte: () => void): void {
+    this.#aoExigirTroca = ouvinte;
+  }
+
+  exigirTrocaDeCredencial(): void {
+    this.#aoExigirTroca?.();
   }
 }
 
@@ -170,6 +180,12 @@ export class ClienteApi {
     if (resposta.ok) return (await resposta.json()) as T;
 
     const corpo = await this.#lerErro(resposta);
+
+    // Acontece com quem já estava dentro: o administrador repôs o PIN no meio do
+    // turno, e a renovação seguinte trouxe a exigência.
+    if (corpo.erro?.codigo === "TROCA_DE_CREDENCIAL_OBRIGATORIA") {
+      this.sessao.exigirTrocaDeCredencial();
+    }
 
     throw new ErroDaApi(
       corpo.erro?.codigo ?? "FALHA_DESCONHECIDA",

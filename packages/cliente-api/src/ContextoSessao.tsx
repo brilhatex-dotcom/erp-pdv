@@ -17,6 +17,10 @@ export interface UsuarioLogado {
   readonly matricula: string;
   readonly papel: string;
   readonly permissoes: readonly string[];
+  /**
+   * A credencial usada para entrar **aqui** é provisória: a tela pede outra antes
+   * de qualquer coisa, e até lá o servidor recusa todo o resto (ADR-0032).
+   */
   readonly precisaTrocarCredencial: boolean;
 }
 
@@ -33,6 +37,8 @@ export interface ValorSessao {
    */
   readonly entrar: (matricula: string, segredo: string) => Promise<void>;
   readonly sair: () => Promise<void>;
+  /** Escolhe a própria credencial, no lugar da provisória. */
+  readonly trocarCredencial: (nova: string) => Promise<void>;
   /**
    * O usuário tem a permissão.
    *
@@ -95,6 +101,11 @@ export function ProvedorSessao({
       if (!controle.signal.aborted) setUsuario(undefined);
     });
 
+    api.sessao.aoExigirTrocaDeCredencial(() => {
+      if (controle.signal.aborted) return;
+      setUsuario((atual) => atual && { ...atual, precisaTrocarCredencial: true });
+    });
+
     void (async () => {
       try {
         const eu = await api.requisitar<UsuarioLogado>("/api/acesso/eu", {
@@ -150,14 +161,35 @@ export function ProvedorSessao({
     }
   }, [api]);
 
+  const trocarCredencial = useCallback(
+    async (nova: string): Promise<void> => {
+      const resposta = await api.requisitar<{ readonly token: string }>(
+        "/api/acesso/minha-credencial",
+        { metodo: "PUT", corpo: { nova } },
+      );
+
+      api.sessao.definir(resposta.token);
+      setUsuario((atual) => atual && { ...atual, precisaTrocarCredencial: false });
+    },
+    [api],
+  );
+
   const pode = useCallback(
     (permissao: string): boolean => usuario?.permissoes.includes(permissao) ?? false,
     [usuario],
   );
 
   const valor = useMemo<ValorSessao>(
-    () => ({ usuario, cliente: api, restaurando, entrar, sair, pode }),
-    [usuario, api, restaurando, entrar, sair, pode],
+    () => ({
+      usuario,
+      cliente: api,
+      restaurando,
+      entrar,
+      sair,
+      trocarCredencial,
+      pode,
+    }),
+    [usuario, api, restaurando, entrar, sair, trocarCredencial, pode],
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;

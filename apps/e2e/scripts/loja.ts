@@ -22,6 +22,14 @@ export const LOJA = {
       nome: "João Supervisor",
       papel: "SUPERVISOR" satisfies CodigoPapelPadrao,
     },
+    {
+      matricula: "50",
+      pin: "975310",
+      nome: "Rui Recém-chegado",
+      papel: "OPERADOR_CAIXA" satisfies CodigoPapelPadrao,
+      // O PIN que o administrador criou: o primeiro acesso obriga a trocar.
+      pinProvisorio: true,
+    },
   ],
   produtos: [
     {

@@ -469,7 +469,12 @@ model Usuario {
   /// Hash Argon2id da senha da retaguarda. NULL em quem só opera o PDV.
   hashSenha               String? @map("hash_senha")
   algoritmoSenha          String? @map("algoritmo_senha") @db.VarChar(20)
-  /// Nunca existe senha padrão de fábrica: usuário novo nasce com `true`.
+  /// O PIN é o que outra pessoa definiu: o próximo acesso ao caixa o troca.
+  pinProvisorio           Boolean @default(false) @map("pin_provisorio")
+  /// A senha é a que outra pessoa definiu: o próximo acesso à retaguarda a troca.
+  senhaProvisoria         Boolean @default(false) @map("senha_provisoria")
+  /// Substituída pelas duas acima (ADR-0032). Continua gravada para a versão
+  /// anterior poder voltar; sai numa migração futura (expand-contract).
   precisaTrocarCredencial Boolean @default(true) @map("precisa_trocar_credencial")
   ativo                   Boolean @default(true)
 
