@@ -26,9 +26,9 @@ export const RETENCAO_PADRAO: PoliticaDeRetencao = {
 /**
  * Por quanto tempo a cópia feita de propósito fica, de qualquer jeito.
  *
- * Duas são assim: a de antes de uma restauração, único caminho de volta se foi
- * engano, e a que alguém **pediu** — o "copiei antes de mexer nos preços". A
- * retenção comum guarda uma por hora, a mais nova: apagaria as duas na cópia
+ * São as de antes de uma restauração ou de uma atualização, único caminho de volta
+ * se deram errado, e a que alguém **pediu** — o "copiei antes de mexer nos preços". A
+ * retenção comum guarda uma por hora, a mais nova: as apagaria na cópia
  * seguinte da mesma hora, como a do fechamento do caixa, que já traz o estrago
  * dentro. Uma semana cobre o "só percebemos na segunda-feira".
  */
@@ -95,7 +95,11 @@ export function copiasParaApagar(
 
 /** A manual que não restaurou não protege nada: segue a regra das que falharam. */
 function feitaDeProposito({ origem, prova }: CopiaGuardada): boolean {
-  return origem === "ANTES_DE_RESTAURAR" || (origem === "MANUAL" && prova.restaurou);
+  return (
+    origem === "ANTES_DE_RESTAURAR" ||
+    origem === "ANTES_DE_ATUALIZAR" ||
+    (origem === "MANUAL" && prova.restaurou)
+  );
 }
 
 /** `"2026-W42"` — a semana ISO, que começa na segunda-feira. */

@@ -19,6 +19,7 @@ import {
 } from "../casos-de-uso/backup/CopiasDeSeguranca.js";
 import type {
   ArquivoGerado,
+  BancoEmAtualizacao,
   CopiaGuardada,
   FerramentaDeBackup,
   Manutencao,
@@ -49,7 +50,7 @@ export const RESUMO: ResumoDoBanco = {
   migracoes: ["20260801_inicial", "20261016_balcao"],
 };
 
-export class FerramentaFalsa implements FerramentaDeBackup {
+export class FerramentaFalsa implements FerramentaDeBackup, BancoEmAtualizacao {
   geradas = 0;
   restauradas: string[] = [];
   /** O erro devolvido pelo `gerar`; ausente, gera normalmente. */
@@ -59,6 +60,11 @@ export class FerramentaFalsa implements FerramentaDeBackup {
   provaPadrao: ProvaDaCopia = { restaurou: true, resumo: RESUMO };
   atual: ResumoDoBanco = RESUMO;
   resultadoDaRestauracao: Result<void, DomainError> = ok(undefined);
+
+  aplicadas: readonly string[] = RESUMO.migracoes;
+  conexoes = 0;
+  substituidas: string[] = [];
+  resultadoDaSubstituicao: Result<void, DomainError> = ok(undefined);
 
   /** Atalho dos testes: o `gerar` passa a falhar com o banco fora. */
   falharAoGerar(): void {
@@ -89,6 +95,19 @@ export class FerramentaFalsa implements FerramentaDeBackup {
   restaurar(caminho: string): Promise<Result<void, DomainError>> {
     this.restauradas.push(caminho);
     return Promise.resolve(this.resultadoDaRestauracao);
+  }
+
+  migracoesAplicadas(): Promise<readonly string[]> {
+    return Promise.resolve(this.aplicadas);
+  }
+
+  conexoesAbertas(): Promise<number> {
+    return Promise.resolve(this.conexoes);
+  }
+
+  substituir(caminho: string): Promise<Result<void, DomainError>> {
+    this.substituidas.push(caminho);
+    return Promise.resolve(this.resultadoDaSubstituicao);
   }
 }
 

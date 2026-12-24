@@ -12,7 +12,7 @@ function Mostrar-Registros {
     ForEach-Object { Write-Host "── $($_.Name)"; Get-Content $_.FullName -Tail 40 }
 }
 
-function Instalar($exe) {
+function Executar-Instalador($exe) {
   # Uma caixa de erro do NSIS espera um clique que não vem: o limite de
   # tempo é o que transforma isso em falha.
   $processo = Start-Process $exe -ArgumentList "/S" -PassThru
@@ -21,11 +21,10 @@ function Instalar($exe) {
     Mostrar-Registros
     throw "O instalador não terminou em 5 minutos."
   }
-  if ($processo.ExitCode -ne 0) {
-    Mostrar-Registros
-    throw "O instalador saiu com código $($processo.ExitCode)."
-  }
+  $processo.ExitCode
+}
 
+function Conferir-Servicos {
   foreach ($servico in "ERPPDVBanco", "ERPPDVServidor", "ERPPDVAgente") {
     $situacao = (Get-Service $servico -ErrorAction SilentlyContinue).Status
     if ($situacao -ne "Running") {
@@ -34,6 +33,17 @@ function Instalar($exe) {
     }
   }
 }
+
+function Instalar($exe) {
+  $codigo = Executar-Instalador $exe
+  if ($codigo -ne 0) {
+    Mostrar-Registros
+    throw "O instalador saiu com código $codigo."
+  }
+  Conferir-Servicos
+}
+
+function Copias-De-Antes { @(Get-ChildItem "$dados\backup\*-antes-de-atualizar.dump") }
 
 # Só SYSTEM e Administradores (ADR-0031 e ADR-0033).
 function Conferir-Fechado($caminho) {

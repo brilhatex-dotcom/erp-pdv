@@ -15,7 +15,7 @@ import type { UnitOfWork } from "../../portas/infraestrutura/UnitOfWork.js";
 import type {
   ConfiguracaoDeBackup,
   ExecucaoDeBackup,
-  OrigemDaCopia,
+  OrigemDaExecucao,
 } from "../../portas/repositorios/RepositoriosBackup.js";
 import { CONFIGURACAO_DE_BACKUP_PADRAO, INTERVALOS_DE_BACKUP } from "./configuracao.js";
 import type { FazerCopiaDeSeguranca, TravaDeCopias } from "./CopiasDeSeguranca.js";
@@ -93,13 +93,13 @@ export class AgendaDeCopias {
    * próxima batida — a que está em andamento começou antes do fechamento e
    * não tem o movimento dele.
    */
-  pedirCopiaDoFechamento(): Promise<OrigemDaCopia | undefined> {
+  pedirCopiaDoFechamento(): Promise<OrigemDaExecucao | undefined> {
     this.#fechamentoPendente = true;
     return this.verificar();
   }
 
   /** Faz a cópia devida, se houver; devolve a origem da que tentou. */
-  async verificar(): Promise<OrigemDaCopia | undefined> {
+  async verificar(): Promise<OrigemDaExecucao | undefined> {
     if (this.#verificando || this.trava.ocupada) return undefined;
 
     this.#verificando = true;
@@ -132,7 +132,7 @@ export class AgendaDeCopias {
     }
   }
 
-  async #devida(): Promise<OrigemDaCopia | undefined> {
+  async #devida(): Promise<OrigemDaExecucao | undefined> {
     const lida = await this.unitOfWork.transacao(async (repositorios) =>
       ok({
         configuracao:

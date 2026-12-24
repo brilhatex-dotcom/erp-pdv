@@ -18,6 +18,7 @@ import type {
   ConfiguracaoDeBackup,
   ExecucaoDeBackup,
   OrigemDaCopia,
+  OrigemDaExecucao,
 } from "../../portas/repositorios/RepositoriosBackup.js";
 import {
   CONFIGURACAO_DE_BACKUP_PADRAO,
@@ -96,7 +97,7 @@ export class TravaDeCopias {
 }
 
 export interface EntradaFazerCopia {
-  readonly origem: OrigemDaCopia;
+  readonly origem: OrigemDaExecucao;
   /** Ausente na cópia automática: quem a fez foi o sistema. */
   readonly usuarioId?: Identificador | undefined;
 }
@@ -530,6 +531,7 @@ const ORIGENS: Readonly<Record<OrigemDaCopia, string>> = {
   MANUAL: "feita à mão",
   FECHAMENTO_DE_CAIXA: "do fechamento de caixa",
   ANTES_DE_RESTAURAR: "de antes de uma restauração",
+  ANTES_DE_ATUALIZAR: "de antes de uma atualização",
 };
 
 /** "Cópia de segurança automática: 12,3 MB, conferida (1.234 vendas)." */

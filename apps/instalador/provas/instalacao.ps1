@@ -58,5 +58,8 @@ Conferir-Pastas-Fechadas
 Instalar $Instalador
 if ((Entrar $nova) -ne 200) { throw "Depois de reinstalar, a senha não entrou." }
 Conferir-Pastas-Fechadas
+if ((Copias-De-Antes).Count -ne 0) {
+  throw "A mesma versão não muda o banco, e mesmo assim exigiu uma cópia."
+}
 
 Write-Host "Instalou, redefiniu a senha, copiou o banco e reinstalou por cima."

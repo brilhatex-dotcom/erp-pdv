@@ -13,6 +13,8 @@ export default mergeConfig(base, {
         "src/**/*.{test,spec}.ts",
         "src/index.ts",
         "src/redefinir-senha.ts",
+        "src/copiar-antes-de-atualizar.ts",
+        "src/voltar-versao.ts",
         // Infraestrutura de teste, não código de produção.
         //
         // Medi-la produz um portão que depende do ambiente: `apoio.ts` lê

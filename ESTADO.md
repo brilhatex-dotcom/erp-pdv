@@ -237,9 +237,12 @@ o Node puro contra qualquer servidor no ar, e dá para ensaiá-lo no Linux.
 
 - ✅ Corrigido: a cópia feita à mão sumia na cópia seguinte da mesma hora, como a do
   fechamento do caixa. Agora fica sete dias.
-- 🔴 **Aberto:** o instalador aplica as migrações **sem fazer uma cópia antes**, e as
-  cópias da versão anterior são recusadas pela tela depois de atualizar. Uma atualização
-  que estrague os dados deixa a loja dependente do suporte para voltar.
+- ✅ Corrigido: o instalador aplicava as migrações sem cópia antes, e não havia como
+  voltar. Agora copia e confere **antes de trocar arquivos**, desiste se não conseguir, e o
+  suporte tem o `voltar-versao.js` (ADR-0034). A prova faz os três caminhos.
+- 🔴 **Aberto:** desinstalar apaga o `servidor\.env`, e com ele a senha do banco. Os dados
+  ficam no disco, mas a reinstalação gera outra senha e para em "Falha ao criar o banco".
+  Reinstalar **por cima**, sem desinstalar, não tem o problema.
 
 **O que observar**, em ordem de risco:
 

@@ -130,7 +130,7 @@ botão **Tentar de novo**.
 | A tela diz | O que fazer |
 |---|---|
 | Há N caixas abertos agora | Feche os caixas e tente de novo |
-| Esta cópia é de outra versão do sistema | Chame o suporte: ela precisa ser restaurada na versão em que foi feita, e o sistema atualizado depois |
+| Esta cópia é de outra versão do sistema | Chame o suporte: veja "Voltar para a versão anterior", abaixo |
 | Esta cópia não restaurou na conferência | Escolha outra cópia — esta está danificada |
 | Essa cópia não está mais na pasta | Atualize a tela: a retenção pode tê-la tirado |
 | Já há uma cópia de segurança em andamento | Espere alguns minutos e tente de novo |
@@ -187,6 +187,27 @@ net start ERPPDVServidor
 `--single-transaction` é o que garante o tudo-ou-nada: se o comando falhar no
 meio, o banco continua como estava. Antes, se o banco ainda abre, faça uma cópia
 dele com `pg_dump --format=custom` — é a volta, se a restauração for engano.
+
+### Voltar para a versão anterior
+
+Para quando uma atualização deu errado. O instalador guarda uma cópia de antes de cada
+atualização que muda o banco, por pelo menos 7 dias (ADR-0034).
+
+⚠️ **O que a loja vendeu e cadastrou depois de atualizar sai do banco.** Fica guardado
+numa cópia "Antes de restaurar", mas não há como juntar os dois. Feche os caixas antes, e
+tenha à mão o instalador da versão **anterior**.
+
+No PowerShell, **como administrador**:
+
+```powershell
+Stop-Service ERPPDVServidor
+& "C:\Program Files\ERP PDV\node\node.exe" "C:\Program Files\ERP PDV\servidor\voltar-versao.js"
+```
+
+1. Digite o número da cópia da lista e confirme com **VOLTAR**.
+2. Quando aparecer "Pronto: o banco voltou", execute o instalador da versão anterior, por
+   cima. **Não pule este passo**: o programa instalado ainda é o novo.
+3. Entre e confira a última venda.
 
 ### O histórico das tentativas
 

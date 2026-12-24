@@ -115,6 +115,55 @@ Section "Sistema" SEC_SISTEMA
     Abort
   ${EndIf}
 
+  ; ── Cópia de segurança antes de atualizar ───────────────────────────────
+  ;
+  ; A migração é o único momento em que o instalador mexe nos dados da loja. A
+  ; cópia vem **antes de trocar qualquer arquivo**: se ela falhar, a loja continua
+  ; na versão em que estava, com tudo no lugar (ADR-0034).
+  ;
+  ; Por isso o programa novo roda de uma pasta temporária, com só o que a cópia
+  ; usa; o motor do Prisma fica de fora. O NSIS guarda uma vez só o arquivo
+  ; repetido, e o instalador não cresce.
+  ;
+  ; Sem o `.env` não há versão instalada a preservar: é instalação nova.
+  ${If} ${FileExists} "$Dados\dados\PG_VERSION"
+  ${AndIf} ${FileExists} "$INSTDIR\servidor\.env"
+    DetailPrint "Fazendo uma cópia de segurança antes de atualizar. Pode levar alguns minutos..."
+    InitPluginsDir
+    SetOutPath "$PLUGINSDIR\antes\node"
+    File "..\..\..\dist-instalador\conteudo\node\node.exe"
+    SetOutPath "$PLUGINSDIR\antes"
+    File "..\..\..\dist-instalador\conteudo\servidor\package.json"
+    File "..\..\..\dist-instalador\conteudo\servidor\copiar-antes-de-atualizar.js"
+    SetOutPath "$PLUGINSDIR\antes\atualizacao"
+    File /r "..\..\..\dist-instalador\conteudo\servidor\atualizacao\*.*"
+    SetOutPath "$PLUGINSDIR\antes\prisma\migrations"
+    File /r "..\..\..\dist-instalador\conteudo\servidor\prisma\migrations\*.*"
+    SetOutPath "$PLUGINSDIR\antes\node_modules\zod"
+    File /r "..\..\..\dist-instalador\conteudo\servidor\node_modules\zod\*.*"
+    SetOutPath "$PLUGINSDIR\antes\node_modules\@erp"
+    File /r /x "gerado" "..\..\..\dist-instalador\conteudo\servidor\node_modules\@erp\*.*"
+    ; Senão a pasta temporária fica presa, e o Windows não a apaga no fim.
+    SetOutPath "$TEMP"
+
+    ; Só o servidor para: uma venda depois da cópia não estaria nela. O caixa
+    ; continua vendendo pela fila do Agente, que entrega quando ele voltar.
+    nsExec::ExecToLog 'net stop ERPPDVServidor'
+    Pop $0
+    ; O banco pode estar parado por uma instalação interrompida.
+    nsExec::ExecToLog 'net start ERPPDVBanco'
+    Pop $0
+
+    nsExec::ExecToLog '"$PLUGINSDIR\antes\node\node.exe" "$PLUGINSDIR\antes\copiar-antes-de-atualizar.js" "$INSTDIR" "$Dados\backup"'
+    Pop $0
+    ${If} $0 != 0
+      nsExec::ExecToLog 'net start ERPPDVServidor'
+      Pop $0
+      MessageBox MB_ICONSTOP "A atualização NÃO foi feita: a cópia de segurança de antes não saiu.$\n$\nNada foi alterado, e a loja continua na versão em que estava.$\n$\nO motivo está em $\"Mostrar detalhes$\". Fotografe a tela e envie ao suporte." /SD IDOK
+      Abort
+    ${EndIf}
+  ${EndIf}
+
   ; ── Parar os serviços antes de copiar ───────────────────────────────────
   ;
   ; Numa reinstalação, o serviço do banco continua no ar segurando os próprios

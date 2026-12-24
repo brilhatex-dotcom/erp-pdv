@@ -49,6 +49,7 @@ mostra o que foi feito; só o ADR preserva as alternativas descartadas e o motiv
 | [0031](0031-redefinicao-de-senha-no-computador-do-servidor.md) | A senha do administrador é redefinida no computador do servidor, por quem administra o Windows | Aceito |
 | [0032](0032-credencial-provisoria-cobrada-pelo-servidor.md) | A credencial criada por outra pessoa só serve para escolher a própria | Aceito |
 | [0033](0033-dados-da-loja-so-para-administradores-do-windows.md) | As cópias e os arquivos do banco são só dos administradores do Windows | Aceito |
+| [0034](0034-copia-antes-de-atualizar.md) | O instalador copia o banco antes de atualizar, e há como voltar | Aceito |
 
 > Os ADRs 0001 a 0012 estão descritos em `docs/ARQUITETURA.md` §18 e serão extraídos
 > para arquivos próprios conforme cada área for implementada. Os que já têm arquivo

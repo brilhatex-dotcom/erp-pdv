@@ -283,6 +283,15 @@ apagado** — o desinstalador mantém banco, log e backups de propósito, porque
 estão todas as vendas da loja. Reinstalar por cima reaproveita o banco e
 preserva os segredos.
 
+⚠️ **Não desinstale para atualizar ou consertar**: rode o instalador por cima. A
+desinstalação apaga a senha do banco, e a instalação seguinte não abre os dados que
+ficaram. Se já aconteceu, não apague nada e chame o suporte.
+
+**Ao atualizar, o instalador faz uma cópia de segurança antes** e a confere. Se ela não
+sair, aparece "A atualização NÃO foi feita": a loja continua na versão em que estava, e o
+motivo está em *Mostrar detalhes*. O mais comum é o disco cheio: ela pede 1 GB livre. Para
+desfazer uma atualização, veja "Voltar para a versão anterior" em `BACKUP.md` (ADR-0034).
+
 **Atualizando de uma versão até a `0.4.2`**, avise a equipe antes: quem ainda usa o
 PIN ou a senha que o administrador criou terá de escolher outro na próxima entrada
 (ADR-0032).

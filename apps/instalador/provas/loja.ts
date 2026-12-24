@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
  * | Etapa | Com qual versão no ar | O que faz |
  * |---|---|---|
  * | `antes` | a antiga | cadastra, vende, fecha o caixa e faz uma cópia |
+ * | `intacta` | a antiga: depois de uma atualização recusada, ou de voltar | confere que está como foi deixada, e vende |
  * | `depois` | a nova, instalada por cima | confere que nada mudou, vende e restaura |
  *
  * Sem dependência nenhuma, para rodar com o Node puro numa máquina que não tem o
@@ -289,6 +290,15 @@ async function vendaIntacta(
   );
 }
 
+/** A versão antiga, com os dados dela: nada da nova pode ter ficado para trás. */
+async function intacta(): Promise<void> {
+  const { venda } = await lerAnotacoes();
+  const operadora = await tokenDe(OPERADORA.matricula, OPERADORA.pinRecebido, "PDV");
+
+  await vendaIntacta(venda, operadora, "na versão antiga");
+  await diaDeCaixa(operadora);
+}
+
 async function depois(): Promise<void> {
   const { venda: vendaAntiga, copia: copiaAntiga } = await lerAnotacoes();
 
@@ -296,6 +306,15 @@ async function depois(): Promise<void> {
   provar(true, "a senha do administrador continua valendo");
   let operadora = await escolherPin();
   await vendaIntacta(vendaAntiga, operadora, "depois de atualizar");
+
+  const deAntes = lista(
+    await exigir("GET", "/copias-de-seguranca", undefined, administrador),
+    "copias",
+  ).find((item) => item["origem"] === "ANTES_DE_ATUALIZAR");
+  provar(
+    deAntes?.["conferida"] === true && parte(deAntes, "resumo")["vendas"] === 2,
+    "o instalador fez uma cópia conferida antes de atualizar",
+  );
 
   // O esquema da cópia antiga não é o do sistema novo: trocar o banco por ela
   // deixaria a loja sem abrir. Tem de aparecer na lista, e ser recusada.
@@ -307,8 +326,8 @@ async function depois(): Promise<void> {
 
   const copia = await copiar(administrador);
   provar(
-    copia["conferida"] === true && parte(copia, "resumo")["vendas"] === 1,
-    "a cópia da versão nova foi conferida, com a venda dentro",
+    copia["conferida"] === true && parte(copia, "resumo")["vendas"] === 2,
+    "a cópia da versão nova foi conferida, com as vendas dentro",
   );
 
   const vendaPerdida = await diaDeCaixa(operadora);
@@ -340,7 +359,11 @@ async function depois(): Promise<void> {
   provar(true, "a loja continua vendendo depois de restaurar");
 }
 
-const etapas: Readonly<Record<string, () => Promise<void>>> = { antes, depois };
+const etapas: Readonly<Record<string, () => Promise<void>>> = {
+  antes,
+  intacta,
+  depois,
+};
 const etapa = etapas[process.argv[2] ?? ""];
 
 if (etapa === undefined) {

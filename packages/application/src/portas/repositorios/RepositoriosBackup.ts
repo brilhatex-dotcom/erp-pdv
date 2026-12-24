@@ -12,7 +12,20 @@ import type { Identificador } from "@erp/domain";
 
 /** Por que a cópia foi feita. Aparece na lista e na auditoria. */
 export type OrigemDaCopia =
-  "AUTOMATICA" | "MANUAL" | "FECHAMENTO_DE_CAIXA" | "ANTES_DE_RESTAURAR";
+  | "AUTOMATICA"
+  | "MANUAL"
+  | "FECHAMENTO_DE_CAIXA"
+  | "ANTES_DE_RESTAURAR"
+  | "ANTES_DE_ATUALIZAR";
+
+/**
+ * As origens que viram linha no histórico.
+ *
+ * A cópia de antes de atualizar é feita pelo instalador, com o banco ainda na
+ * versão antiga: o programa novo não tem como garantir que escreve naquela
+ * tabela. O registro dela é a própria ficha, na pasta (ADR-0034).
+ */
+export type OrigemDaExecucao = Exclude<OrigemDaCopia, "ANTES_DE_ATUALIZAR">;
 
 export interface ConfiguracaoDeBackup {
   /** De quantas em quantas horas sai a cópia automática. */
@@ -37,7 +50,7 @@ export interface ExecucaoDeBackup {
   readonly id: Identificador;
   readonly operacao: OperacaoDeBackup;
   /** Na restauração, sempre `MANUAL`: só uma pessoa restaura. */
-  readonly origem: OrigemDaCopia;
+  readonly origem: OrigemDaExecucao;
   readonly situacao: SituacaoDaExecucao;
   readonly iniciadaEm: Date;
   readonly concluidaEm?: Date | undefined;

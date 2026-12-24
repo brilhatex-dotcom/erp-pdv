@@ -3,7 +3,7 @@ import type {
   ConfiguracaoDeBackup,
   ExecucaoDeBackup,
   OperacaoDeBackup,
-  OrigemDaCopia,
+  OrigemDaExecucao,
   SituacaoDaExecucao,
 } from "@erp/application";
 import type { Identificador } from "@erp/domain";
@@ -20,21 +20,21 @@ type ClientePrisma = PrismaClient | Prisma.TransactionClient;
  * automática), e mudar os valores gravados exigiria migração com reescrita de
  * linhas por nada: a tradução mora aqui, num lugar só.
  */
-const ORIGEM_NO_BANCO: Readonly<Record<OrigemDaCopia, string>> = {
+const ORIGEM_NO_BANCO: Readonly<Record<OrigemDaExecucao, string>> = {
   AUTOMATICA: "AGENDADO",
   MANUAL: "MANUAL",
   FECHAMENTO_DE_CAIXA: "FECHAMENTO",
   ANTES_DE_RESTAURAR: "RESTAURACAO",
 };
 
-const ORIGENS: readonly OrigemDaCopia[] = [
+const ORIGENS: readonly OrigemDaExecucao[] = [
   "AUTOMATICA",
   "MANUAL",
   "FECHAMENTO_DE_CAIXA",
   "ANTES_DE_RESTAURAR",
 ];
 
-const ORIGEM_NA_APLICACAO: ReadonlyMap<string, OrigemDaCopia> = new Map(
+const ORIGEM_NA_APLICACAO: ReadonlyMap<string, OrigemDaExecucao> = new Map(
   ORIGENS.map((origem) => [ORIGEM_NO_BANCO[origem], origem]),
 );
 

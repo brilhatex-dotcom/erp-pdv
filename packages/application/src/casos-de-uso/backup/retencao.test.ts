@@ -127,12 +127,13 @@ describe("retenção avô-pai-filho", () => {
     expect(copiasParaApagar(copias)).toEqual(["erp-2026-10-17T13:00:00.000Z.dump"]);
   });
 
-  it("🔑 a cópia pedida antes de mexer nos preços não sai no fechamento do caixa", () => {
+  it("🔑 a pedida antes de mexer nos preços e a de antes de atualizar não saem no fechamento do caixa", () => {
     // Era o que acontecia: a do fechamento, da mesma hora, já tinha os preços
     // errados dentro, e tomava o lugar da única que servia para voltar.
     const copias = [
       copia("2026-10-17T13:40:00.000Z", true, "FECHAMENTO_DE_CAIXA"),
       copia("2026-10-17T13:10:00.000Z", true, "MANUAL"),
+      copia("2026-10-17T13:07:00.000Z", true, "ANTES_DE_ATUALIZAR"),
       copia("2026-10-17T13:05:00.000Z", false, "MANUAL"),
       copia("2026-10-17T13:00:00.000Z"),
     ];
