@@ -91,12 +91,7 @@ export function rotasDeAcesso(servidor: FastifyInstance, container: Container): 
 
       const { usuario, sessao, refreshEmClaro } = resultado.unwrap();
 
-      const token = await emitirTokenAcesso(container, {
-        usuarioId: usuario.id,
-        sessaoId: sessao.id,
-        contexto: sessao.contexto,
-        matricula: usuario.matricula.valor,
-      });
+      const token = await emitirTokenAcesso(container, usuario, sessao);
 
       definirCookies(
         resposta,
@@ -116,7 +111,7 @@ export function rotasDeAcesso(servidor: FastifyInstance, container: Container): 
           papel: usuario.papel.codigo,
           permissoes: [...usuario.papel.permissoes],
           // O cliente precisa saber para forçar a tela de troca antes de operar.
-          precisaTrocarCredencial: usuario.precisaTrocarCredencial,
+          precisaTrocarCredencial: usuario.precisaTrocarEm(sessao.contexto),
         },
       });
     },
@@ -152,12 +147,7 @@ export function rotasDeAcesso(servidor: FastifyInstance, container: Container): 
 
     const { usuario, sessao, refreshEmClaro } = resultado.unwrap();
 
-    const token = await emitirTokenAcesso(container, {
-      usuarioId: usuario.id,
-      sessaoId: sessao.id,
-      contexto: sessao.contexto,
-      matricula: usuario.matricula.valor,
-    });
+    const token = await emitirTokenAcesso(container, usuario, sessao);
 
     definirCookies(resposta, container, sessao.id.valor, refreshEmClaro, sessao.expiraEm);
 
@@ -166,7 +156,7 @@ export function rotasDeAcesso(servidor: FastifyInstance, container: Container): 
 
   servidor.post(
     "/api/acesso/sair",
-    { preHandler: exigirAutenticacao(container) },
+    { preHandler: exigirAutenticacao(container, { aceitaTrocaPendente: true }) },
     async (requisicao, resposta) => {
       const autenticado = requisicao.autenticado;
 
@@ -188,7 +178,7 @@ export function rotasDeAcesso(servidor: FastifyInstance, container: Container): 
 
   servidor.get(
     "/api/acesso/eu",
-    { preHandler: exigirAutenticacao(container) },
+    { preHandler: exigirAutenticacao(container, { aceitaTrocaPendente: true }) },
     async (requisicao, resposta) => {
       const autenticado = requisicao.autenticado;
 
@@ -212,7 +202,7 @@ export function rotasDeAcesso(servidor: FastifyInstance, container: Container): 
         matricula: usuario.matricula.valor,
         papel: usuario.papel.codigo,
         permissoes: [...usuario.papel.permissoes],
-        precisaTrocarCredencial: usuario.precisaTrocarCredencial,
+        precisaTrocarCredencial: usuario.precisaTrocarEm(autenticado.contexto),
       });
     },
   );

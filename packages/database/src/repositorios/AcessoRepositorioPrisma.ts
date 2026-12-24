@@ -173,9 +173,19 @@ export class SessaoAcessoRepositorioPrisma implements SessaoAcessoRepository {
     });
   }
 
-  async revogarDoUsuario(usuarioId: Identificador, agora: Date): Promise<void> {
+  async revogarDoUsuario(
+    usuarioId: Identificador,
+    agora: Date,
+    excetoFamilia?: Identificador,
+  ): Promise<void> {
     await this.prisma.sessaoAcesso.updateMany({
-      where: { usuarioId: usuarioId.valor, revogadaEm: null },
+      where: {
+        usuarioId: usuarioId.valor,
+        revogadaEm: null,
+        ...(excetoFamilia === undefined
+          ? {}
+          : { familiaId: { not: excetoFamilia.valor } }),
+      },
       data: { revogadaEm: agora },
     });
   }

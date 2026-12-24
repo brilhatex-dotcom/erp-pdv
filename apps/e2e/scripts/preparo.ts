@@ -74,9 +74,14 @@ async function montarLoja(): Promise<void> {
 
   try {
     let operadorId: Identificador | undefined;
+    // Duas pessoas podem ter o mesmo papel, e o código dele é único.
+    const papeis = new Map<string, Papel>();
 
     for (const pessoa of LOJA.pessoas) {
-      const papel = Papel.criar(papelPadrao(pessoa.papel, novoId())).unwrap();
+      const papel =
+        papeis.get(pessoa.papel) ??
+        Papel.criar(papelPadrao(pessoa.papel, novoId())).unwrap();
+      papeis.set(pessoa.papel, papel);
       await repositorios.papeis.salvar(papel);
 
       const usuario = Usuario.criar({
@@ -85,7 +90,7 @@ async function montarLoja(): Promise<void> {
         nome: pessoa.nome,
         papel,
         hashPin: await hasher.hash(pessoa.pin),
-        precisaTrocarCredencial: false,
+        precisaTrocarCredencial: "pinProvisorio" in pessoa,
       }).unwrap();
       await repositorios.usuarios.salvar(usuario);
       operadorId ??= usuario.id;

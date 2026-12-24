@@ -132,6 +132,34 @@ async function migracoesAplicadas(url: string): Promise<string> {
   ]);
 }
 
+describe("a credencial provisória, na loja que já existe", () => {
+  it("🔑 quem já estava marcado continua, em cada credencial que tem", async () => {
+    const migracao = "20261224090000_credencial_provisoria";
+    const anterior = todas[todas.indexOf(migracao) - 1] ?? "";
+    const url = await migradoAte("erp_teste_reversao_antes", anterior);
+    const papel = "018f3a2b-7c1d-7e4f-8a9b-1c2d3e900000";
+    const pessoa = (matricula: number, pin: string, senha: string, trocar: boolean) =>
+      `('018f3a2b-7c1d-7e4f-8a9b-1c2d3e90000${String(matricula)}', '${String(matricula)}', 'x', '${papel}', ${pin}, ${senha}, ${String(trocar)}, now(), now())`;
+
+    await psql(url, [
+      `--command=INSERT INTO papeis (id, codigo, nome) VALUES ('${papel}', 'GERENTE', 'Gerente')`,
+      `--command=INSERT INTO usuarios (id, matricula, nome, papel_id, hash_pin, hash_senha, precisa_trocar_credencial, criado_em, atualizado_em) VALUES ${[
+        pessoa(1, "NULL", "'h'", false),
+        pessoa(2, "'h'", "NULL", true),
+        pessoa(3, "'h'", "'h'", true),
+      ].join(", ")}`,
+    ]);
+    await psql(url, [`--file=${join(PASTA_MIGRACOES, migracao, "migration.sql")}`]);
+
+    const linhas = await psql(url, [
+      "--tuples-only",
+      "--no-align",
+      "--command=SELECT matricula, pin_provisorio, senha_provisoria FROM usuarios ORDER BY 1",
+    ]);
+    expect(linhas.trim().split("\n")).toEqual(["1|f|f", "2|t|f", "3|t|t"]);
+  }, 120_000);
+});
+
 describe("reversão das migrações", () => {
   it("🔑 a migração mais nova tem reversão", () => {
     expect(reversiveisDoFim()[0]).toBe(todas.at(-1));

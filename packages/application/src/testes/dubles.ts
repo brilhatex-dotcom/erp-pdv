@@ -591,9 +591,14 @@ export class SessaoAcessoRepositorioEmMemoria implements SessaoAcessoRepository 
     return Promise.resolve();
   }
 
-  revogarDoUsuario(usuarioId: Identificador, agora: Date): Promise<void> {
+  revogarDoUsuario(
+    usuarioId: Identificador,
+    agora: Date,
+    excetoFamilia?: Identificador,
+  ): Promise<void> {
     for (const sessao of this.itens.values()) {
-      if (sessao.usuarioId.equals(usuarioId)) sessao.revogar(agora);
+      const poupada = excetoFamilia?.equals(sessao.familiaId) === true;
+      if (sessao.usuarioId.equals(usuarioId) && !poupada) sessao.revogar(agora);
     }
     return Promise.resolve();
   }

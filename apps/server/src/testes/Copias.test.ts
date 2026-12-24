@@ -11,7 +11,7 @@ import {
 import { PastaDeCopiasNoDisco } from "@erp/database";
 import { Dinheiro, type DomainError, err, ok, Produto, type Result } from "@erp/domain";
 import type { FastifyInstance } from "fastify";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -40,6 +40,19 @@ import {
 const PIN = { OPERADOR_CAIXA: "482913", GERENTE: "573914", ADMIN: "719264" } as const;
 const MATRICULA = { OPERADOR_CAIXA: "42", GERENTE: "2", ADMIN: "1" } as const;
 const NOME = { OPERADOR_CAIXA: "Maria", GERENTE: "Ana", ADMIN: "Rui" } as const;
+
+/** A versão que a cópia carrega é a migração mais nova: muda a cada uma. */
+async function ultimaMigracao(): Promise<string | undefined> {
+  const pastas = await readdir(
+    new URL("../../../../packages/database/prisma/migrations", import.meta.url),
+    { withFileTypes: true },
+  );
+  return pastas
+    .filter((item) => item.isDirectory())
+    .map((item) => item.name)
+    .sort()
+    .at(-1);
+}
 
 type Papel = keyof typeof PIN;
 type Cabecalho = { readonly authorization: string };
@@ -198,7 +211,7 @@ describe("fazer e ver as cópias", () => {
       emAndamento: false,
     });
     expect(vista.copias).toHaveLength(1);
-    expect(vista.copias[0]?.resumo?.versao).toBe("20261017120000_backup_agenda");
+    expect(vista.copias[0]?.resumo?.versao).toBe(await ultimaMigracao());
     expect(new Date(vista.proximaAutomatica ?? "").getTime()).toBeGreaterThan(Date.now());
   });
 

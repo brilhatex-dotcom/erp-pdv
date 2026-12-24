@@ -82,6 +82,17 @@ Var Dados
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "PortugueseBR"
 
+; Fecha a pasta, e o que há dentro, a quem não é o serviço nem administrador:
+; `ProgramData`, por padrão, deixa qualquer conta do Windows ler.
+;
+; Os números são os do Windows para SYSTEM e Administradores: os nomes mudam com
+; o idioma da máquina. `(OI)(CI)` faz valer também para o arquivo que ainda vai
+; nascer ali, como a cópia da próxima hora.
+!macro SoAdministradores PASTA
+  nsExec::ExecToLog 'icacls "${PASTA}" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F /grant:r *S-1-5-32-544:(OI)(CI)F'
+  Pop $0
+!macroend
+
 Section "Sistema" SEC_SISTEMA
   SectionIn RO
 
@@ -157,6 +168,9 @@ Section "Sistema" SEC_SISTEMA
   nsExec::ExecToLog 'icacls "$INSTDIR\servidor\.env" /inheritance:r /grant:r *S-1-5-18:F /grant:r *S-1-5-32-544:F'
   Pop $0
 
+  ; Cada cópia de segurança é a loja inteira, com os clientes dentro (ADR-0033).
+  !insertmacro SoAdministradores "$Dados\backup"
+
   ; ── Portas ──────────────────────────────────────────────────────────────
   ;
   ; Antes de registrar serviço nenhum. Porta ocupada descoberta no fim apareceria
@@ -221,6 +235,11 @@ Section "Sistema" SEC_SISTEMA
   ; Fora do `${If}`: se o `initdb` foi pulado, o arquivo ainda assim foi escrito
   ; pelo `preparar` — e um arquivo com a senha do banco não pode ficar no disco.
   Delete "$Dados\senha-inicial.txt"
+
+  ; Os arquivos do banco contam o mesmo que as cópias: fechar só as cópias seria
+  ; enfeite. **Depois** do `initdb`, que roda sem o poder de administrador e não
+  ; conseguiria escrever na pasta já fechada; e com o serviço parado.
+  !insertmacro SoAdministradores "$Dados\dados"
 
   DetailPrint "Registrando o banco como serviço..."
   ; Numa reinstalação o serviço já existe e o `register` falha; o que importa é
@@ -316,11 +335,8 @@ Section "Sistema" SEC_SISTEMA
   DetailPrint "Registrando o Agente do caixa..."
 
   ; O arquivo tem a credencial que registra venda no servidor. Só o serviço e
-  ; os administradores o leem; `ProgramData` por padrão deixaria qualquer um.
-  ; Os números são os do Windows para SYSTEM e Administradores: os nomes mudam
-  ; com o idioma da máquina.
-  nsExec::ExecToLog 'icacls "$Dados\agente" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F /grant:r *S-1-5-32-544:(OI)(CI)F'
-  Pop $0
+  ; os administradores o leem.
+  !insertmacro SoAdministradores "$Dados\agente"
 
   nsExec::ExecToLog '"$INSTDIR\nssm.exe" install "ERPPDVAgente" "$INSTDIR\node\node.exe"'
   Pop $0

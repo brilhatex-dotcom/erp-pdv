@@ -4,9 +4,7 @@ import {
   ErroRegraNegocio,
   type Identificador,
   ok,
-  Pin,
   type Result,
-  Senha,
   type Usuario,
 } from "@erp/domain";
 
@@ -15,6 +13,8 @@ import type { GeradorId } from "../../portas/infraestrutura/GeradorId.js";
 import type { Hasher } from "../../portas/infraestrutura/Hasher.js";
 import type { Relogio } from "../../portas/infraestrutura/Relogio.js";
 import type { UnitOfWork } from "../../portas/infraestrutura/UnitOfWork.js";
+
+import { calcularHashes } from "./GerirUsuarios.js";
 
 export interface EntradaRedefinirSenhaDoAdministrador {
   readonly id: Identificador;
@@ -64,16 +64,9 @@ export class RedefinirSenhaDoAdministrador {
   async executar(
     entrada: EntradaRedefinirSenhaDoAdministrador,
   ): Promise<Result<Usuario, DomainError>> {
-    const senha = Senha.criar(entrada.senha);
-    if (senha.isErr()) return err(senha.error);
-
-    const pin = entrada.pin === undefined ? undefined : Pin.criar(entrada.pin);
-    if (pin?.isErr() === true) return err(pin.error);
-
-    // Fora da transação: o hash é caro de propósito, e seguraria a conexão.
-    const hashSenha = await this.hasher.hash(senha.unwrap().valorEmClaro);
-    const hashPin =
-      pin === undefined ? undefined : await this.hasher.hash(pin.unwrap().valorEmClaro);
+    const hashes = await calcularHashes(this.hasher, entrada);
+    if (hashes.isErr()) return err(hashes.error);
+    const { hashPin, hashSenha } = hashes.unwrap();
 
     return this.unitOfWork.transacao(async (repositorios) => {
       const usuario = await repositorios.usuarios.porId(entrada.id);
@@ -89,7 +82,7 @@ export class RedefinirSenhaDoAdministrador {
 
       const agora = this.relogio.agora();
 
-      usuario.definirSenha(hashSenha);
+      if (hashSenha !== undefined) usuario.definirSenha(hashSenha);
       if (hashPin !== undefined) usuario.definirPin(hashPin);
       // Quem chega aqui costuma ter errado a senha até ser bloqueado.
       usuario.desbloquear();

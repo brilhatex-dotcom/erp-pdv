@@ -42,6 +42,10 @@ export {
   RedefinirSenhaDoAdministrador,
 } from "./casos-de-uso/usuarios/RedefinirSenhaDoAdministrador.js";
 export {
+  type EntradaTrocarCredencialProvisoria,
+  TrocarCredencialProvisoria,
+} from "./casos-de-uso/usuarios/TrocarCredencialProvisoria.js";
+export {
   type EntradaFecharCaixa,
   FecharCaixa,
   type ResultadoFechamento,

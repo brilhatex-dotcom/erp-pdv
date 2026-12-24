@@ -14,6 +14,8 @@ import type { GeradorId } from "../../portas/infraestrutura/GeradorId.js";
 import type { Hasher } from "../../portas/infraestrutura/Hasher.js";
 import type { UnitOfWork } from "../../portas/infraestrutura/UnitOfWork.js";
 
+import { calcularHashes } from "./GerirUsuarios.js";
+
 /**
  * Rede de segurança para uma lista de erros que nunca chega vazia.
  *
@@ -72,9 +74,9 @@ export class CriarPrimeiroAdministrador {
     const matricula = Matricula.criar(entrada.matricula);
     if (matricula.isErr()) return err(matricula.error);
 
-    const hashSenha = await this.hasher.hash(entrada.senha);
-    const hashPin =
-      entrada.pin === undefined ? undefined : await this.hasher.hash(entrada.pin);
+    const hashes = await calcularHashes(this.hasher, entrada);
+    if (hashes.isErr()) return err(hashes.error);
+    const { hashPin, hashSenha } = hashes.unwrap();
 
     return this.unitOfWork.transacao(async (repositorios) => {
       if ((await repositorios.usuarios.quantidade()) > 0) {

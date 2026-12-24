@@ -8,6 +8,7 @@ import { credencialBloqueada, tentativaRecusada } from "./eventos.js";
 import type { Matricula } from "./Matricula.js";
 import type { Papel } from "./Papel.js";
 import type { Permissao } from "./Permissao.js";
+import type { ContextoSessao } from "./SessaoAcesso.js";
 
 export type ErroUsuario = ErroValidacao | ErroRegraNegocio;
 
@@ -28,7 +29,7 @@ export interface DadosUsuario {
   /** Hash da senha, para a retaguarda. Ausente em quem só opera o PDV. */
   readonly hashSenha?: CredencialHash | undefined;
   /**
-   * Obriga a troca no próximo acesso.
+   * As credenciais informadas são provisórias: obrigam a troca no próximo acesso.
    *
    * Nasce `true` em todo usuário novo: **nunca existe senha padrão de fábrica**
    * (ARQUITETURA.md §8.3), e uma credencial que o administrador digitou é uma
@@ -44,7 +45,12 @@ export interface DadosUsuario {
 }
 
 /** Estado completo vindo do banco. */
-export interface DadosReconstituicaoUsuario extends DadosUsuario {
+export interface DadosReconstituicaoUsuario extends Omit<
+  DadosUsuario,
+  "precisaTrocarCredencial"
+> {
+  readonly pinProvisorio: boolean;
+  readonly senhaProvisoria: boolean;
   readonly tentativasFalhas: number;
   readonly bloqueadoAte: Date | undefined;
   readonly bloqueiosConsecutivos: number;
@@ -73,7 +79,10 @@ export class Usuario extends AggregateRoot {
   #papel: Papel;
   #hashPin: CredencialHash | undefined;
   #hashSenha: CredencialHash | undefined;
-  #precisaTrocarCredencial: boolean;
+  // Uma marca por credencial: com uma só, escolher o PIN no caixa apagaria a
+  // exigência sobre a senha, que continuaria sendo a que o administrador digitou.
+  #pinProvisorio: boolean;
+  #senhaProvisoria: boolean;
   #ativo: boolean;
   readonly #estacoesPermitidas: readonly Identificador[];
   #tentativasFalhas = 0;
@@ -88,7 +97,9 @@ export class Usuario extends AggregateRoot {
     this.#papel = dados.papel;
     this.#hashPin = dados.hashPin;
     this.#hashSenha = dados.hashSenha;
-    this.#precisaTrocarCredencial = dados.precisaTrocarCredencial ?? true;
+    const provisorias = dados.precisaTrocarCredencial ?? true;
+    this.#pinProvisorio = provisorias && dados.hashPin !== undefined;
+    this.#senhaProvisoria = provisorias && dados.hashSenha !== undefined;
     this.#ativo = dados.ativo ?? true;
     this.#estacoesPermitidas = [...(dados.estacoesPermitidas ?? [])];
   }
@@ -125,6 +136,8 @@ export class Usuario extends AggregateRoot {
   static reconstituir(dados: DadosReconstituicaoUsuario): Usuario {
     const usuario = new Usuario(dados, dados.nome.trim());
 
+    usuario.#pinProvisorio = dados.pinProvisorio;
+    usuario.#senhaProvisoria = dados.senhaProvisoria;
     usuario.#tentativasFalhas = dados.tentativasFalhas;
     usuario.#bloqueadoAte = dados.bloqueadoAte;
     usuario.#bloqueiosConsecutivos = dados.bloqueiosConsecutivos;
@@ -155,8 +168,22 @@ export class Usuario extends AggregateRoot {
     return this.#hashSenha;
   }
 
+  get pinProvisorio(): boolean {
+    return this.#pinProvisorio;
+  }
+
+  get senhaProvisoria(): boolean {
+    return this.#senhaProvisoria;
+  }
+
+  /** Alguma das credenciais ainda é a que outra pessoa definiu. */
   get precisaTrocarCredencial(): boolean {
-    return this.#precisaTrocarCredencial;
+    return this.#pinProvisorio || this.#senhaProvisoria;
+  }
+
+  /** A credencial usada **ali** é provisória: PIN no balcão, senha na retaguarda. */
+  precisaTrocarEm(contexto: ContextoSessao): boolean {
+    return contexto === "PDV" ? this.#pinProvisorio : this.#senhaProvisoria;
   }
 
   get ativo(): boolean {
@@ -292,19 +319,28 @@ export class Usuario extends AggregateRoot {
 
   // ── Alterações ─────────────────────────────────────────────────────────
 
+  /** O PIN escolhido pela própria pessoa. */
   definirPin(hash: CredencialHash): void {
     this.#hashPin = hash;
-    this.#precisaTrocarCredencial = false;
+    this.#pinProvisorio = false;
   }
 
+  /** A senha escolhida pela própria pessoa. */
   definirSenha(hash: CredencialHash): void {
     this.#hashSenha = hash;
-    this.#precisaTrocarCredencial = false;
+    this.#senhaProvisoria = false;
   }
 
-  /** Marca a credencial como temporária — o próximo acesso obriga a troca. */
-  exigirTrocaDeCredencial(): void {
-    this.#precisaTrocarCredencial = true;
+  /** O PIN definido por outra pessoa, que o conhece: o próximo acesso o troca. */
+  definirPinProvisorio(hash: CredencialHash): void {
+    this.#hashPin = hash;
+    this.#pinProvisorio = true;
+  }
+
+  /** A senha definida por outra pessoa, que a conhece: o próximo acesso a troca. */
+  definirSenhaProvisoria(hash: CredencialHash): void {
+    this.#hashSenha = hash;
+    this.#senhaProvisoria = true;
   }
 
   alterarNome(nome: string): Result<void, ErroValidacao> {

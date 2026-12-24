@@ -347,38 +347,130 @@ describe("Credenciais", () => {
     expect(reposto.statusCode).toBe(204);
 
     const entrada = await logar(servidor, "42", "111222");
-    expect(entrada.token).toBeDefined();
+    expect(entrada.token).not.toBe("");
   });
 
-  it("🔑 o operador troca a própria credencial sem permissão administrativa", async () => {
-    // Quem foi obrigado a trocar no primeiro acesso é justamente quem não tem
-    // permissão de gerir usuários. Sem esta rota, ele não cumpriria a exigência
-    // que o próprio sistema criou.
-    const admin = await comoAdmin();
-    await chamar("POST", "/api/usuarios", admin, {
-      matricula: "42",
-      nome: "Maria",
-      papel: "OPERADOR_CAIXA",
-      pin: "999888",
+  describe("🔑 a credencial provisória (ADR-0032)", () => {
+    const RECEBIDO = "999888";
+    const ESCOLHIDO = "333444";
+
+    /** Maria, com o PIN e a senha que o administrador digitou. */
+    async function comMaria(): Promise<void> {
+      const admin = await comoAdmin();
+      await chamar("POST", "/api/usuarios", admin, {
+        matricula: "42",
+        nome: "Maria",
+        papel: "GERENTE",
+        pin: RECEBIDO,
+        senha: "senha que o dono criou",
+      });
+    }
+
+    async function bearer(segredo: string, contexto?: "PDV" | "RETAGUARDA") {
+      const { token } = await logar(servidor, "42", segredo, contexto);
+      return { authorization: `Bearer ${token}` };
+    }
+
+    it("até escolher a dela, o servidor recusa todo o resto", async () => {
+      // A tela pede a troca; quem impede o resto é o servidor.
+      await comMaria();
+      const dela = await bearer(RECEBIDO);
+
+      for (const rota of ["/api/pdv/contexto", "/api/produtos", "/api/empresa"]) {
+        const resposta = await chamar("GET", rota, dela);
+        expect(resposta.statusCode, rota).toBe(403);
+        expect(resposta.json()).toMatchObject({
+          erro: {
+            codigo: "TROCA_DE_CREDENCIAL_OBRIGATORIA",
+            mensagem: "Escolha o seu PIN para continuar.",
+          },
+        });
+      }
+
+      expect((await chamar("GET", "/api/acesso/eu", dela)).json()).toMatchObject({
+        precisaTrocarCredencial: true,
+      });
     });
 
-    const dela = {
-      authorization: `Bearer ${(await logar(servidor, "42", "999888")).token}`,
-    };
+    it("escolhe o PIN, segue sem entrar de novo, e o recebido para de valer", async () => {
+      await comMaria();
 
-    const trocada = await chamar("PUT", "/api/acesso/minha-credencial", dela, {
-      pin: "333444",
+      const trocada = await chamar(
+        "PUT",
+        "/api/acesso/minha-credencial",
+        await bearer(RECEBIDO),
+        { nova: ESCOLHIDO },
+      );
+      expect(trocada.statusCode).toBe(200);
+
+      const livre = {
+        authorization: `Bearer ${trocada.json<{ token: string }>().token}`,
+      };
+      expect((await chamar("GET", "/api/pdv/contexto", livre)).statusCode).toBe(200);
+      expect((await chamar("GET", "/api/acesso/eu", livre)).json()).toMatchObject({
+        precisaTrocarCredencial: false,
+      });
+
+      expect((await logar(servidor, "42", ESCOLHIDO)).token).not.toBe("");
+      expect((await logar(servidor, "42", RECEBIDO)).token).toBe("");
     });
 
-    expect(trocada.statusCode).toBe(204);
+    it("escolher o PIN não libera a senha, nem deixa defini-la", async () => {
+      await comMaria();
+      await chamar("PUT", "/api/acesso/minha-credencial", await bearer(RECEBIDO), {
+        nova: ESCOLHIDO,
+        senha: "tomei a conta dela",
+      });
 
-    const novaEntrada = await logar(servidor, "42", "333444");
-    expect(novaEntrada.token).toBeDefined();
+      const naRetaguarda = await bearer("senha que o dono criou", "RETAGUARDA");
+      const recusada = await chamar("GET", "/api/produtos", naRetaguarda);
+
+      expect(recusada.statusCode).toBe(403);
+      expect(recusada.json()).toMatchObject({
+        erro: { mensagem: "Escolha a sua senha para continuar." },
+      });
+    });
+
+    it("renovar a sessão não contorna a troca", async () => {
+      // O F5 renova pelo cookie: sem conferir ali também, bastaria recarregar.
+      await comMaria();
+      const entrada = await servidor.inject({
+        method: "POST",
+        url: "/api/acesso/login",
+        payload: {
+          matricula: "42",
+          segredo: RECEBIDO,
+          contexto: "PDV",
+          dispositivoId: "018f3a2b-7c1d-7e4f-8a9b-1c2d3e9000aa",
+        },
+      });
+      const renovada = await servidor.inject({
+        method: "POST",
+        url: "/api/acesso/renovar",
+        cookies: Object.fromEntries(
+          entrada.cookies.map(({ name, value }) => [name, value]),
+        ),
+      });
+
+      const token = renovada.json<{ token: string }>().token;
+      expect(
+        (await chamar("GET", "/api/pdv/contexto", { authorization: `Bearer ${token}` }))
+          .statusCode,
+      ).toBe(403);
+    });
+
+    it("quem não quer trocar consegue sair", async () => {
+      await comMaria();
+
+      expect(
+        (await chamar("POST", "/api/acesso/sair", await bearer(RECEBIDO))).statusCode,
+      ).toBe(204);
+    });
   });
 
   it("🔑 o operador NÃO troca a credencial de outra pessoa", async () => {
-    const admin = await comoAdmin();
-    const criado = await chamar("POST", "/api/usuarios", admin, {
+    // Com o PIN já dela: com o provisório, a recusa seria outra.
+    const maria = await cadastrarUsuario(container, {
       matricula: "42",
       nome: "Maria",
       papel: "OPERADOR_CAIXA",
@@ -391,7 +483,7 @@ describe("Credenciais", () => {
 
     const tentativa = await chamar(
       "PUT",
-      `/api/usuarios/${criado.json<{ id: string }>().id}/credencial`,
+      `/api/usuarios/${maria.id.valor}/credencial`,
       dela,
       { pin: "555666" },
     );
@@ -413,7 +505,7 @@ describe("Credenciais", () => {
       ).statusCode,
     ).toBe(400);
     expect(
-      (await chamar("PUT", "/api/acesso/minha-credencial", cabecalho, { senha: "curta" }))
+      (await chamar("PUT", "/api/acesso/minha-credencial", cabecalho, { nova: "curta" }))
         .statusCode,
     ).toBe(400);
     expect(
@@ -447,8 +539,8 @@ describe("Credenciais", () => {
 
 describe("Sem permissão", () => {
   it("🔑 o operador de caixa não gere usuários", async () => {
-    const admin = await comoAdmin();
-    await chamar("POST", "/api/usuarios", admin, {
+    // Com o PIN já dela: com o provisório, a recusa seria outra.
+    await cadastrarUsuario(container, {
       matricula: "42",
       nome: "Maria",
       papel: "OPERADOR_CAIXA",
@@ -476,7 +568,7 @@ describe("Sem permissão", () => {
     expect((await chamar("GET", "/api/usuarios")).statusCode).toBe(401);
     expect((await chamar("POST", "/api/usuarios", undefined, {})).statusCode).toBe(401);
     expect(
-      (await chamar("PUT", "/api/acesso/minha-credencial", undefined, { pin: "111222" }))
+      (await chamar("PUT", "/api/acesso/minha-credencial", undefined, { nova: "111222" }))
         .statusCode,
     ).toBe(401);
   });

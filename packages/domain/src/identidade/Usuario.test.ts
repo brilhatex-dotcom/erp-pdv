@@ -322,23 +322,52 @@ describe("Usuário — ciclo de vida", () => {
   });
 
   it("definir PIN ou senha encerra a obrigação de troca", () => {
-    const comPin = criar();
+    const comPin = criar({ hashSenha: undefined });
     comPin.definirPin(hash("$argon2id$novo"));
     expect(comPin.precisaTrocarCredencial).toBe(false);
     expect(comPin.hashPin?.valor).toBe("$argon2id$novo");
 
-    const comSenha = criar();
+    const comSenha = criar({ hashPin: undefined, hashSenha: hash("$argon2id$dada") });
     comSenha.definirSenha(hash("$argon2id$senha"));
     expect(comSenha.precisaTrocarCredencial).toBe(false);
     expect(comSenha.hashSenha?.valor).toBe("$argon2id$senha");
   });
 
-  it("administrador pode reimpor a troca no próximo acesso", () => {
-    const usuario = criar({ precisaTrocarCredencial: false });
+  it("🔑 escolher o PIN não apaga a exigência sobre a senha", () => {
+    // Com uma marca só, a senha que o administrador digitou passaria a valer
+    // para sempre no dia em que a pessoa entrasse no caixa.
+    const usuario = criar({ hashSenha: hash("$argon2id$dada") });
+    expect(usuario.precisaTrocarEm("PDV")).toBe(true);
+    expect(usuario.precisaTrocarEm("RETAGUARDA")).toBe(true);
 
-    usuario.exigirTrocaDeCredencial();
+    usuario.definirPin(hash("$argon2id$novo"));
 
+    expect(usuario.precisaTrocarEm("PDV")).toBe(false);
+    expect(usuario.precisaTrocarEm("RETAGUARDA")).toBe(true);
     expect(usuario.precisaTrocarCredencial).toBe(true);
+  });
+
+  it("não cobra troca da credencial que a pessoa não tem", () => {
+    const soPin = criar({ hashSenha: undefined });
+
+    expect(soPin.pinProvisorio).toBe(true);
+    expect(soPin.senhaProvisoria).toBe(false);
+  });
+
+  it("administrador repõe uma credencial, e só ela volta a exigir troca", () => {
+    const usuario = criar({
+      hashSenha: hash("$argon2id$dela"),
+      precisaTrocarCredencial: false,
+    });
+
+    usuario.definirPinProvisorio(hash("$argon2id$reposto"));
+    expect(usuario.hashPin?.valor).toBe("$argon2id$reposto");
+    expect(usuario.precisaTrocarEm("PDV")).toBe(true);
+    expect(usuario.precisaTrocarEm("RETAGUARDA")).toBe(false);
+
+    usuario.definirSenhaProvisoria(hash("$argon2id$reposta"));
+    expect(usuario.hashSenha?.valor).toBe("$argon2id$reposta");
+    expect(usuario.precisaTrocarEm("RETAGUARDA")).toBe(true);
   });
 
   it("altera o nome e recusa nome vazio", () => {
@@ -359,7 +388,8 @@ describe("Usuário — reconstituição", () => {
 
     const usuario = Usuario.reconstituir({
       ...dados(),
-      precisaTrocarCredencial: false,
+      pinProvisorio: false,
+      senhaProvisoria: false,
       ativo: true,
       tentativasFalhas: 2,
       bloqueadoAte,
@@ -378,6 +408,8 @@ describe("Usuário — reconstituição", () => {
     // de contornar a proteção inteira.
     const usuario = Usuario.reconstituir({
       ...dados(),
+      pinProvisorio: false,
+      senhaProvisoria: false,
       tentativasFalhas: 0,
       bloqueadoAte: undefined,
       bloqueiosConsecutivos: 2,
@@ -393,6 +425,8 @@ describe("Usuário — reconstituição", () => {
   it("não registra evento algum", () => {
     const usuario = Usuario.reconstituir({
       ...dados(),
+      pinProvisorio: false,
+      senhaProvisoria: false,
       tentativasFalhas: 0,
       bloqueadoAte: undefined,
       bloqueiosConsecutivos: 0,

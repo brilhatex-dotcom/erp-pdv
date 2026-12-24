@@ -398,7 +398,7 @@ jobs:
       # disto quem descobria era a loja. O runner é um Windows com direito de
       # administrador e é jogado fora no fim: o lugar certo para tentar.
       - name: Instalar de verdade e recuperar a senha
-        timeout-minutes: 10
+        timeout-minutes: 15
         shell: pwsh
         run: |
           $exe = (Get-ChildItem "dist-instalador/*.exe" | Select-Object -First 1).FullName
@@ -410,45 +410,60 @@ jobs:
               ForEach-Object { Write-Host "── $($_.Name)"; Get-Content $_.FullName -Tail 40 }
           }
 
-          # Uma caixa de erro do NSIS espera um clique que não vem: o limite de
-          # tempo é o que transforma isso em falha.
-          $processo = Start-Process $exe -ArgumentList "/S" -PassThru
-          if (-not $processo.WaitForExit(300000)) {
-            $processo.Kill()
-            Mostrar-Registros
-            throw "O instalador não terminou em 5 minutos."
-          }
-          if ($processo.ExitCode -ne 0) {
-            Mostrar-Registros
-            throw "O instalador saiu com código $($processo.ExitCode)."
-          }
-
-          foreach ($servico in "ERPPDVBanco", "ERPPDVServidor", "ERPPDVAgente") {
-            $situacao = (Get-Service $servico -ErrorAction SilentlyContinue).Status
-            if ($situacao -ne "Running") {
+          function Instalar {
+            # Uma caixa de erro do NSIS espera um clique que não vem: o limite de
+            # tempo é o que transforma isso em falha.
+            $processo = Start-Process $exe -ArgumentList "/S" -PassThru
+            if (-not $processo.WaitForExit(300000)) {
+              $processo.Kill()
               Mostrar-Registros
-              throw "O serviço $servico não está em execução: '$situacao'."
+              throw "O instalador não terminou em 5 minutos."
+            }
+            if ($processo.ExitCode -ne 0) {
+              Mostrar-Registros
+              throw "O instalador saiu com código $($processo.ExitCode)."
+            }
+
+            foreach ($servico in "ERPPDVBanco", "ERPPDVServidor", "ERPPDVAgente") {
+              $situacao = (Get-Service $servico -ErrorAction SilentlyContinue).Status
+              if ($situacao -ne "Running") {
+                Mostrar-Registros
+                throw "O serviço $servico não está em execução: '$situacao'."
+              }
             }
           }
 
-          # Só SYSTEM e Administradores leem a senha do banco (ADR-0031).
-          $quem = (Get-Acl "$raiz\servidor\.env").Access |
-            ForEach-Object {
-              $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value
-            } | Sort-Object -Unique
-          if (($quem -join " ") -ne "S-1-5-18 S-1-5-32-544") {
-            throw "O .env pode ser lido por quem não devia: $($quem -join ' ')"
+          # Só SYSTEM e Administradores (ADR-0031 e ADR-0033).
+          function Conferir-Fechado($caminho) {
+            $quem = (Get-Acl $caminho).Access |
+              ForEach-Object {
+                $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value
+              } | Sort-Object -Unique
+            if (($quem -join " ") -ne "S-1-5-18 S-1-5-32-544") {
+              throw "$caminho pode ser lido por quem não devia: $($quem -join ' ')"
+            }
           }
 
+          Instalar
+
+          $dados = "$env:ProgramData\ERP PDV"
+          Conferir-Fechado "$raiz\servidor\.env"
+          Conferir-Fechado "$dados\backup"
+          Conferir-Fechado "$dados\agente"
+          Conferir-Fechado "$dados\dados"
+          # Um arquivo de dentro: a pasta fechada não garante o que já existia nela.
+          Conferir-Fechado "$dados\dados\global\pg_control"
+
           $api = "http://localhost:3000/api"
-          function Entrar($senha) {
+          function Pedir-Entrada($senha) {
             $corpo = @{
               matricula = "1"; segredo = $senha; contexto = "RETAGUARDA"
               dispositivoId = [guid]::NewGuid().ToString()
             } | ConvertTo-Json
-            (Invoke-WebRequest "$api/acesso/login" -Method Post -Body $corpo `
-              -ContentType "application/json" -SkipHttpErrorCheck).StatusCode
+            Invoke-WebRequest "$api/acesso/login" -Method Post -Body $corpo `
+              -ContentType "application/json" -SkipHttpErrorCheck
           }
+          function Entrar($senha) { (Pedir-Entrada $senha).StatusCode }
 
           $antiga = "senha antiga da prova"
           $nova = "senha nova da prova"
@@ -477,7 +492,22 @@ jobs:
             throw "O atalho aponta para um programa que não existe: $($destino.TargetPath)"
           }
 
-          Write-Host "Instalou, os três serviços subiram e a senha foi redefinida."
+          # O serviço escreve na pasta fechada, e o arquivo nasce fechado também.
+          $token = ((Pedir-Entrada $nova).Content | ConvertFrom-Json).token
+          Invoke-RestMethod "$api/copias-de-seguranca" -Method Post `
+            -Headers @{ Authorization = "Bearer $token" } `
+            -ContentType "application/json" -Body "{}" | Out-Null
+          $copia = Get-ChildItem "$dados\backup\*.dump" | Select-Object -First 1
+          if ($null -eq $copia) { throw "A cópia de segurança não apareceu na pasta." }
+          Conferir-Fechado $copia.FullName
+
+          # Por cima, como a loja atualiza: os dados e a senha têm de continuar.
+          Instalar
+          if ((Entrar $nova) -ne 200) { throw "Depois de reinstalar, a senha não entrou." }
+          Conferir-Fechado "$dados\dados"
+          Conferir-Fechado "$dados\backup"
+
+          Write-Host "Instalou, redefiniu a senha, copiou o banco e reinstalou por cima."
 
       - uses: actions/upload-artifact@v4
         with:

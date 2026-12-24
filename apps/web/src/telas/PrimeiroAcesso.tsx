@@ -35,10 +35,9 @@ const DIGITOS_PIN = 6;
  *
  * ### O que ela explica
  *
- * Que esta senha não dá para recuperar. Não há e-mail cadastrado, não há
- * "esqueci minha senha" — o servidor é da loja, e não existe ninguém do outro
- * lado para confirmar identidade. Dizer isso agora custa uma frase; não dizer
- * custa uma reinstalação.
+ * Que esta senha não volta por e-mail: o servidor é da loja, e não existe
+ * ninguém do outro lado para confirmar identidade. Quem a perder define outra no
+ * computador do servidor (ADR-0031).
  */
 export function PrimeiroAcesso({
   aoConcluir,
@@ -68,8 +67,7 @@ export function PrimeiroAcesso({
       return;
     }
 
-    // Conferência dupla porque não há como recuperar depois. Em toda outra tela
-    // do produto ela seria atrito; aqui é a única rede de proteção que existe.
+    // Conferência dupla porque errar aqui tranca para fora quem acabou de instalar.
     if (senha !== confirmacao) {
       setErro("As duas senhas não são iguais.");
       return;
@@ -179,9 +177,9 @@ export function PrimeiroAcesso({
         />
 
         <p className="rounded-md border border-atencao bg-atencao-suave px-3 py-2 text-sm text-tinta">
-          <strong>Guarde esta senha.</strong> O sistema roda no servidor da própria loja e
-          não tem recuperação por e-mail — se ela se perder, a instalação precisa ser
-          refeita.
+          <strong>Guarde esta senha.</strong> O sistema não tem recuperação por e-mail. Se
+          ela se perder, só dá para definir outra no computador do servidor, pelo menu
+          Iniciar, na pasta ERP PDV.
         </p>
 
         <Botao type="submit" tamanho="grande" ocupado={salvando} rotuloOcupado="Criando…">

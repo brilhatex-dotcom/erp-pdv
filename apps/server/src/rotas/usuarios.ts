@@ -3,19 +3,22 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 
 import type { Container } from "../composicao/container.js";
-import { exigirAutenticacao, exigirPermissao } from "../http/autenticacao.js";
+import {
+  emitirTokenAcesso,
+  exigirAutenticacao,
+  exigirPermissao,
+} from "../http/autenticacao.js";
 import { responderErro } from "../http/erros.js";
 
 /**
  * Gestão de usuários.
  *
- * ### O tamanho da credencial é conferido aqui
+ * ### O formato da credencial é conferido duas vezes
  *
- * PIN de seis dígitos e senha de doze caracteres são regra de **fronteira**, não
- * de domínio: o domínio guarda um hash e não tem como saber o que ele hasheou.
- * Conferir aqui é o que impede um administrador de cadastrar alguém com PIN
- * "1234" — e o PIN fraco no balcão vale por todos os outros controles somados,
- * porque o ataque exige só presença física (ADR-0011).
+ * Aqui, o tamanho, para recusar logo. No domínio (`Pin` e `Senha`), o que também a
+ * torna fraca: "123456" tem seis dígitos e é o primeiro que qualquer um tenta. O
+ * PIN fraco vale por todos os outros controles somados, porque o ataque exige só
+ * presença física (ADR-0011).
  *
  * ### A credencial nunca volta na resposta
  *
@@ -63,6 +66,8 @@ const corpoCredencial = z.object({
   pin: zPin.optional(),
   senha: zSenha.optional(),
 });
+
+const corpoMinhaCredencial = z.object({ nova: z.string().min(1).max(200) });
 
 const corpoPrimeiroAdministrador = z.object({
   matricula: z.string().trim().min(1).max(20),
@@ -185,7 +190,7 @@ export function rotasDeUsuarios(servidor: FastifyInstance, container: Container)
         id,
         pin: entrada.data.pin,
         senha: entrada.data.senha,
-        propria: sessao.usuarioId.equals(id),
+        executadoPor: sessao.usuarioId,
       });
 
       if (resultado.isErr()) return responderErro(resposta, resultado.error);
@@ -195,34 +200,38 @@ export function rotasDeUsuarios(servidor: FastifyInstance, container: Container)
   );
 
   /**
-   * Troca da própria credencial.
+   * A pessoa escolhe a própria credencial, no lugar da provisória.
    *
    * Rota separada, **sem** `usuario:criar`: quem foi obrigado a trocar a senha
-   * no primeiro acesso é justamente quem não tem permissão administrativa. Sem
-   * isto, o operador de caixa não conseguiria cumprir a exigência que o próprio
-   * sistema criou.
+   * no primeiro acesso é justamente quem não tem permissão administrativa.
+   *
+   * Qual credencial — PIN ou senha — vem da **sessão**, nunca do corpo. A resposta
+   * traz um token novo: o que a pessoa tinha só servia para chegar até aqui.
    */
   servidor.put(
     "/api/acesso/minha-credencial",
-    { preHandler: [autenticado] },
+    { preHandler: exigirAutenticacao(container, { aceitaTrocaPendente: true }) },
     async (requisicao, resposta) => {
-      const entrada = corpoCredencial.safeParse(requisicao.body);
-      if (!entrada.success) return recusar(resposta, primeiroProblema(entrada.error));
-
-      const sessao = requisicao.autenticado;
+      const autenticada = requisicao.autenticado;
       /* v8 ignore next -- inalcançável: o preHandler garante o autenticado */
-      if (sessao === undefined) return resposta.status(401).send();
+      if (autenticada === undefined) return resposta.status(401).send();
 
-      const resultado = await container.definirCredencial.executar({
-        id: sessao.usuarioId,
-        pin: entrada.data.pin,
-        senha: entrada.data.senha,
-        propria: true,
+      const entrada = corpoMinhaCredencial.safeParse(requisicao.body);
+      if (!entrada.success) return recusar(resposta, "Informe a credencial nova.");
+
+      const resultado = await container.trocarCredencialProvisoria.executar({
+        usuarioId: autenticada.usuarioId,
+        sessaoId: autenticada.sessaoId,
+        contexto: autenticada.contexto,
+        nova: entrada.data.nova,
       });
 
       if (resultado.isErr()) return responderErro(resposta, resultado.error);
 
-      return resposta.status(204).send();
+      const { usuario, sessao } = resultado.unwrap();
+      return resposta.send({
+        token: await emitirTokenAcesso(container, usuario, sessao),
+      });
     },
   );
 }
