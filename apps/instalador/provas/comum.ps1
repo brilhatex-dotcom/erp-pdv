@@ -1,0 +1,57 @@
+﻿# O que as provas do instalador têm em comum. Rodam num Windows descartável, como
+# administrador: instalam o sistema de verdade.
+
+$ErrorActionPreference = "Stop"
+
+$raiz = "$env:ProgramFiles\ERP PDV"
+$dados = "$env:ProgramData\ERP PDV"
+$registros = "$dados\log"
+
+function Mostrar-Registros {
+  Get-ChildItem $registros -ErrorAction SilentlyContinue |
+    ForEach-Object { Write-Host "── $($_.Name)"; Get-Content $_.FullName -Tail 40 }
+}
+
+function Instalar($exe) {
+  # Uma caixa de erro do NSIS espera um clique que não vem: o limite de
+  # tempo é o que transforma isso em falha.
+  $processo = Start-Process $exe -ArgumentList "/S" -PassThru
+  if (-not $processo.WaitForExit(300000)) {
+    $processo.Kill()
+    Mostrar-Registros
+    throw "O instalador não terminou em 5 minutos."
+  }
+  if ($processo.ExitCode -ne 0) {
+    Mostrar-Registros
+    throw "O instalador saiu com código $($processo.ExitCode)."
+  }
+
+  foreach ($servico in "ERPPDVBanco", "ERPPDVServidor", "ERPPDVAgente") {
+    $situacao = (Get-Service $servico -ErrorAction SilentlyContinue).Status
+    if ($situacao -ne "Running") {
+      Mostrar-Registros
+      throw "O serviço $servico não está em execução: '$situacao'."
+    }
+  }
+}
+
+# Só SYSTEM e Administradores (ADR-0031 e ADR-0033).
+function Conferir-Fechado($caminho) {
+  $quem = (Get-Acl $caminho).Access |
+    ForEach-Object {
+      $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value
+    } | Sort-Object -Unique
+  if (($quem -join " ") -ne "S-1-5-18 S-1-5-32-544") {
+    throw "$caminho pode ser lido por quem não devia: $($quem -join ' ')"
+  }
+}
+
+function Conferir-Pastas-Fechadas {
+  Conferir-Fechado "$raiz\servidor\.env"
+  Conferir-Fechado "$dados\backup"
+  Conferir-Fechado "$dados\agente"
+  Conferir-Fechado "$dados\dados"
+  # Os arquivos de dentro: a pasta fechada não garante o que já existia nela.
+  Conferir-Fechado "$dados\dados\global\pg_control"
+  Get-ChildItem "$dados\backup" -File | ForEach-Object { Conferir-Fechado $_.FullName }
+}

@@ -2,7 +2,7 @@ name: Instalador Windows
 
 # Quando roda: **manualmente** e em tag `v*`.
 #
-# Não roda em todo push de propósito. O job baixa o Node, o PostgreSQL e o NSSM
+# Não roda em todo push de propósito. A compilação baixa o Node, o PostgreSQL e o NSSM
 # — cerca de 300 MB — e monta um executável de 250 MB. Fazer isso a cada commit
 # gastaria minuto de runner Windows (que custa o dobro do Linux) para produzir
 # um artefato que ninguém baixa.
@@ -22,498 +22,148 @@ on:
       - "v*"
 
 permissions:
-  contents: write
-
-env:
-  NODE_VERSION: "22"
-  # A mesma versão maior do desenvolvimento e do CI (ADR-0013). Embarcar outra
-  # invalidaria a paridade teste↔produção que motivou abandonar o SQLite.
-  POSTGRES_VERSION: "17.5-1"
-  # Fixada, e não "a mais nova": o compilador do instalador entra no produto que
-  # o cliente executa. Versão que muda sozinha significa que dois clientes
-  # recebem executáveis diferentes do mesmo commit — e o defeito que aparece num
-  # deles não reproduz no outro.
-  NSIS_VERSION: "3.11.0"
+  contents: read
+  # Para achar o instalador da versão anterior entre os que já foram gerados.
+  actions: read
 
 jobs:
-  construir:
-    name: Construir instalador
-    runs-on: windows-latest
-    timeout-minutes: 45
+  # ── A versão que a loja já tem ────────────────────────────────────────────
+  #
+  # É por cima dela que a nova é provada. **Troque o commit e a versão quando uma
+  # versão mais nova chegar a uma loja**: a pergunta é sempre "quem está com a de
+  # hoje consegue ir para esta?".
+  #
+  # Compilada uma vez e guardada por 90 dias, o máximo do GitHub; depois disso, a
+  # próxima geração compila de novo.
+  anterior:
+    name: Procurar a versão anterior
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # 0.4.2-teste: a última sem credencial provisória e com as pastas abertas.
+      COMMIT: de244db4416e9d2aae5d0db612e4dbfc0ead95d9
+      VERSAO: 0.4.2-teste
+    outputs:
+      commit: ${{ steps.procurar.outputs.commit }}
+      versao: ${{ steps.procurar.outputs.versao }}
+      artefato: ${{ steps.procurar.outputs.artefato }}
+      execucao: ${{ steps.procurar.outputs.execucao }}
+    steps:
+      - id: procurar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          artefato="instalador-anterior-$COMMIT"
 
+          # Só os deste repositório: um PR de fork também deixa artefato aqui, e
+          # este vai ser executado como administrador.
+          execucao=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$artefato" --jq '
+            [.artifacts[]
+              | select(.expired | not)
+              | select(.workflow_run.head_repository_id == .workflow_run.repository_id)
+            ][0].workflow_run.id // empty')
+
+          {
+            echo "commit=$COMMIT"
+            echo "versao=$VERSAO"
+            echo "artefato=$artefato"
+            echo "execucao=${execucao:-$GITHUB_RUN_ID}"
+          } >> "$GITHUB_OUTPUT"
+
+  compilar-anterior:
+    name: Versão anterior
+    needs: anterior
+    if: needs.anterior.outputs.execucao == github.run_id
+    uses: ./.github/workflows/compilar-instalador.yml
+    with:
+      ref: ${{ needs.anterior.outputs.commit }}
+      versao: ${{ needs.anterior.outputs.versao }}
+      artefato: ${{ needs.anterior.outputs.artefato }}
+      dias: 90
+
+  compilar:
+    name: Versão nova
+    uses: ./.github/workflows/compilar-instalador.yml
+    with:
+      ref: ${{ github.sha }}
+      versao: ${{ inputs.versao || github.ref_name }}
+      artefato: instalador-em-prova
+      dias: 7
+
+  # ── O instalador instala ──────────────────────────────────────────────────
+  #
+  # Compilar só prova que as peças entraram. Serviço que não sobe, permissão
+  # errada e atalho que não abre só aparecem instalando — e antes disto quem
+  # descobria era a loja. O runner é um Windows com direito de administrador e é
+  # jogado fora no fim: o lugar certo para tentar. Cada prova tem o seu, porque as
+  # duas começam de um computador que nunca viu o sistema.
+  instalar:
+    name: Provar a instalação
+    needs: compilar
+    runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: instalador-em-prova
+          path: nova
+      - name: Instalar, recuperar a senha e reinstalar
+        shell: pwsh
+        run: apps/instalador/provas/instalacao.ps1 -Instalador (Get-Item nova/*.exe).FullName
 
-      - uses: pnpm/action-setup@v4
-
+  atualizar:
+    name: Provar a atualização e a restauração
+    needs: [anterior, compilar-anterior, compilar]
+    # A anterior pronta deixa o `compilar-anterior` pulado, e pulado não é falha.
+    if: >-
+      !cancelled() && needs.anterior.result == 'success' && needs.compilar.result == 'success'
+      && contains(fromJSON('["success", "skipped"]'), needs.compilar-anterior.result)
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-
-      - name: Instalar dependências
-        run: pnpm install --frozen-lockfile
-
-      - name: Construir o sistema
-        run: pnpm build
-
-      # ── O que vai dentro do instalador ──────────────────────────────────
-      #
-      # Montado numa pasta só, para o NSIS copiar de uma vez. A estrutura aqui
-      # é exatamente a que o `erp-pdv.nsi` e o `configuracao.ts` esperam;
-      # divergir produz um instalador que copia tudo e não acha nada.
-      - name: Montar o conteúdo
+          node-version: "22"
+      - uses: actions/download-artifact@v4
+        with:
+          name: instalador-em-prova
+          path: nova
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.anterior.outputs.artefato }}
+          path: anterior
+          run-id: ${{ needs.anterior.outputs.execucao }}
+          github-token: ${{ github.token }}
+      - name: Vender na anterior, atualizar e restaurar
         shell: pwsh
-        env:
-          # ── Por que a árvore precisa ser plana ──────────────────────────
-          #
-          # O `deploy` sozinho não basta: com o linker padrão ele reproduz o
-          # armazém virtual `.pnpm`, cujos diretórios carregam o nome do pacote
-          # com hash — e um `.d.ts.map` lá dentro chega a 230 caracteres. O
-          # `File /r` do NSIS estoura no limite de 260 do Windows e a compilação
-          # morre no meio da árvore.
-          #
-          # `hoisted` acha tudo direto em `node_modules/`: o caminho mais longo
-          # cai para ~100 caracteres, e some a estrutura de links que não
-          # sobrevive a uma cópia entre máquinas — o motivo de usar `deploy`
-          # desde o início.
-          NPM_CONFIG_NODE_LINKER: hoisted
-        run: |
-          $conteudo = "dist-instalador/conteudo"
-          New-Item -ItemType Directory -Force -Path $conteudo, "dist-instalador" | Out-Null
-
-          # `.bin` são atalhos para executáveis de linha de comando. A instalação
-          # roda `node index.js` direto, nunca um deles — e num Windows sem modo
-          # de desenvolvedor eles viram cópias inúteis ou links quebrados.
-          function Limpar-Arvore($raiz) {
-            Get-ChildItem $raiz -Recurse -Force -Directory -Filter ".bin" |
-              Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-
-            # Mapas de código dentro de `node_modules`. O serviço roda
-            # `node index.js` sem `--enable-source-maps`, então **nada** os lê
-            # em produção — e são justamente os nomes mais longos da árvore
-            # (`CriarPrimeiroAdministrador.d.ts.map` é quem estourou o limite).
-            # Os do `servidor/` ficam: se um dia o suporte precisar de pilha
-            # legível, basta a variável de ambiente, sem reinstalar.
-            Get-ChildItem $raiz -Recurse -Force -File -Filter "*.map" |
-              Remove-Item -Force -ErrorAction SilentlyContinue
-          }
-
-          # Servidor, com as dependências de produção resolvidas.
-          New-Item -ItemType Directory -Force -Path "$conteudo/servidor" | Out-Null
-          Copy-Item -Recurse "apps/server/dist/*" "$conteudo/servidor/"
-
-          # O schema e as migrações viajam junto: `migrar.js` os procura ao lado
-          # do servidor quando roda dentro da instalação.
-          New-Item -ItemType Directory -Force -Path "$conteudo/servidor/prisma" | Out-Null
-          Copy-Item -Recurse "packages/database/prisma/*" "$conteudo/servidor/prisma/"
-
-          # `node_modules` de produção, resolvidos numa árvore plana. O monorepo
-          # usa links do pnpm, que não sobrevivem a uma cópia entre máquinas —
-          # `deploy` materializa os arquivos de verdade.
-          pnpm --filter @erp/server deploy --prod --legacy "dist-instalador/servidor-deps"
-          Copy-Item -Recurse "dist-instalador/servidor-deps/node_modules" "$conteudo/servidor/"
-
-          # ── `package.json` ao lado do `index.js` ──────────────────────────
-          #
-          # Sem ele o Node não acha `"type": "module"` e sobe **por detecção de
-          # sintaxe**, procurando a configuração pasta acima até a raiz do `C:`.
-          # Funciona por acidente, avisa no log e custa desempenho na partida —
-          # e a semântica de módulo passa a depender de não existir nenhum
-          # `package.json` no caminho até `C:\`, que não é garantia nenhuma.
-          Copy-Item "dist-instalador/servidor-deps/package.json" "$conteudo/servidor/"
-          Remove-Item -Recurse -Force "dist-instalador/servidor-deps"
-
-          Limpar-Arvore "$conteudo/servidor/node_modules"
-
-          # Telas: é isto que faz o service worker registrar (ADR-0023).
-          New-Item -ItemType Directory -Force -Path "$conteudo/telas/pdv", "$conteudo/telas/retaguarda" | Out-Null
-          Copy-Item -Recurse "apps/pdv/dist/*" "$conteudo/telas/pdv/"
-          Copy-Item -Recurse "apps/web/dist/*" "$conteudo/telas/retaguarda/"
-
-          # Agente Local.
-          New-Item -ItemType Directory -Force -Path "$conteudo/agente" | Out-Null
-          Copy-Item -Recurse "apps/agente/dist/*" "$conteudo/agente/"
-
-          # Com as dependências e o `package.json`, pelos mesmos motivos do
-          # servidor. Sem elas o serviço morre no primeiro `import`, e a loja só
-          # descobre no dia em que o servidor cair.
-          pnpm --filter @erp/agente deploy --prod --legacy "dist-instalador/agente-deps"
-          Copy-Item -Recurse "dist-instalador/agente-deps/node_modules" "$conteudo/agente/"
-          Copy-Item "dist-instalador/agente-deps/package.json" "$conteudo/agente/"
-          Remove-Item -Recurse -Force "dist-instalador/agente-deps"
-
-          Limpar-Arvore "$conteudo/agente/node_modules"
-
-          # ── Instalador ────────────────────────────────────────────────────
-          #
-          # Vai com `node_modules` porque é ele quem aplica as migrações, e o
-          # CLI do Prisma é uma dependência de verdade. A instalação embarca só
-          # o `node.exe` — não há `npm`, não há `npx`, e a loja pode não ter
-          # internet no dia. O CLI viaja junto.
-          New-Item -ItemType Directory -Force -Path "$conteudo/instalador" | Out-Null
-          pnpm --filter @erp/instalador deploy --prod --legacy "dist-instalador/instalador-deps"
-
-          # `dist/*` na raiz e não em `dist/`: o `erp-pdv.nsi` chama
-          # `instalador\index.js`, e `migrar.ts` procura o `node_modules` ao
-          # lado dele.
-          Copy-Item -Recurse "dist-instalador/instalador-deps/dist/*" "$conteudo/instalador/"
-          Copy-Item -Recurse "dist-instalador/instalador-deps/node_modules" "$conteudo/instalador/"
-          Copy-Item "dist-instalador/instalador-deps/package.json" "$conteudo/instalador/"
-          Remove-Item -Recurse -Force "dist-instalador/instalador-deps"
-
-          Limpar-Arvore "$conteudo/instalador/node_modules"
-
-          # ── Motor de schema do Prisma ─────────────────────────────────────
-          #
-          # `pnpm deploy` remonta a árvore a partir do armazém de pacotes, e o
-          # motor **não está lá**: ele é baixado pelo `prisma generate` para
-          # dentro do `node_modules` da raiz. Sem copiá-lo aqui, o CLI tentaria
-          # baixá-lo na máquina do lojista, no meio da instalação, e falharia em
-          # toda loja sem internet no dia. Ver `migrar.ts`.
-          $motor = Get-ChildItem -Recurse -Path "node_modules/.pnpm" `
-            -Filter "schema-engine-windows.exe" -ErrorAction SilentlyContinue |
-            Select-Object -First 1
-
-          if (-not $motor) {
-            throw "schema-engine-windows.exe não encontrado: o instalador não conseguiria migrar."
-          }
-
-          New-Item -ItemType Directory -Force -Path "$conteudo/instalador/engines" | Out-Null
-          Copy-Item $motor.FullName "$conteudo/instalador/engines/"
-
-      - name: Embarcar o Node
-        shell: pwsh
-        run: |
-          # A versão exata vem do que o setup-node instalou, para não divergir
-          # da que rodou os testes: embarcar outra faria a loja rodar num Node
-          # que a suíte nunca exercitou.
-          $versao = (node --version).TrimStart("v")
-          $url = "https://nodejs.org/dist/v$versao/node-v$versao-win-x64.zip"
-
-          Invoke-WebRequest -Uri $url -OutFile node.zip
-          Expand-Archive node.zip -DestinationPath node-tmp
-          New-Item -ItemType Directory -Force -Path "dist-instalador/conteudo/node" | Out-Null
-          Copy-Item "node-tmp/node-v$versao-win-x64/node.exe" "dist-instalador/conteudo/node/"
-
-      - name: Embarcar o PostgreSQL
-        shell: pwsh
-        run: |
-          # Binários portáteis da EnterpriseDB: é o mesmo Postgres, sem
-          # instalador próprio — o nosso é quem inicializa o cluster.
-          $url = "https://get.enterprisedb.com/postgresql/postgresql-${{ env.POSTGRES_VERSION }}-windows-x64-binaries.zip"
-          Invoke-WebRequest -Uri $url -OutFile pg.zip
-          Expand-Archive pg.zip -DestinationPath pg-tmp
-
-          $destino = "dist-instalador/conteudo/postgres"
-          New-Item -ItemType Directory -Force -Path $destino | Out-Null
-
-          # Só o necessário para rodar e fazer backup. `doc`, `include` e
-          # `pgAdmin` somam mais de 200 MB que ninguém abre na loja.
-          Copy-Item -Recurse "pg-tmp/pgsql/bin" "$destino/"
-          Copy-Item -Recurse "pg-tmp/pgsql/lib" "$destino/"
-          Copy-Item -Recurse "pg-tmp/pgsql/share" "$destino/"
-
-      - name: Embarcar o NSSM
-        shell: pwsh
-        run: |
-          # O Windows não supervisiona processo comum: sem o NSSM, o servidor
-          # cairia numa exceção e ninguém o levantaria até reiniciar a máquina.
-          Invoke-WebRequest -Uri "https://nssm.cc/release/nssm-2.24.zip" -OutFile nssm.zip
-          Expand-Archive nssm.zip -DestinationPath nssm-tmp
-          Copy-Item "nssm-tmp/nssm-2.24/win64/nssm.exe" "dist-instalador/conteudo/"
-
-      # ── Conferência do conteúdo, antes de compilar ──────────────────────
-      #
-      # Confere os arquivos **um a um**, e não o tamanho do executável no fim.
-      #
-      # A versão anterior usava "o .exe tem mais de 100 MB" como sinal de que
-      # tudo entrou. É um sinal indireto: passa quando o Postgres entra e o
-      # `psql.exe` não, e a compressão sólida move o limiar a cada dependência
-      # nova. Conferir o que se quer garantir custa o mesmo e falha aqui, no
-      # runner, em vez de na loja.
-      - name: Conferir o conteúdo
-        shell: pwsh
-        run: |
-          $conteudo = "dist-instalador/conteudo"
-
-          $exigidos = @(
-            "node/node.exe",
-            "nssm.exe",
-            # Todos os binários que o `erp-pdv.nsi` e o `banco.ts` invocam.
-            "postgres/bin/postgres.exe",
-            "postgres/bin/initdb.exe",
-            "postgres/bin/pg_ctl.exe",
-            "postgres/bin/psql.exe",
-            "postgres/bin/createdb.exe",
-            "servidor/index.js",
-            "servidor/redefinir-senha.js",
-            "servidor/package.json",
-            "servidor/prisma/schema.prisma",
-            "servidor/node_modules/@erp/database/dist/gerado/schema.prisma",
-            "telas/pdv/index.html",
-            "telas/pdv/sw.js",
-            "telas/retaguarda/index.html",
-            "instalador/index.js",
-            "instalador/package.json",
-            "instalador/node_modules/prisma/build/index.js",
-            "instalador/engines/schema-engine-windows.exe",
-            "agente/index.js",
-            "agente/package.json",
-            "agente/node_modules/@erp/agente-contrato/dist/index.js",
-            "agente/node_modules/zod/package.json",
-            "instalador/node_modules/@erp/agente-contrato/dist/index.js"
-          )
-
-          $faltando = $exigidos | Where-Object { -not (Test-Path "$conteudo/$_") }
-
-          if ($faltando) {
-            throw "Faltou no instalador:`n$($faltando -join "`n")"
-          }
-
-          # ── A retaguarda referencia os próprios assets ────────────────────
-          #
-          # Ela é servida sob `/retaguarda/`, e o PDV na raiz. Se o `base` do
-          # Vite escapar, o `index.html` pede `/assets/…` absoluto, o navegador
-          # busca na raiz — onde mora o PDV —, recebe 404 e mostra **tela em
-          # branco**, com o documento tendo respondido 200. Conferir o status do
-          # HTML não pega isso; conferir o que ele referencia, sim.
-          $indice = Get-Content "$conteudo/telas/retaguarda/index.html" -Raw
-
-          if ($indice -match '(src|href)="/assets/') {
-            throw "A retaguarda referencia /assets/ na raiz: falta `base: '/retaguarda/'` no Vite. A tela abriria em branco."
-          }
-
-          if ($indice -notmatch '/retaguarda/assets/') {
-            throw "A retaguarda não referencia /retaguarda/assets/: o `base` do Vite não foi aplicado."
-          }
-
-          # O motor de consulta do Prisma é nativo e tem o nome da plataforma no
-          # arquivo; conferir por padrão em vez de por nome exato evita quebrar a
-          # cada versão do Prisma que renomeia o binário.
-          $motorConsulta = Get-ChildItem `
-            "$conteudo/servidor/node_modules/@erp/database/dist/gerado" `
-            -Filter "*query_engine*windows*" -ErrorAction SilentlyContinue
-
-          if (-not $motorConsulta) {
-            throw "Motor de consulta do Prisma para Windows ausente: o servidor não abriria o banco."
-          }
-
-          # ── Limite de 260 caracteres do Windows ───────────────────────────
-          #
-          # Foi o que quebrou a 2ª execução: o armazém virtual do pnpm produzia
-          # caminhos de 230 caracteres e o `File /r` do NSIS morria no meio da
-          # árvore, com uma mensagem que não diz "caminho longo demais".
-          #
-          # O teto é sobre o caminho **relativo**, porque na loja ele ganha o
-          # prefixo da pasta de instalação. 180 deixa 80 caracteres para o
-          # técnico que escolhe um destino mais fundo que o padrão.
-          $LIMITE = 180
-
-          $longos = Get-ChildItem $conteudo -Recurse -File |
-            ForEach-Object { $_.FullName.Substring((Resolve-Path $conteudo).Path.Length + 1) } |
-            Where-Object { $_.Length -gt $LIMITE }
-
-          if ($longos) {
-            $exemplo = $longos | Sort-Object Length -Descending | Select-Object -First 3
-            throw "Caminhos acima de $LIMITE caracteres ($($longos.Count)): o NSIS falharia ao copiá-los.`n$($exemplo -join "`n")"
-          }
-
-          # ── O Agente sobe a partir do que vai ser instalado ───────────────
-          #
-          # Conferir arquivo por arquivo não pega dependência que faltou. Subir
-          # o processo, com o Node embarcado e a configuração que o próprio
-          # instalador grava, pega — e é o que a loja vai fazer.
-          $prova = Join-Path $env:RUNNER_TEMP "erp pdv prova"
-          New-Item -ItemType Directory -Force -Path "$prova/raiz/servidor" | Out-Null
-          $node = (Resolve-Path "$conteudo/node/node.exe").Path
-          $instalador = (Resolve-Path "$conteudo/instalador/index.js").Path
-
-          & $node $instalador preparar --raiz "$prova/raiz" --dados "$prova/dados"
-          if ($LASTEXITCODE -ne 0) { throw "O passo preparar falhou com código $LASTEXITCODE" }
-
-          $env:ERP_AGENTE_CONFIG = "$prova/dados/agente/config.json"
-          $agente = Start-Process $node -ArgumentList "index.js" `
-            -WorkingDirectory "$conteudo/agente" -PassThru -NoNewWindow `
-            -RedirectStandardError "$prova/agente.log"
-
-          & $node $instalador verificar-agente --dados "$prova/dados"
-          $respondeu = $LASTEXITCODE -eq 0
-
-          Stop-Process -Id $agente.Id -Force -ErrorAction SilentlyContinue
-          Get-Content "$prova/agente.log" -ErrorAction SilentlyContinue | Write-Host
-          if (-not $respondeu) { throw "O Agente do caixa não subiu a partir do conteúdo do instalador." }
-
-          $mb = [math]::Round(
-            ((Get-ChildItem $conteudo -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), 1)
-          Write-Host "Conteúdo conferido: $mb MB antes da compressão."
-
-      - name: Instalar o NSIS
-        shell: pwsh
-        run: |
-          # Não vem mais pronto no runner `windows-latest`. Versão fixada em
-          # `env`: o compilador entra no produto que o cliente executa.
-          choco install nsis --version=${{ env.NSIS_VERSION }} -y --no-progress
-          if ($LASTEXITCODE -ne 0) { throw "choco falhou ao instalar o NSIS" }
-
-      - name: Compilar o instalador
-        shell: pwsh
-        run: |
-          $versao = "${{ github.event.inputs.versao }}"
-          if (-not $versao) { $versao = "${{ github.ref_name }}".TrimStart("v") }
-
-          $makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
-          if (-not (Test-Path $makensis)) { throw "makensis não encontrado em $makensis" }
-
-          & $makensis /VERSION
-          & $makensis /DVERSAO=$versao apps/instalador/windows/erp-pdv.nsi
-          if ($LASTEXITCODE -ne 0) { throw "makensis falhou com código $LASTEXITCODE" }
-
-      # ⚠️ Assinatura de código: NÃO configurada, por decisão registrada.
-      #
-      # Sem certificado (R$ 1.500 a 5.000/ano), o Windows mostra "Editor
-      # desconhecido" no SmartScreen e o usuário precisa clicar em "Mais
-      # informações → Executar assim mesmo". Quando houver certificado, é um
-      # passo `signtool sign` aqui — nada no NSIS muda.
-
-      - name: Conferir que o instalador saiu
-        shell: pwsh
-        run: |
-          $arquivo = Get-ChildItem "dist-instalador/*.exe" | Select-Object -First 1
-
-          if (-not $arquivo) { throw "O instalador não foi gerado." }
-
-          # O conteúdo já foi conferido arquivo a arquivo antes de compilar;
-          # aqui só resta saber se o `makensis` produziu algo plausível em vez
-          # de um executável vazio.
-          $mb = [math]::Round($arquivo.Length / 1MB, 1)
-          Write-Host "Instalador: $($arquivo.Name) — $mb MB"
-
-          if ($mb -lt 30) { throw "Instalador pequeno demais ($mb MB): a compilação não embarcou o conteúdo." }
-
-      # ── O instalador instala ───────────────────────────────────────────
-      #
-      # Até aqui só se provou que as peças entraram. Serviço que não sobe,
-      # permissão errada e atalho que não abre só aparecem instalando — e antes
-      # disto quem descobria era a loja. O runner é um Windows com direito de
-      # administrador e é jogado fora no fim: o lugar certo para tentar.
-      - name: Instalar de verdade e recuperar a senha
-        timeout-minutes: 15
-        shell: pwsh
-        run: |
-          $exe = (Get-ChildItem "dist-instalador/*.exe" | Select-Object -First 1).FullName
-          $raiz = "$env:ProgramFiles\ERP PDV"
-          $registros = "$env:ProgramData\ERP PDV\log"
-
-          function Mostrar-Registros {
-            Get-ChildItem $registros -ErrorAction SilentlyContinue |
-              ForEach-Object { Write-Host "── $($_.Name)"; Get-Content $_.FullName -Tail 40 }
-          }
-
-          function Instalar {
-            # Uma caixa de erro do NSIS espera um clique que não vem: o limite de
-            # tempo é o que transforma isso em falha.
-            $processo = Start-Process $exe -ArgumentList "/S" -PassThru
-            if (-not $processo.WaitForExit(300000)) {
-              $processo.Kill()
-              Mostrar-Registros
-              throw "O instalador não terminou em 5 minutos."
-            }
-            if ($processo.ExitCode -ne 0) {
-              Mostrar-Registros
-              throw "O instalador saiu com código $($processo.ExitCode)."
-            }
-
-            foreach ($servico in "ERPPDVBanco", "ERPPDVServidor", "ERPPDVAgente") {
-              $situacao = (Get-Service $servico -ErrorAction SilentlyContinue).Status
-              if ($situacao -ne "Running") {
-                Mostrar-Registros
-                throw "O serviço $servico não está em execução: '$situacao'."
-              }
-            }
-          }
-
-          # Só SYSTEM e Administradores (ADR-0031 e ADR-0033).
-          function Conferir-Fechado($caminho) {
-            $quem = (Get-Acl $caminho).Access |
-              ForEach-Object {
-                $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value
-              } | Sort-Object -Unique
-            if (($quem -join " ") -ne "S-1-5-18 S-1-5-32-544") {
-              throw "$caminho pode ser lido por quem não devia: $($quem -join ' ')"
-            }
-          }
-
-          Instalar
-
-          $dados = "$env:ProgramData\ERP PDV"
-          Conferir-Fechado "$raiz\servidor\.env"
-          Conferir-Fechado "$dados\backup"
-          Conferir-Fechado "$dados\agente"
-          Conferir-Fechado "$dados\dados"
-          # Um arquivo de dentro: a pasta fechada não garante o que já existia nela.
-          Conferir-Fechado "$dados\dados\global\pg_control"
-
-          $api = "http://localhost:3000/api"
-          function Pedir-Entrada($senha) {
-            $corpo = @{
-              matricula = "1"; segredo = $senha; contexto = "RETAGUARDA"
-              dispositivoId = [guid]::NewGuid().ToString()
-            } | ConvertTo-Json
-            Invoke-WebRequest "$api/acesso/login" -Method Post -Body $corpo `
-              -ContentType "application/json" -SkipHttpErrorCheck
-          }
-          function Entrar($senha) { (Pedir-Entrada $senha).StatusCode }
-
-          $antiga = "senha antiga da prova"
-          $nova = "senha nova da prova"
-
-          Invoke-RestMethod "$api/instalacao/primeiro-administrador" -Method Post `
-            -ContentType "application/json" `
-            -Body (@{ matricula = "1"; nome = "Prova"; senha = $antiga } | ConvertTo-Json) |
-            Out-Null
-          if ((Entrar $antiga) -ne 200) { throw "O administrador recém-criado não entrou." }
-
-          # O mesmo programa do atalho: matrícula, senha duas vezes, PIN em
-          # branco e o Enter que fecha.
-          "1", $nova, $nova, "", "" | & "$raiz\node\node.exe" "$raiz\servidor\redefinir-senha.js"
-          if ($LASTEXITCODE -ne 0) { throw "A redefinição de senha falhou." }
-
-          if ((Entrar $nova) -ne 200) { throw "A senha nova não entrou." }
-          if ((Entrar $antiga) -ne 401) { throw "A senha antiga continuou valendo." }
-
-          $menu = [Environment]::GetFolderPath("CommonPrograms")
-          $atalho = "$menu\ERP PDV\Redefinir senha do administrador.lnk"
-          if (-not ([IO.File]::ReadAllBytes($atalho)[21] -band 0x20)) {
-            throw "O atalho não pede permissão de administrador."
-          }
-          $destino = (New-Object -ComObject WScript.Shell).CreateShortcut($atalho)
-          if (-not (Test-Path $destino.TargetPath)) {
-            throw "O atalho aponta para um programa que não existe: $($destino.TargetPath)"
-          }
-
-          # O serviço escreve na pasta fechada, e o arquivo nasce fechado também.
-          $token = ((Pedir-Entrada $nova).Content | ConvertFrom-Json).token
-          Invoke-RestMethod "$api/copias-de-seguranca" -Method Post `
-            -Headers @{ Authorization = "Bearer $token" } `
-            -ContentType "application/json" -Body "{}" | Out-Null
-          $copia = Get-ChildItem "$dados\backup\*.dump" | Select-Object -First 1
-          if ($null -eq $copia) { throw "A cópia de segurança não apareceu na pasta." }
-          Conferir-Fechado $copia.FullName
-
-          # Por cima, como a loja atualiza: os dados e a senha têm de continuar.
-          Instalar
-          if ((Entrar $nova) -ne 200) { throw "Depois de reinstalar, a senha não entrou." }
-          Conferir-Fechado "$dados\dados"
-          Conferir-Fechado "$dados\backup"
-
-          Write-Host "Instalou, redefiniu a senha, copiou o banco e reinstalou por cima."
+        run: >-
+          apps/instalador/provas/atualizacao.ps1
+          -Anterior (Get-Item anterior/*.exe).FullName
+          -Nova (Get-Item nova/*.exe).FullName
+
+  # ── Só o que passou nas duas provas ganha o nome que se baixa ─────────────
+  entregar:
+    name: Entregar
+    needs: [instalar, atualizar]
+    if: ${{ !cancelled() && needs.instalar.result == 'success' && needs.atualizar.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: instalador-em-prova
+          path: dist-instalador
 
       - uses: actions/upload-artifact@v4
         with:
           name: instalador-windows
           path: dist-instalador/*.exe
           retention-days: 30
+          if-no-files-found: error
 
       - name: Publicar na release
         if: startsWith(github.ref, 'refs/tags/v')
