@@ -78,6 +78,12 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await limparBanco(container);
+  // A cópia de um teste não pode contar no seguinte: a feita à mão fica sete dias.
+  await Promise.all(
+    (await readdir(pasta)).map((arquivo) =>
+      rm(join(pasta, arquivo), { recursive: true, force: true }),
+    ),
+  );
 });
 
 async function entrar(papel: Papel): Promise<Cabecalho> {
@@ -211,6 +217,10 @@ describe("fazer e ver as cópias", () => {
       emAndamento: false,
     });
     expect(vista.copias).toHaveLength(1);
+
+    // A segunda, na mesma hora, não toma o lugar da primeira.
+    expect((await copiar(gerente)).statusCode).toBe(201);
+    expect((await situacao(gerente)).copias).toHaveLength(2);
     expect(vista.copias[0]?.resumo?.versao).toBe(await ultimaMigracao());
     expect(new Date(vista.proximaAutomatica ?? "").getTime()).toBeGreaterThan(Date.now());
   });
