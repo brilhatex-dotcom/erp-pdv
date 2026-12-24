@@ -30,7 +30,8 @@ definição, e a cópia dele ocuparia o disco que a cópia da loja precisa
 ### Quantas cópias ficam
 
 As 24 mais recentes, uma por dia dos últimos 7 dias, uma por semana das últimas
-4 semanas e uma por mês dos últimos 12 meses — perto de 47 arquivos. Assim dá
+4 semanas e uma por mês dos últimos 12 meses — perto de 47 arquivos. A que você
+faz à mão fica pelo menos 7 dias, mesmo que outra saia na mesma hora. Assim dá
 para voltar tanto ao "agora há pouco" quanto ao "como estava no mês passado", e
 o disco não enche.
 

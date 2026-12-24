@@ -1255,6 +1255,7 @@ Regras que a implementação acrescenta ao desenho:
 - **A cópia não começa com menos de 1 GB livre**: banco e cópias dividem o disco.
 - **Restaurar** exige `config:backup`, a palavra RESTAURAR, a mesma lista de migrações na cópia e no banco, caixas fechados (salvo pedido explícito), e faz uma cópia do banco de agora antes de trocar. A troca é `pg_restore --clean --single-transaction` — tudo ou nada — com a API em manutenção (503), que o PDV trata como servidor fora e atravessa pela fila da estação.
 - A cópia feita antes de uma restauração fica **pelo menos 7 dias** e não dispara a retenção — senão, feita na mesma hora, ela tiraria da pasta a cópia que ia ser restaurada.
+- A cópia **pedida por alguém** também fica 7 dias: a do fechamento, na mesma hora, a apagaria — e com ela o "copiei antes de mexer nos preços".
 
 ---
 

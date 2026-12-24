@@ -24,15 +24,15 @@ export const RETENCAO_PADRAO: PoliticaDeRetencao = {
 };
 
 /**
- * Por quanto tempo a cópia feita antes de uma restauração fica, de qualquer
- * jeito.
+ * Por quanto tempo a cópia feita de propósito fica, de qualquer jeito.
  *
- * Ela é o único caminho de volta de uma restauração errada — e a retenção
- * comum a apagaria na primeira cópia feita na mesma hora, que é exatamente o
- * que alguém faz logo depois de restaurar. Uma semana cobre o "só percebemos
- * na segunda-feira".
+ * Duas são assim: a de antes de uma restauração, único caminho de volta se foi
+ * engano, e a que alguém **pediu** — o "copiei antes de mexer nos preços". A
+ * retenção comum guarda uma por hora, a mais nova: apagaria as duas na cópia
+ * seguinte da mesma hora, como a do fechamento do caixa, que já traz o estrago
+ * dentro. Uma semana cobre o "só percebemos na segunda-feira".
  */
-const PROTECAO_DE_ANTES_DE_RESTAURAR_MS = 7 * 24 * 3_600_000;
+const PROTECAO_DA_FEITA_DE_PROPOSITO_MS = 7 * 24 * 3_600_000;
 
 /**
  * Os nomes das cópias que saem.
@@ -41,8 +41,8 @@ const PROTECAO_DE_ANTES_DE_RESTAURAR_MS = 7 * 24 * 3_600_000;
  * tiveram cópia — a hora sem cópia não gasta lugar. Só a cópia **provada**
  * guarda lugar: uma que não restaurou não pode empurrar para fora a boa da
  * mesma hora. A que falhou sobrevive só enquanto é a mais nova de todas, para
- * a tela mostrar que a última tentativa deu errado. A de antes de uma
- * restauração fica uma semana, contada da cópia mais nova.
+ * a tela mostrar que a última tentativa deu errado. A feita de propósito fica
+ * uma semana, contada da cópia mais nova.
  *
  * As janelas são em UTC: perto da meia-noite, o "dia" da cópia pode ser o
  * seguinte no relógio da loja — o que muda qual cópia representa o dia, não
@@ -80,19 +80,22 @@ export function copiasParaApagar(
 
   const maisNovaProvada = provadas[0]?.criadaEm.getTime() ?? Number.NEGATIVE_INFINITY;
   const protegidaDesde =
-    (ordenadas[0]?.criadaEm.getTime() ?? 0) - PROTECAO_DE_ANTES_DE_RESTAURAR_MS;
+    (ordenadas[0]?.criadaEm.getTime() ?? 0) - PROTECAO_DA_FEITA_DE_PROPOSITO_MS;
 
   return ordenadas
     .filter((copia) => !ficam.has(copia.nome))
     .filter(
-      (copia) =>
-        copia.origem !== "ANTES_DE_RESTAURAR" ||
-        copia.criadaEm.getTime() < protegidaDesde,
+      (copia) => !feitaDeProposito(copia) || copia.criadaEm.getTime() < protegidaDesde,
     )
     .filter(
       (copia) => copia.prova.restaurou || copia.criadaEm.getTime() < maisNovaProvada,
     )
     .map((copia) => copia.nome);
+}
+
+/** A manual que não restaurou não protege nada: segue a regra das que falharam. */
+function feitaDeProposito({ origem, prova }: CopiaGuardada): boolean {
+  return origem === "ANTES_DE_RESTAURAR" || (origem === "MANUAL" && prova.restaurou);
 }
 
 /** `"2026-W42"` — a semana ISO, que começa na segunda-feira. */
