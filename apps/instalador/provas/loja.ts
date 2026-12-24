@@ -42,7 +42,6 @@ interface Resposta {
 
 interface Anotacoes {
   readonly venda: string;
-  readonly copia: string;
 }
 
 function provar(condicao: boolean, oQue: string): void {
@@ -248,14 +247,14 @@ async function antes(): Promise<void> {
   const copia = await copiar(administrador);
   provar(copia["conferida"] === true, "a cópia da versão antiga foi feita e conferida");
 
-  const anotacoes: Anotacoes = { venda, copia: texto(copia, "nome") };
+  const anotacoes: Anotacoes = { venda };
   await writeFile(ANOTACOES, JSON.stringify(anotacoes));
 }
 
 async function lerAnotacoes(): Promise<Anotacoes> {
   const lido: unknown = JSON.parse(await readFile(ANOTACOES, "utf8"));
   if (!ehCorpo(lido)) throw new Error("Anotações da etapa anterior ilegíveis.");
-  return { venda: texto(lido, "venda"), copia: texto(lido, "copia") };
+  return { venda: texto(lido, "venda") };
 }
 
 /** A credencial que ela recebeu na versão antiga passa a exigir troca (ADR-0032). */
@@ -300,7 +299,7 @@ async function intacta(): Promise<void> {
 }
 
 async function depois(): Promise<void> {
-  const { venda: vendaAntiga, copia: copiaAntiga } = await lerAnotacoes();
+  const { venda: vendaAntiga } = await lerAnotacoes();
 
   let administrador = await doAdministrador();
   provar(true, "a senha do administrador continua valendo");
@@ -311,14 +310,15 @@ async function depois(): Promise<void> {
     await exigir("GET", "/copias-de-seguranca", undefined, administrador),
     "copias",
   ).find((item) => item["origem"] === "ANTES_DE_ATUALIZAR");
+  if (deAntes === undefined) throw new Error("Faltou a cópia de antes de atualizar.");
   provar(
-    deAntes?.["conferida"] === true && parte(deAntes, "resumo")["vendas"] === 2,
+    deAntes["conferida"] === true && parte(deAntes, "resumo")["vendas"] === 2,
     "o instalador fez uma cópia conferida antes de atualizar",
   );
 
   // O esquema da cópia antiga não é o do sistema novo: trocar o banco por ela
   // deixaria a loja sem abrir. Tem de aparecer na lista, e ser recusada.
-  const recusada = await restaurar(copiaAntiga, administrador);
+  const recusada = await restaurar(texto(deAntes, "nome"), administrador);
   provar(
     codigoDoErro(recusada) === "COPIA_DE_OUTRA_VERSAO",
     "a cópia da versão antiga é recusada com explicação, e não quebra o banco",
