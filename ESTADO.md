@@ -173,8 +173,8 @@ duplicada a cada reinstalação; e as portas nunca eram conferidas, apesar de
 | Montagem do conteúdo no runner Windows | ✅ **Executada** |
 | Servidor subindo pela carga do instalador | ✅ **Executado** — PDV, `sw.js`, manifesto e retaguarda respondendo 200, lendo o `.env` gerado, contra Postgres real |
 | Script NSIS | ✅ **Compila** — run 30746227226 |
-| Executável gerado | ✅ `erp-pdv-0.4.4-teste-instalador.exe`, **78,2 MB** — run 51648622293, de `8871cff`. É o `0.4.3-teste` mais a proteção de sete dias da cópia feita à mão. Só recebeu o nome `instalador-windows` depois de passar nas duas provas abaixo |
-| Provas no Windows do runner | ✅ **Instalação**: do zero, três serviços, pastas fechadas, senha redefinida, cópia, reinstalação da mesma versão. ✅ **Atualização**: vende no `0.4.2-teste`, instala a nova por cima, confere a venda, a senha e a troca de PIN, faz cópia, vende e **restaura** — `apps/instalador/provas/` |
+| Executável gerado | ✅ `erp-pdv-0.4.5-teste-instalador.exe`, **78,2 MB** — run 51655589366, de `5381088`, com a cópia antes de atualizar (ADR-0034). Só recebeu o nome `instalador-windows` depois de passar nas duas provas abaixo |
+| Provas no Windows do runner | ✅ **Instalação**: do zero, três serviços, pastas fechadas, senha redefinida, cópia, reinstalação da mesma versão. ✅ **Atualização**: vende no `0.4.2-teste`, instala a nova por cima, confere a venda, a senha e a troca de PIN, faz cópia, vende e **restaura**; recusa atualizar quando a cópia de antes não sai; e **volta** ao `0.4.2-teste` com a venda no lugar — `apps/instalador/provas/` |
 | Sequência completa ensaiada no Linux | ✅ `preparar` → `conferir` → `initdb` → `criar-banco` → `migrar` → `verificar`, com Postgres real, 27 tabelas, primeiro acesso e reinstalação por cima preservando os segredos |
 | Instalação numa máquina Windows | ✅ **Feita em 02/08/2026** (sete correções vindas dessas instalações, ver abaixo): falhou no `initdb`, depois no serviço, e a primeira instalação que chegou ao fim (`a28420a`) subiu o serviço e abriu o PDV. Reinstalação por cima também testada. O último build verde foi o run #10 (`fb755e0`). A V1 (`0.4.0-teste`) foi instalada em 23/12/2026: servidor no ar, caixa e modo treinamento abrindo. ⚠️ **Ainda não exercitados no Windows**: venda na loja, cópias de segurança e a queda do servidor |
 
@@ -185,7 +185,7 @@ manualmente ou em tag `v*`**, para não gastar minuto de runner Windows a cada
 commit.
 
 > 🔴 **Não use nenhum `.exe` de agosto.** Nenhum tem a V1, e o do run 30746227226 abre
-> a retaguarda **em branco**. Use o `0.4.4-teste`.
+> a retaguarda **em branco**. Use o `0.4.5-teste`.
 
 **O que as instalações reais de 02/08/2026 acharam** (cada item virou um commit,
 todos já na `main`):
@@ -205,8 +205,8 @@ origem** — o 2º computador, por `http://NOME:3000` — foi achado em 18/10/20
 
 **O próximo passo é:**
 
-1. ~~gerar o instalador~~ ✅ feito em 24/12/2026 (`0.4.4-teste`). Baixar o
-   artefato `instalador-windows` do run 51648622293 — **expira em 23/01/2027**; depois
+1. ~~gerar o instalador~~ ✅ feito em 24/12/2026 (`0.4.5-teste`). Baixar o
+   artefato `instalador-windows` do run 51655589366 — **expira em 23/01/2027**; depois
    disso, Actions → **Instalador Windows** → *Run workflow* em `main`;
 2. ~~instalar num Windows **de teste**~~ ✅ feito em 23/12/2026;
 3. seguir `docs/operacao/PRIMEIROS-PASSOS.md` e, depois, o roteiro de usabilidade.
