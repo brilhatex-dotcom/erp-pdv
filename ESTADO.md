@@ -173,7 +173,7 @@ duplicada a cada reinstalação; e as portas nunca eram conferidas, apesar de
 | Montagem do conteúdo no runner Windows | ✅ **Executada** |
 | Servidor subindo pela carga do instalador | ✅ **Executado** — PDV, `sw.js`, manifesto e retaguarda respondendo 200, lendo o `.env` gerado, contra Postgres real |
 | Script NSIS | ✅ **Compila** — run 30746227226 |
-| Executável gerado | ✅ `erp-pdv-0.4.2-teste-instalador.exe`, **78,2 MB** (de 466,2 MB de carga) — run 51418875948, de `4727a7a`, com a V1, os Relatórios, o Início, o Agente Local, os achados da instalação de 23/12/2026 e a redefinição de senha. O workflow o **instalou** no Windows do runner: três serviços no ar, `.env` fechado e senha do administrador redefinida |
+| Executável gerado | ✅ `erp-pdv-0.4.3-teste-instalador.exe`, **78,2 MB** (de 466,2 MB de carga) — run 51518771983, de `f9ead52`, com a V1, os Relatórios, o Início, o Agente Local, os achados da instalação de 23/12/2026, a redefinição de senha, a credencial provisória e as pastas fechadas. O workflow o **instalou** no Windows do runner: três serviços no ar, `.env` e pastas fechados, senha redefinida, cópia de segurança feita e reinstalação por cima |
 | Sequência completa ensaiada no Linux | ✅ `preparar` → `conferir` → `initdb` → `criar-banco` → `migrar` → `verificar`, com Postgres real, 27 tabelas, primeiro acesso e reinstalação por cima preservando os segredos |
 | Instalação numa máquina Windows | ✅ **Feita em 02/08/2026** (sete correções vindas dessas instalações, ver abaixo): falhou no `initdb`, depois no serviço, e a primeira instalação que chegou ao fim (`a28420a`) subiu o serviço e abriu o PDV. Reinstalação por cima também testada. O último build verde foi o run #10 (`fb755e0`). A V1 (`0.4.0-teste`) foi instalada em 23/12/2026: servidor no ar, caixa e modo treinamento abrindo. ⚠️ **Ainda não exercitados no Windows**: venda na loja, cópias de segurança e a queda do servidor |
 
@@ -184,7 +184,7 @@ manualmente ou em tag `v*`**, para não gastar minuto de runner Windows a cada
 commit.
 
 > 🔴 **Não use nenhum `.exe` de agosto.** Nenhum tem a V1, e o do run 30746227226 abre
-> a retaguarda **em branco**. Use o `0.4.2-teste`.
+> a retaguarda **em branco**. Use o `0.4.3-teste`.
 
 **O que as instalações reais de 02/08/2026 acharam** (cada item virou um commit,
 todos já na `main`):
@@ -204,8 +204,8 @@ origem** — o 2º computador, por `http://NOME:3000` — foi achado em 18/10/20
 
 **O próximo passo é:**
 
-1. ~~gerar o instalador~~ ✅ feito em 23/12/2026 (`0.4.2-teste`). Baixar o
-   artefato `instalador-windows` do run 51418875948 — **expira em 22/01/2027**; depois
+1. ~~gerar o instalador~~ ✅ feito em 24/12/2026 (`0.4.3-teste`). Baixar o
+   artefato `instalador-windows` do run 51518771983 — **expira em 23/01/2027**; depois
    disso, Actions → **Instalador Windows** → *Run workflow* em `main`;
 2. ~~instalar num Windows **de teste**~~ ✅ feito em 23/12/2026;
 3. seguir `docs/operacao/PRIMEIROS-PASSOS.md` e, depois, o roteiro de usabilidade.
@@ -222,15 +222,18 @@ que ainda tem todos (os da retaguarda e da senha, no `0.4.2-teste`):
 
 O workflow do instalador passou a **instalar de verdade** no Windows do runner, criar
 o administrador e redefinir a senha pelo programa do atalho. ✅ Passou no run
-51418875948. ⚠️ É instalação **do zero**: a reinstalação por cima e o clique no
-atalho, com o pedido de permissão do Windows, só se provam à mão.
+51418875948. No run 51518771983 (24/12/2026) passou também a conferir as pastas
+fechadas, fazer uma cópia pela API e reinstalar por cima, com a senha continuando a
+valer. ⚠️ A reinstalação é da **mesma versão**: vir de uma anterior, com migração a
+aplicar, e o clique no atalho, com o pedido de permissão do Windows, só se provam à mão.
 
 **O que observar**, em ordem de risco:
 
 1. ~~a migração roda nos **dois** bancos (loja e treino) pelo motor embarcado, e o
    treino aparece na entrada do caixa~~ ✅ 23/12/2026;
-2. a cópia de segurança roda com o `pg_dump` embarcado (`PASTA_BINARIOS_POSTGRES`),
-   e a restauração pela retaguarda funciona — nunca executadas no Windows;
+2. ~~a cópia de segurança roda com o `pg_dump` embarcado (`PASTA_BINARIOS_POSTGRES`)~~
+   ✅ 24/12/2026, no runner; a **restauração** pela retaguarda nunca foi executada no
+   Windows;
 3. reinstalar por cima atualiza o `.env` (acrescenta `DATABASE_URL_TREINAMENTO`) e
    preserva os segredos e o banco;
 4. um **segundo computador** na rede entra, mantém a sessão e vende (ADR-0028);
@@ -336,8 +339,8 @@ não para uma loja operar legalmente.** Quem vender o produto precisa saber diss
   para a auditoria~~ ✅ **Resolvidos** (ADR-0032): o servidor recusa tudo até a pessoa
   escolher a própria credencial, uma marca para o PIN e outra para a senha.
 - ~~As cópias de segurança são legíveis por qualquer conta do Windows~~ ✅ **Resolvido no
-  instalador** (ADR-0033), junto com a pasta do banco. ⚠️ Falta rodar o workflow, que
-  confere as permissões, faz uma cópia e reinstala por cima.
+  instalador** (ADR-0033), junto com a pasta do banco. Conferido no
+  Windows do runner (run 51518771983).
 - **`usuarios.precisa_trocar_credencial` sai numa migração futura.** Só continua gravada
   para a versão anterior poder voltar.
 - **Ninguém troca a própria credencial fora do primeiro acesso.** Passa pelo
