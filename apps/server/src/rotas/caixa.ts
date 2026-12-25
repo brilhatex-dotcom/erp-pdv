@@ -33,6 +33,12 @@ const corpoAbertura = z.object({
   fundoTroco: zCentavos,
 });
 
+const corpoImpressora = z.object({
+  estacaoId: z.uuid(),
+  ajuste: z.enum(["ESCOLHA", "TESTE_DA_GAVETA"]),
+  impressora: z.string().trim().min(1).max(260),
+});
+
 const corpoMovimento = z.object({
   estacaoId: z.uuid(),
   valor: zCentavos,
@@ -118,6 +124,33 @@ export function rotasDeCaixa(servidor: FastifyInstance, container: Container): v
       if (resultado.isErr()) return responderErro(resposta, resultado.error);
 
       return resposta.status(201).send(apresentarMovimento(resultado.unwrap()));
+    },
+  );
+
+  /**
+   * A tela avisa antes de mexer na impressora do caixa ou de abrir a gaveta no
+   * teste (ADR-0037). Sem esta resposta, ela não pede nada ao Agente.
+   *
+   * A permissão é a da sangria: nos dois casos é abrir a gaveta sem venda.
+   */
+  servidor.post(
+    "/api/caixa/impressora",
+    { preHandler: [autenticado, exigirPermissao(container, "caixa:sangria")] },
+    async (requisicao, resposta) => {
+      const entrada = corpoImpressora.safeParse(requisicao.body);
+      if (!entrada.success) return recusar(resposta, "Escolha a impressora.");
+
+      const sessao = requisicao.autenticado;
+      /* v8 ignore next -- inalcançável: o preHandler garante o autenticado */
+      if (sessao === undefined) return resposta.status(401).send();
+
+      await container.anotarImpressora.executar({
+        ...entrada.data,
+        estacaoId: Identificador.criar(entrada.data.estacaoId).unwrap(),
+        usuarioId: sessao.usuarioId,
+      });
+
+      return resposta.status(204).send();
     },
   );
 

@@ -382,3 +382,42 @@ describe("GET /api/caixa/sessoes", () => {
     expect(resposta.json<{ sessoes: unknown[] }>().sessoes).toEqual([]);
   });
 });
+
+describe("POST /api/caixa/impressora", () => {
+  const anotar = (
+    cabecalho: { authorization: string },
+    corpo: Record<string, unknown> = {},
+  ) =>
+    servidor.inject({
+      method: "POST",
+      url: "/api/caixa/impressora",
+      headers: cabecalho,
+      payload: {
+        estacaoId: ESTACAO,
+        ajuste: "TESTE_DA_GAVETA",
+        impressora: "TERMICA, no Windows",
+        ...corpo,
+      },
+    });
+
+  it("🔑 o supervisor pode, e a Auditoria diz que a gaveta abriu", async () => {
+    const resposta = await anotar(await entrar("7", PIN_SUPERVISOR));
+
+    expect(resposta.statusCode).toBe(204);
+    const registros = await container.prisma.registroAuditoria.findMany({
+      where: { acao: "GAVETA_ABERTA_NO_TESTE" },
+    });
+    expect(registros).toHaveLength(1);
+    expect(registros[0]?.descricao).toContain("TERMICA, no Windows");
+  });
+
+  it("🔑 o operador de caixa não abre a gaveta por aqui", async () => {
+    expect((await anotar(await entrar("42", PIN_OPERADOR))).statusCode).toBe(403);
+  });
+
+  it("recusa o pedido sem impressora", async () => {
+    const supervisor = await entrar("7", PIN_SUPERVISOR);
+
+    expect((await anotar(supervisor, { impressora: " " })).statusCode).toBe(400);
+  });
+});

@@ -165,7 +165,7 @@ como antes, o caixa não vende com o servidor parado.
 | Vende com o servidor desligado | ✅ Dinheiro, Pix e cartão, com os preços da última vez em que falou com ele. Fiado não |
 | Reabre a tela com o servidor desligado | ✅ |
 | **Entra com o PIN** com o servidor desligado | ❌ Não reinicie nem saia do caixa durante a queda |
-| Impressora e gaveta | ✅ No `config.json` **daquele** computador (abaixo) |
+| Impressora e gaveta | ✅ Escolhidas na tela **daquele** computador (abaixo) |
 
 **Atualizar:** a tela se atualiza sozinha pelo servidor. Quando o programa do caixa muda,
 baixe de novo em `/caixa` e rode por cima, com os campos **em branco**. A impressora e as
@@ -189,31 +189,35 @@ Para **só consultar** a retaguarda de outro computador, não precisa instalar n
 
 ## Impressora do caixa
 
-Sem ajuste nenhum, o comprovante sai pela impressão do navegador e a gaveta não
-abre sozinha. Para imprimir direto, no computador do servidor:
+Faça **em cada caixa**, no computador em que a impressora está. Precisa entrar com quem é
+supervisor, gerente ou administrador.
 
-1. abra o **Bloco de Notas como administrador**;
-2. abra `C:\ProgramData\ERP PDV\agente\config.json`;
-3. troque a linha da impressora. Para impressora com cabo de rede:
+1. **Impressora com cabo USB:** ligue-a e instale no Windows o programa (driver) que veio
+   com ela. **Com cabo de rede ou Wi-Fi:** anote o endereço (IP) que ela imprime no
+   autoteste.
+2. Na frente de caixa, clique em **Impressora**, no alto da tela **Abrir o caixa**. Com o
+   caixa já aberto: menu **Caixa** → **8**.
+3. Escolha como ela está ligada e a largura do papel.
+4. Clique em **Imprimir teste** e olhe o papel:
 
-   ```json
-   "impressora": { "tipo": "REDE", "host": "192.168.0.50", "porta": 9100 },
-   ```
+   | No papel | O que fazer |
+   |---|---|
+   | A linha `=====` quebrou em duas | Troque a largura para 58 mm |
+   | Letras com acento saíram trocadas | Marque **Imprimir sem acentos** |
+   | Não saiu nada | Leia o aviso da tela; confira cabo, papel e tampa |
 
-   Para impressora compartilhada no Windows, com a barra dobrada:
+5. Clique em **Abrir a gaveta**. O cabo dela vai na impressora, e não no computador.
+6. Clique em **Salvar**. Vale a partir do próximo comprovante.
 
-   ```json
-   "impressora": { "tipo": "ARQUIVO", "caminho": "\\\\localhost\\TERMICA" },
-   ```
+A escolha continua valendo quando o instalador roda por cima. A troca e o teste da gaveta
+ficam na **Auditoria**. No modo treinamento, nada disso aparece.
 
-4. papel de 58 mm: troque `"colunas": 48` por `"colunas": 32`;
-5. salve e reinicie o serviço **ERP PDV — Agente do caixa**.
+> A impressão direta foi provada com impressoras simuladas, e **ainda não com uma de
+> verdade**. Faça o teste antes de contar com ela.
 
-> A impressão direta foi provada com impressora virtual, e **ainda não com uma de
-> verdade**. Faça um teste antes de contar com ela.
-
-Não mexa nas outras linhas. A impressora continua configurada quando o instalador
-roda por cima.
+**Só para o suporte:** a escolha fica em `C:\ProgramData\ERP PDV\agente\impressora.json` e
+vale mais do que a linha `impressora` do `config.json`. Quem já tinha apontado a impressora
+à mão não precisa refazer nada.
 
 ---
 
@@ -394,7 +398,6 @@ Registrado com honestidade, para o técnico não procurar o que não há:
 
 - **Atualização automática.** Atualizar hoje é rodar o instalador da versão
   nova por cima (módulo 17).
-- **Tela para apontar a impressora.** Hoje é no `config.json` (acima).
 - **Emissão fiscal.** O produto usa provedor simulado (ADR-0022). **Serve para
   demonstração, homologação e implantação — não para uma loja operar
   legalmente.**

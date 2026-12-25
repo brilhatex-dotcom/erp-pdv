@@ -33,6 +33,7 @@ import { ModalDesconto, type PedidoDeDesconto } from "../componentes/ModalDescon
 import { type DevolucaoFeita, ModalDevolucao } from "../componentes/ModalDevolucao.js";
 import { ModalEscolherVenda } from "../componentes/ModalEscolherVenda.js";
 import { ModalGuardadas } from "../componentes/ModalGuardadas.js";
+import { ModalImpressora } from "../componentes/ModalImpressora.js";
 import { ModalMenuCaixa, type OpcaoDoMenu } from "../componentes/ModalMenuCaixa.js";
 import { ModalMovimento, type TipoMovimento } from "../componentes/ModalMovimento.js";
 import { ModalPeso } from "../componentes/ModalPeso.js";
@@ -125,6 +126,7 @@ type Janela =
   | { readonly tipo: "GUARDADAS" }
   | { readonly tipo: "MENU" }
   | { readonly tipo: "RECOMECAR_TREINO" }
+  | { readonly tipo: "IMPRESSORA" }
   | { readonly tipo: "MOVIMENTO"; readonly movimento: TipoMovimento }
   | { readonly tipo: "REIMPRIMIR" }
   | { readonly tipo: "DEVOLUCAO" }
@@ -987,6 +989,9 @@ export function TelaDeVenda(props: PropsTelaDeVenda): ReactNode {
         setJanela(undefined);
         props.aoSair();
         return;
+      case "IMPRESSORA":
+        setJanela({ tipo: "IMPRESSORA" });
+        return;
       case "RECOMECAR_TREINO":
         setJanela({ tipo: "RECOMECAR_TREINO" });
         return;
@@ -1548,6 +1553,16 @@ export function TelaDeVenda(props: PropsTelaDeVenda): ReactNode {
           </p>
           <p>A loja de verdade não é tocada.</p>
         </ModalConfirmar>
+      )}
+
+      {janela?.tipo === "IMPRESSORA" && (
+        <ModalImpressora
+          api={api}
+          estacaoId={estacaoId}
+          permitido={pode("caixa:sangria")}
+          larguraDaLoja={contexto.configuracao.larguraCupom}
+          aoFechar={fecharJanela}
+        />
       )}
 
       {janela?.tipo === "MOVIMENTO" && (

@@ -151,6 +151,15 @@ jobs:
 
           Limpar-Arvore "$conteudo/agente/node_modules"
 
+          # A ponte com a impressora do cabo USB (ADR-0037). O compilador é o do
+          # .NET Framework que já vem no Windows: o programa roda em qualquer
+          # Windows 10 ou 11 sem instalar nada.
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /optimize `
+            /target:exe /codepage:65001 `
+            "/out:$((Resolve-Path $conteudo).Path)\agente\erp-impressora.exe" `
+            "apps\agente\windows\Impressora.cs"
+          if ($LASTEXITCODE -ne 0) { throw "O programa da impressora não compilou." }
+
           # ── Instalador ────────────────────────────────────────────────────
           #
           # Vai com `node_modules` porque é ele quem aplica as migrações, e o
@@ -266,6 +275,7 @@ jobs:
             "instalador/engines/schema-engine-windows.exe",
             "agente/index.js",
             "agente/package.json",
+            "agente/erp-impressora.exe",
             "agente/node_modules/@erp/agente-contrato/dist/index.js",
             "agente/node_modules/zod/package.json",
             "instalador/node_modules/@erp/agente-contrato/dist/index.js"

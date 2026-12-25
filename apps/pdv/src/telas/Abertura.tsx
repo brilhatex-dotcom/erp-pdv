@@ -5,6 +5,7 @@ import { type ReactNode, useState } from "react";
 import type { ApiDoBalcao } from "../api/servidor.js";
 import { CampoDinheiro } from "../componentes/CampoDinheiro.js";
 import { FaixaDoTreino } from "../componentes/FaixaDoTreino.js";
+import { ModalImpressora } from "../componentes/ModalImpressora.js";
 import { useModo } from "../modo.js";
 
 /**
@@ -34,15 +35,19 @@ import { useModo } from "../modo.js";
 export function Abertura(props: {
   readonly api: ApiDoBalcao;
   readonly estacaoId: string;
+  readonly larguraDaLoja: 58 | 80;
   readonly aoAbrir: () => void;
 }): ReactNode {
   const { usuario, sair } = useSessao();
   const { treinamento } = useModo();
+  const podeAjustar =
+    !treinamento && usuario?.permissoes.includes("caixa:sangria") === true;
 
   // `undefined` até a primeira tecla: ver a nota acima.
   const [fundo, setFundo] = useState<string | undefined>(undefined);
   const [erro, setErro] = useState<string | undefined>(undefined);
   const [ocupado, setOcupado] = useState(false);
+  const [ajustandoImpressora, setAjustandoImpressora] = useState(false);
 
   async function abrir(): Promise<void> {
     if (ocupado) return;
@@ -72,6 +77,18 @@ export function Abertura(props: {
         <h1 className="text-lg font-semibold text-tinta">Abrir o caixa</h1>
         <div className="flex items-center gap-3 text-sm text-tinta-suave">
           <span>{usuario?.nome}</span>
+          {/* Quem instala ajusta a impressora antes da primeira venda, e não
+              deveria precisar abrir um caixa para isso. */}
+          {podeAjustar && (
+            <Botao
+              tom="discreto"
+              onClick={() => {
+                setAjustandoImpressora(true);
+              }}
+            >
+              Impressora
+            </Botao>
+          )}
           <Botao tom="discreto" onClick={() => void sair()}>
             Sair
           </Botao>
@@ -116,6 +133,18 @@ export function Abertura(props: {
           </Botao>
         </form>
       </div>
+
+      {ajustandoImpressora && (
+        <ModalImpressora
+          api={props.api}
+          estacaoId={props.estacaoId}
+          permitido={podeAjustar}
+          larguraDaLoja={props.larguraDaLoja}
+          aoFechar={() => {
+            setAjustandoImpressora(false);
+          }}
+        />
+      )}
     </main>
   );
 }

@@ -17,6 +17,9 @@ export const ROTAS = {
   sincronizar: "/sincronizar",
   imprimirCupom: "/impressao/cupom",
   abrirGaveta: "/impressao/gaveta",
+  impressora: "/impressora",
+  testarImpressora: "/impressora/teste",
+  escolherImpressora: "/impressora/escolha",
 } as const;
 
 /**

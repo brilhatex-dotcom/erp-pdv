@@ -21,6 +21,7 @@ export type OpcaoDoMenu =
   | "CANCELAR_CONCLUIDA"
   | "FECHAR_CAIXA"
   | "TROCAR_OPERADOR"
+  | "IMPRESSORA"
   | "RECOMECAR_TREINO"
   | "SAIR_DO_TREINO";
 
@@ -85,6 +86,17 @@ const OPCOES: readonly Opcao[] = [
   },
 ];
 
+/** Fora do treino, que nunca chega à impressora nem à gaveta (ADR-0026). */
+const OPCOES_DA_LOJA: readonly Opcao[] = [
+  {
+    codigo: "IMPRESSORA",
+    tecla: "8",
+    rotulo: "Impressora",
+    explicacao: "Escolher, testar e abrir a gaveta",
+    foraDaVenda: true,
+  },
+];
+
 /** Só no treino (ADR-0026): sem tecla F, como o resto do menu. */
 const OPCOES_DO_TREINO: readonly Opcao[] = [
   {
@@ -109,7 +121,10 @@ export function ModalMenuCaixa(props: {
   readonly aoEscolher: (opcao: OpcaoDoMenu) => void;
   readonly aoFechar: () => void;
 }): ReactNode {
-  const opcoes = props.treinamento === true ? [...OPCOES, ...OPCOES_DO_TREINO] : OPCOES;
+  const opcoes = [
+    ...OPCOES,
+    ...(props.treinamento === true ? OPCOES_DO_TREINO : OPCOES_DA_LOJA),
+  ];
   const disponivel = (opcao: Opcao): boolean =>
     !(opcao.foraDaVenda && props.vendaEmCurso);
 
@@ -148,8 +163,8 @@ export function ModalMenuCaixa(props: {
 
       {props.vendaEmCurso && (
         <p className="text-sm text-tinta-suave">
-          Para fechar o caixa, trocar de operador
-          {props.treinamento === true ? " ou mexer no treino" : ""}, conclua ou guarde
+          Para fechar o caixa, trocar de operador ou mexer{" "}
+          {props.treinamento === true ? "no treino" : "na impressora"}, conclua ou guarde
           (F7) a venda da tela.
         </p>
       )}

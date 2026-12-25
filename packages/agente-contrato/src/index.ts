@@ -10,6 +10,13 @@ export {
   type DadosDaConfiguracao,
   lerObjeto,
 } from "./configuracao.js";
+export type {
+  AlvoDoTeste,
+  EscolhaDeImpressora,
+  ImpressoraInstalada,
+  ImpressoraNoAgente,
+  LigacaoDaImpressora,
+} from "./impressora.js";
 export {
   CABECALHO_SEGREDO,
   CAMINHO_DA_ESTACAO,

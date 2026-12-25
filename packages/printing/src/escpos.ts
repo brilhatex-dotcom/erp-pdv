@@ -21,7 +21,19 @@ export const COLUNAS_80MM = 48;
 /** Papel de 58 mm — comum em maquininha e em impressora compacta. */
 export const COLUNAS_58MM = 32;
 
+/** Página 3 da tabela de caracteres: CP860, português. */
+const PAGINA_PORTUGUES = 3;
+
 export type Alinhamento = "ESQUERDA" | "CENTRO" | "DIREITA";
+
+export interface AjustesDoCupom {
+  /**
+   * Troca cada letra acentuada pela mesma letra sem acento.
+   *
+   * Para a impressora que ignora a escolha da tabela: "PAO" se lê, "P╞O" não.
+   */
+  readonly semAcentos?: boolean | undefined;
+}
 
 /**
  * Acumula bytes de um cupom.
@@ -33,18 +45,38 @@ export type Alinhamento = "ESQUERDA" | "CENTRO" | "DIREITA";
 export class Cupom {
   readonly #bytes: number[] = [];
   readonly #colunas: number;
+  readonly #semAcentos: boolean;
+  #emDestaque = false;
 
-  constructor(colunas: number = COLUNAS_80MM) {
+  constructor(colunas: number = COLUNAS_80MM, ajustes: AjustesDoCupom = {}) {
     this.#colunas = colunas;
+    this.#semAcentos = ajustes.semAcentos ?? false;
   }
 
   get colunas(): number {
     return this.#colunas;
   }
 
-  /** `ESC @` — devolve a impressora ao estado conhecido. */
+  /**
+   * Quantas letras cabem na linha **agora**: em corpo dobrado, metade.
+   *
+   * Contar 48 com a letra dobrada empurra o valor do TOTAL para a linha de
+   * baixo, e só no papel — a tela não sabe a largura de cada letra.
+   */
+  get #cabem(): number {
+    return this.#emDestaque ? Math.floor(this.#colunas / 2) : this.#colunas;
+  }
+
+  /**
+   * `ESC @` devolve a impressora ao estado conhecido, e `ESC t 3` diz a ela em
+   * que tabela vêm os acentos.
+   *
+   * Sem o segundo, ela usa a de fábrica — 437 na Epson e na Elgin, 850 na
+   * Bematech —, onde o byte do "ã" é outra letra. A pré-visualização não acusa:
+   * só o papel mostra.
+   */
   iniciar(): this {
-    return this.#comando(ESC, 0x40);
+    return this.#comando(ESC, 0x40).#comando(ESC, 0x74, PAGINA_PORTUGUES);
   }
 
   alinhar(onde: Alinhamento): this {
@@ -63,11 +95,14 @@ export class Cupom {
    * valor sem pegar o cupom da mão do operador.
    */
   destaque(ligado: boolean): this {
+    this.#emDestaque = ligado;
     return this.#comando(GS, 0x21, ligado ? 0x11 : 0x00);
   }
 
   texto(conteudo: string): this {
-    this.#bytes.push(...paraBytesDaImpressora(conteudo));
+    const texto = this.#semAcentos ? tirarAcentos(conteudo) : conteudo;
+
+    this.#bytes.push(...paraBytesDaImpressora(texto));
     return this;
   }
 
@@ -87,13 +122,13 @@ export class Cupom {
    * exatamente onde o cliente confere se o preço bateu com a etiqueta.
    */
   entreExtremos(rotulo: string, valor: string, preenchimento = " "): this {
-    const folga = this.#colunas - rotulo.length - valor.length;
+    const folga = this.#cabem - rotulo.length - valor.length;
 
     if (folga <= 0) {
       // Não cabe na mesma linha: o valor vai para a seguinte, alinhado à
       // direita. Cortar o rótulo esconderia justamente a descrição do produto.
-      return this.linha(rotulo.slice(0, this.#colunas).trimEnd()).linha(
-        valor.padStart(this.#colunas),
+      return this.linha(rotulo.slice(0, this.#cabem).trimEnd()).linha(
+        valor.padStart(this.#cabem),
       );
     }
 
@@ -118,7 +153,7 @@ export class Cupom {
         continue;
       }
 
-      if (atual.length + 1 + palavra.length <= this.#colunas) {
+      if (atual.length + 1 + palavra.length <= this.#cabem) {
         atual += ` ${palavra}`;
         continue;
       }
@@ -131,7 +166,7 @@ export class Cupom {
   }
 
   separador(caractere = "-"): this {
-    return this.linha(caractere.repeat(this.#colunas));
+    return this.linha(caractere.repeat(this.#cabem));
   }
 
   /** Corta o papel deixando margem para a mão pegar o cupom. */
@@ -146,10 +181,12 @@ export class Cupom {
    * equipamento de balcão é montado no Brasil inteiro. Por isso abrir a gaveta
    * é um comando de impressão, e não uma porta separada.
    *
-   * `pino` 0 é o conector padrão; algumas gavetas usam o 1.
+   * Vai um pulso em cada conector: a maioria das gavetas usa o 0 e algumas o 1,
+   * e quem instala não tem como saber qual é a dele. No conector vazio o pulso
+   * não faz nada; perguntar custaria um chamado.
    */
-  abrirGaveta(pino: 0 | 1 = 0): this {
-    return this.#comando(ESC, 0x70, pino, 0x19, 0xfa);
+  abrirGaveta(): this {
+    return this.#comando(ESC, 0x70, 0, 0x19, 0xfa).#comando(ESC, 0x70, 1, 0x19, 0xfa);
   }
 
   bytes(): Uint8Array {
@@ -160,6 +197,11 @@ export class Cupom {
     this.#bytes.push(...bytes);
     return this;
   }
+}
+
+/** "Pão à moda" → "Pao a moda". */
+function tirarAcentos(texto: string): string {
+  return texto.normalize("NFD").replace(/\p{M}/gu, "");
 }
 
 /**

@@ -28,6 +28,7 @@
 | **1.10** | 24/12/2026 | **ADR-0034**: antes de aplicar migração, o instalador copia e confere o banco, e desiste sem alterar nada se a cópia falhar; o suporte tem um programa para voltar à versão anterior |
 | **1.11** | 25/12/2026 | **ADR-0035**: a senha do banco fica também na pasta de dados, e desinstalar deixa de custar o acesso às vendas |
 | **1.12** | 25/12/2026 | **ADR-0036**: o segundo caixa vende com o servidor desligado. O Agente dele entrega a tela em `localhost` e repassa o resto; o computador entra por um código da retaguarda e recebe uma chave só dele |
+| **1.13** | 25/12/2026 | **ADR-0037**: a impressora do caixa é escolhida, testada e guardada pela tela. O Agente a mantém em arquivo próprio e fala com a do cabo USB pela fila do Windows |
 
 ---
 
@@ -1575,12 +1576,12 @@ Impressão **nunca** bloqueia a venda:
 | Marcas | ESC/POS é o padrão de fato: Epson, Bematech, Elgin, Daruma, Tanca, Control iD. Perfis por modelo tratam as divergências |
 | Largura | 80mm (48 col.) e 58mm (32 col.) — layout recalcula, não é duplicado |
 | Conexão | USB (padrão), rede (recomendado para múltiplas estações), serial (legado), spooler do Windows (fallback universal) |
-| Descoberta | Detecção automática de USB e varredura da rede na porta 9100; assistente de configuração com **botão de página de teste** |
-| Recursos opcionais | Guilhotina, acentuação (CP850/CP858), QR Code nativo vs. imagem — detectados por perfil |
+| Descoberta | As instaladas no Windows aparecem numa lista; a de rede entra pelo endereço. Tela com **botão de página de teste** (ADR-0037) |
+| Recursos opcionais | Guilhotina, acentuação (CP860, ou sem acentos), QR Code nativo vs. imagem — detectados por perfil |
 
 ### 14.5 Gaveta de dinheiro
 
-Acionada por comando ESC/POS enviado **através da impressora** (padrão de mercado: conector RJ-11 na impressora). Abre automaticamente em venda com dinheiro ou troco, e sob demanda com permissão `caixa:abrir_gaveta` — **toda abertura manual é auditada**, porque gaveta aberta fora de venda é o vetor clássico de desvio.
+Acionada por comando ESC/POS enviado **através da impressora** (padrão de mercado: conector RJ-11 na impressora). Abre automaticamente em venda com dinheiro ou troco, e no teste da impressora, com a permissão `caixa:sangria` (ADR-0037) — **toda abertura manual é auditada**, porque gaveta aberta fora de venda é o vetor clássico de desvio.
 
 ### 14.6 Documentos suportados
 

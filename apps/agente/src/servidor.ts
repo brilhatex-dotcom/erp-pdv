@@ -2,11 +2,11 @@ import { CABECALHO_SEGREDO, ROTAS } from "@erp/agente-contrato";
 import { z } from "zod";
 
 import type { ContingenciaViva } from "./contingencia.js";
-import type {
-  Aviso,
-  DadosImpressaoCupom,
-  ServicoImpressao,
-} from "./hardware/servicoImpressao.js";
+import type { Aviso, DadosImpressaoCupom } from "./hardware/servicoImpressao.js";
+import {
+  esquemaEscolha,
+  type ImpressoraDaEstacao,
+} from "./hardware/impressoraDaEstacao.js";
 import { avaliarAcesso, cabecalhosCors, type PoliticaAcesso } from "./seguranca.js";
 
 /**
@@ -40,6 +40,11 @@ const esquemaVendaAssumida = z.object({
   pagamentos: z.array(z.object({ forma: z.string(), valor: z.string() })),
 });
 
+const esquemaTeste = z.object({
+  escolha: esquemaEscolha,
+  alvo: z.enum(["PAPEL", "GAVETA"]),
+});
+
 export interface PedidoHttp {
   readonly metodo: string;
   readonly caminho: string;
@@ -57,7 +62,7 @@ export interface RespostaHttp {
 
 export interface OpcoesRoteador {
   readonly contingencia: ContingenciaViva;
-  readonly impressao: ServicoImpressao;
+  readonly impressora: ImpressoraDaEstacao;
   readonly politica: PoliticaAcesso;
   readonly registrar?: (mensagem: string) => void;
   /** Colunas do papel: 48 para 80 mm, 32 para 58 mm. */
@@ -109,11 +114,13 @@ export function montarRoteador(
   };
 }
 
+const ESCOLHA_INVALIDA = { status: 400, corpo: { erro: "Impressora inválida." } };
+
 async function despachar(
   opcoes: OpcoesRoteador,
   pedido: PedidoHttp,
 ): Promise<{ status: number; corpo: unknown }> {
-  const { contingencia, impressao } = opcoes;
+  const { contingencia, impressora } = opcoes;
 
   switch (pedido.caminho) {
     case ROTAS.saude:
@@ -191,7 +198,7 @@ async function despachar(
 
       return {
         status: 200,
-        corpo: await impressao.imprimirCupom({
+        corpo: await impressora.servico.imprimirCupom({
           ...dados,
           colunas: dados.colunas ?? opcoes.colunas,
         }),
@@ -199,7 +206,32 @@ async function despachar(
     }
 
     case ROTAS.abrirGaveta:
-      return { status: 200, corpo: await impressao.abrirGaveta() };
+      return { status: 200, corpo: await impressora.servico.abrirGaveta() };
+
+    case ROTAS.impressora:
+      return { status: 200, corpo: await impressora.situacao() };
+
+    case ROTAS.testarImpressora: {
+      const teste = esquemaTeste.safeParse(pedido.corpo);
+      if (!teste.success) return ESCOLHA_INVALIDA;
+
+      const servico = impressora.servicoPara(teste.data.escolha);
+
+      return {
+        status: 200,
+        corpo: await (teste.data.alvo === "GAVETA"
+          ? servico.testarGaveta()
+          : servico.imprimirTeste(new Date())),
+      };
+    }
+
+    case ROTAS.escolherImpressora: {
+      const escolha = esquemaEscolha.safeParse(pedido.corpo);
+      if (!escolha.success) return ESCOLHA_INVALIDA;
+
+      impressora.escolher(escolha.data);
+      return { status: 200, corpo: { guardada: true } };
+    }
 
     default:
       return { status: 404, corpo: { erro: "Caminho desconhecido." } };

@@ -42,7 +42,8 @@ git branch -r                       # o que existe
 git log --oneline origin/main..origin/<branch>   # o que ela tem a mais
 ```
 
-Em 25/12/2026, o segundo caixa (ADR-0036) está em `claude/busy-knuth-nhll3x`, à espera do PR.
+Em 25/12/2026, só a **tela da impressora** (ADR-0037), em `claude/busy-knuth-nhll3x`, à
+espera do PR. O segundo caixa (ADR-0036) entrou pelo PR 22.
 
 > `claude/jolly-planck-c0ues8` (a V1 do balcão) entrou na `main` em 22/12/2026, pelo
 > PR 16, depois de **dois meses parada**. Nesse intervalo outra sessão partiu da
@@ -173,8 +174,8 @@ duplicada a cada reinstalação; e as portas nunca eram conferidas, apesar de
 | Montagem do conteúdo no runner Windows | ✅ **Executada** |
 | Servidor subindo pela carga do instalador | ✅ **Executado** — PDV, `sw.js`, manifesto e retaguarda respondendo 200, lendo o `.env` gerado, contra Postgres real |
 | Script NSIS | ✅ **Compila** — run 30746227226 |
-| Executável gerado | ✅ `erp-pdv-0.5.2-teste-instalador.exe`, **100,7 MB** — run 51827261933, de `325ae1e`, com o segundo caixa (ADR-0036); 22,3 MB são o instalador dele, que vai dentro. Só recebeu o nome `instalador-windows` depois de passar nas três provas abaixo |
-| Provas no Windows do runner | ✅ **Instalação**: do zero, três serviços, pastas fechadas, senha redefinida, cópia, reinstalação da mesma versão; **desinstala e instala de novo** com tudo no lugar, para sem a senha do banco e recupera pela cópia. ✅ **Atualização**: vende no `0.4.2-teste`, instala a nova por cima, confere a venda, a senha e a troca de PIN, faz cópia, vende e **restaura**; recusa atualizar quando a cópia de antes não sai; e **volta** ao `0.4.2-teste` com a venda no lugar — `apps/instalador/provas/`. ✅ **Segundo caixa**: baixa o instalador do servidor, liga com o código, vende com o serviço do servidor parado, atualiza por cima sem código, entrega, fecha com a gaveta batendo e desinstala; cada instalador se recusa a rodar no computador do outro |
+| Executável gerado | ✅ `erp-pdv-0.6.0-teste-instalador.exe`, **100,8 MB** — run 51838522239, de `d78e040`, com o segundo caixa (ADR-0036) e a tela da impressora (ADR-0037); 22,3 MB são o instalador dele, que vai dentro. Só recebeu o nome `instalador-windows` depois de passar nas três provas abaixo |
+| Provas no Windows do runner | ✅ **Instalação**: do zero, três serviços, pastas fechadas, senha redefinida, cópia, reinstalação da mesma versão; **desinstala e instala de novo** com tudo no lugar, para sem a senha do banco e recupera pela cópia. ✅ **Impressora** (ADR-0037): numa fila de verdade do Windows, lista pelo nome com acento, os bytes do cupom chegam intactos, e impressora solta ou com cupom preso é recusada. ✅ **Atualização**: vende no `0.4.2-teste`, instala a nova por cima, confere a venda, a senha e a troca de PIN, faz cópia, vende e **restaura**; recusa atualizar quando a cópia de antes não sai; e **volta** ao `0.4.2-teste` com a venda no lugar — `apps/instalador/provas/`. ✅ **Segundo caixa**: baixa o instalador do servidor, liga com o código, vende com o serviço do servidor parado, atualiza por cima sem código, entrega, fecha com a gaveta batendo e desinstala; cada instalador se recusa a rodar no computador do outro |
 | Sequência completa ensaiada no Linux | ✅ `preparar` → `conferir` → `initdb` → `criar-banco` → `migrar` → `verificar`, com Postgres real, 27 tabelas, primeiro acesso e reinstalação por cima preservando os segredos |
 | Instalação numa máquina Windows | ✅ **Feita em 02/08/2026** (sete correções vindas dessas instalações, ver abaixo): falhou no `initdb`, depois no serviço, e a primeira instalação que chegou ao fim (`a28420a`) subiu o serviço e abriu o PDV. Reinstalação por cima também testada. O último build verde foi o run #10 (`fb755e0`). A V1 (`0.4.0-teste`) foi instalada em 23/12/2026: servidor no ar, caixa e modo treinamento abrindo. ⚠️ **Ainda não exercitados no Windows**: venda na loja, cópias de segurança e a queda do servidor |
 
@@ -185,7 +186,7 @@ manualmente ou em tag `v*`**, para não gastar minuto de runner Windows a cada
 commit.
 
 > 🔴 **Não use nenhum `.exe` de agosto.** Nenhum tem a V1, e o do run 30746227226 abre
-> a retaguarda **em branco**. Use o `0.5.2-teste`.
+> a retaguarda **em branco**. Use o `0.6.0-teste`.
 
 **O que as instalações reais de 02/08/2026 acharam** (cada item virou um commit,
 todos já na `main`):
@@ -205,7 +206,7 @@ origem** — o 2º computador, por `http://NOME:3000` — foi achado em 18/10/20
 
 **O próximo passo é:**
 
-1. ~~gerar o instalador~~ ✅ feito em 25/12/2026 (`0.5.2-teste`). Baixar o
+1. ~~gerar o instalador~~ ✅ feito em 25/12/2026 (`0.6.0-teste`). Baixar o
    artefato `instalador-windows` do run 51827261933 — **expira em 24/01/2027**; depois
    disso, Actions → **Instalador Windows** → *Run workflow* em `main`;
 2. ~~instalar num Windows **de teste**~~ ✅ feito em 23/12/2026;
@@ -264,7 +265,8 @@ o Node puro contra qualquer servidor no ar, e dá para ensaiá-lo no Linux.
    preserva os segredos e o banco;
 4. um **segundo caixa**, com duas máquinas de verdade: baixar em `/caixa`, ligar, desligar
    o computador do servidor da tomada e vender (ADR-0036);
-5. a impressão do comprovante pelo navegador numa impressora térmica de verdade.
+5. uma **impressora térmica de verdade** (ADR-0037): escolher na tela, imprimir o teste,
+   conferir largura, acentos e corte, e abrir a gaveta.
 
 O instalador `0.2.0-teste` **não tem o Início** nem as duas correções de 22/12/2026:
 devolução em dinheiro aparecia como falta na conferência de caixa, e a lista do
@@ -276,8 +278,7 @@ serviços, e há mais a observar no Windows:
 1. `ERP PDV — Agente do caixa` aparece em execução nos Serviços;
 2. com o caixa aberto, parar **só** o `ERP PDV — Servidor`, vender, iniciá-lo de
    novo: a venda entra sozinha e o fechamento bate;
-3. apontar uma impressora de rede no `config.json` e reinstalar por cima: ela
-   continua lá.
+3. escolher uma impressora na tela do caixa e reinstalar por cima: ela continua lá.
 
 > ✅ **O servidor da loja serve a PWA** (`apps/server/src/http/estaticos.ts`): PDV na
 > raiz, retaguarda em `/retaguarda`, e o service worker registra porque a origem é a
@@ -306,7 +307,7 @@ serviços, e há mais a observar no Windows:
 | 17 | **Atualização** | ⬜ Com PWA, a tela se atualiza sozinha; falta o Agente Local e o servidor, que se atualizam rodando o instalador por cima |
 | 18 | PWA | ✅ Manifesto, ícones, service worker e instalação na área de trabalho, servidos pelo servidor da loja |
 | 19 | **Impressão comum** | ⬜ Impressora de folha A4, para relatórios e pedidos |
-| 20 | **Impressoras térmicas por marca** | ⚠️ ESC/POS genérico pronto no Agente; faltam Bematech, Elgin, Epson e Daruma |
+| 20 | **Impressoras térmicas por marca** | ⚠️ ESC/POS genérico pronto, escolhido e testado na tela do caixa (ADR-0037). Falta provar em Bematech, Elgin, Epson e Daruma de verdade |
 
 ### 2.3 Só depois de tudo acima — fiscal com provedor real
 
@@ -380,8 +381,10 @@ não para uma loja operar legalmente.** Quem vender o produto precisa saber diss
   (ADR-0036); se as lojas pedirem, é outro ADR.
 - **Nada avisa que um caixa está com o programa antigo.** A tela se atualiza pelo servidor,
   o Agente não. Enquanto isso, o servidor aceita o contrato da versão anterior.
-- **A impressora se aponta à mão**, no `config.json` do Agente (`INSTALACAO.md`). Uma
-  tela para isso evitaria o chamado.
+- ~~A impressora se aponta à mão~~ ✅ **Resolvido** (ADR-0037): escolhida e testada na frente
+  de caixa. ⚠️ **Nenhuma impressora de verdade foi testada ainda.**
+- **O Agente não sabe quem está na tela**: quem tem o segredo dele abre a gaveta sem passar
+  pelo servidor (ADR-0037).
 - **Aberto pelo nome do servidor, o 2º computador funciona online, sem tela guardada**
   (ADR-0028). O caixa ligado (ADR-0036) abre em `localhost` e não tem esse limite.
 - **O ícone do PWA é provisório.** Gerado por `apps/pdv/scripts/gerar-icones.mjs`,

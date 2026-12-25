@@ -246,6 +246,7 @@ export {
   LigarEstacao,
   type SegredosDeEstacao,
 } from "./casos-de-uso/estacoes/LigarEstacao.js";
+export { AnotarImpressora } from "./casos-de-uso/estacoes/AnotarImpressora.js";
 
 // ── Catálogo ────────────────────────────────────────────────────────────
 export {

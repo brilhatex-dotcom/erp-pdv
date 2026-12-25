@@ -38,7 +38,9 @@ export type AcaoAuditada =
   | "CREDENCIAL_REPOSTA"
   | "CODIGO_DE_CAIXA_GERADO"
   | "COMPUTADOR_LIGADO"
-  | "COMPUTADOR_DESLIGADO";
+  | "COMPUTADOR_DESLIGADO"
+  | "IMPRESSORA_ESCOLHIDA"
+  | "GAVETA_ABERTA_NO_TESTE";
 
 export const ACOES_AUDITADAS: readonly AcaoAuditada[] = [
   "VENDA_CANCELADA",
@@ -66,6 +68,8 @@ export const ACOES_AUDITADAS: readonly AcaoAuditada[] = [
   "CODIGO_DE_CAIXA_GERADO",
   "COMPUTADOR_LIGADO",
   "COMPUTADOR_DESLIGADO",
+  "IMPRESSORA_ESCOLHIDA",
+  "GAVETA_ABERTA_NO_TESTE",
 ];
 
 export function ehAcaoAuditada(valor: string): valor is AcaoAuditada {

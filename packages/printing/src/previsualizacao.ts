@@ -51,6 +51,7 @@ export interface CupomPrevisto {
 /** Quantos bytes cada comando ocupa, contando o próprio prefixo. */
 const TAMANHO_DO_COMANDO: Readonly<Record<string, number>> = {
   "27,64": 2, // ESC @  — iniciar
+  "27,116": 3, // ESC t n — tabela de caracteres
   "27,97": 3, // ESC a n — alinhamento
   "27,69": 3, // ESC E n — negrito
   "27,112": 5, // ESC p m t1 t2 — gaveta
@@ -132,7 +133,9 @@ export function previsualizar(bytes: Uint8Array): CupomPrevisto {
 /**
  * O cupom como texto corrido, pronto para conferência a olho.
  *
- * `largura` desenha a borda do papel, para o desalinhamento saltar aos olhos.
+ * `largura` desenha a borda do papel, para o desalinhamento saltar aos olhos. Com
+ * ela, a letra em corpo dobrado ocupa duas colunas, como no papel: sem isso, o
+ * TOTAL que estoura a linha parecia certo aqui.
  */
 export function comoTexto(bytes: Uint8Array, largura?: number): string {
   const { linhas } = previsualizar(bytes);
@@ -150,14 +153,18 @@ export function comoTexto(bytes: Uint8Array, largura?: number): string {
 }
 
 function alinhar(linha: LinhaDoCupom, largura: number | undefined): string {
-  if (largura === undefined || linha.alinhamento === "ESQUERDA") return linha.texto;
+  if (largura === undefined) return linha.texto;
 
-  const folga = largura - linha.texto.length;
-  if (folga <= 0) return linha.texto;
+  const texto = linha.estilos.includes("DESTAQUE")
+    ? linha.texto.replace(/./gu, "$& ")
+    : linha.texto;
+  const folga = largura - texto.length;
+
+  if (folga <= 0 || linha.alinhamento === "ESQUERDA") return texto;
 
   return linha.alinhamento === "DIREITA"
-    ? linha.texto.padStart(largura)
-    : " ".repeat(Math.floor(folga / 2)) + linha.texto;
+    ? texto.padStart(largura)
+    : " ".repeat(Math.floor(folga / 2)) + texto;
 }
 
 /**

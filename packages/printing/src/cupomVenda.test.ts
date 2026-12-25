@@ -14,6 +14,7 @@ import { COLUNAS_58MM } from "./escpos.js";
 function comoTexto(bytes: Uint8Array): string {
   const TAMANHO: Readonly<Record<string, number>> = {
     "27,64": 2, // ESC @
+    "27,116": 3, // ESC t n
     "27,97": 3, // ESC a n
     "27,69": 3, // ESC E n
     "27,112": 5, // ESC p m t1 t2

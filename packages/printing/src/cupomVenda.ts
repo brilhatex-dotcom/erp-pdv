@@ -1,4 +1,4 @@
-import { COLUNAS_80MM, Cupom } from "./escpos.js";
+import { type AjustesDoCupom, COLUNAS_80MM, Cupom } from "./escpos.js";
 
 /**
  * Dados que o cupom precisa.
@@ -80,10 +80,13 @@ export interface PagamentoDoCupom {
  */
 export function montarCupomVenda(
   dados: DadosCupom,
-  opcoes: { readonly colunas?: number; readonly abrirGaveta?: boolean } = {},
+  opcoes: AjustesDoCupom & {
+    readonly colunas?: number;
+    readonly abrirGaveta?: boolean;
+  } = {},
 ): Uint8Array {
   const colunas = opcoes.colunas ?? COLUNAS_80MM;
-  const cupom = new Cupom(colunas);
+  const cupom = new Cupom(colunas, { semAcentos: opcoes.semAcentos });
 
   cupom.iniciar().alinhar("CENTRO").negrito(true).linha(dados.loja.nome).negrito(false);
 
@@ -161,7 +164,7 @@ export function montarCupomVenda(
   return cupom.bytes();
 }
 
-function formatarDataHora(quando: Date): string {
+export function formatarDataHora(quando: Date): string {
   const doisDigitos = (valor: number): string => String(valor).padStart(2, "0");
 
   const data = `${doisDigitos(quando.getDate())}/${doisDigitos(quando.getMonth() + 1)}/${String(quando.getFullYear())}`;
