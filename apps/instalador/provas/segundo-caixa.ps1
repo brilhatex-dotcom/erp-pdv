@@ -82,6 +82,12 @@ Write-Host "── Atualizando o caixa sem código e sem servidor"
 Instalar-Caixa @()
 Etapa "conferir-guardada"
 
+Write-Host "── O instalador do servidor se recusa a rodar num segundo caixa"
+if ((Executar-Instalador $Instalador) -eq 0) {
+  throw "O instalador do servidor passou por cima de um segundo caixa."
+}
+Etapa "conferir-guardada"
+
 Write-Host "── O servidor volta"
 net start ERPPDVServidor
 Etapa "conferir-entregue"

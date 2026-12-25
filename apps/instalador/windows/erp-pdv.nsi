@@ -84,6 +84,17 @@ Var FaltaCopiar
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "PortugueseBR"
 
+; No computador de um segundo caixa, isto criaria outra loja, vazia, e tomaria a fila
+; de vendas que é da loja de verdade (ADR-0036).
+Function .onInit
+  ReadRegStr $0 HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\ERPPDVCaixa" "UninstallString"
+  ${If} $0 != ""
+    MessageBox MB_ICONSTOP "Este computador é um segundo caixa, ligado ao servidor da loja.$\n$\nPara atualizá-lo, use o instalador do caixa: na retaguarda, abra Computadores.$\n$\nPara ele virar o servidor, entregue as vendas pendentes e desinstale antes o ERP PDV — Caixa." /SD IDOK
+    SetErrorLevel 2
+    Quit
+  ${EndIf}
+FunctionEnd
+
 ; Fecha a pasta, e o que há dentro, a quem não é o serviço nem administrador:
 ; `ProgramData`, por padrão, deixa qualquer conta do Windows ler.
 ;
