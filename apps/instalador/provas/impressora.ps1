@@ -1,13 +1,15 @@
 ﻿# Prova da impressora do cabo USB (ADR-0037), com o sistema já instalado.
 #
-# A impressora é uma fila de verdade do Windows que escreve num arquivo: o caminho
-# é o da loja — o serviço, o `erp-impressora.exe`, o spooler — até onde começaria o
-# cabo. O papel e a gaveta continuam pedindo o equipamento na mesa.
+# A fila é uma de verdade do Windows, e do outro lado dela está um programa que
+# guarda os bytes: o caminho é o da loja — o serviço, o `erp-impressora.exe`, o
+# spooler — até onde começaria o cabo. O papel e a gaveta continuam pedindo o
+# equipamento na mesa.
 
 . "$PSScriptRoot\comum.ps1"
 
 $nome = "TÉRMICA DA PROVA"
-$papel = "$env:RUNNER_TEMP\papel da prova.prn"
+$papel = "$env:RUNNER_TEMP\papel.prn"
+$porta = 9155
 
 function Pedir-Ao-Agente($caminho, $corpo) {
   $segredo = (Get-Content "$dados\agente\config.json" -Raw | ConvertFrom-Json).segredo
@@ -44,9 +46,17 @@ function Conferir-Escolhida {
   }
 }
 
+function Ligar-Impressora {
+  $programa = "require('net').createServer(c => c.on('error', () => {}).on('data', d => " +
+    "require('fs').appendFileSync(process.argv[1], d))).listen($porta, '127.0.0.1')"
+  Start-Process "$raiz\node\node.exe" -ArgumentList "-e", "`"$programa`"", "`"$papel`"" `
+    -PassThru -WindowStyle Hidden
+}
+
+$impressora = Ligar-Impressora
 Add-PrinterDriver -Name "Generic / Text Only"
-Add-PrinterPort -Name $papel
-Add-Printer -Name $nome -DriverName "Generic / Text Only" -PortName $papel
+Add-PrinterPort -Name "prova" -PrinterHostAddress "127.0.0.1" -PortNumber $porta
+Add-Printer -Name $nome -DriverName "Generic / Text Only" -PortName "prova"
 
 Write-Host "── A lista"
 $instaladas = @((Pedir-Ao-Agente "/impressora").instaladas)
@@ -98,6 +108,23 @@ if (@(Get-PrintJob -PrinterName $nome).Count -ne 0) {
 }
 Get-CimInstance Win32_Printer -Filter "Name = '$nome'" |
   Set-CimInstance -Property @{ WorkOffline = $false }
+
+Write-Host "── Cupom preso"
+Stop-Process -Id $impressora.Id -Force
+$aviso = Pedir-Ao-Agente "/impressora/teste" @{ escolha = $escolha; alvo = "PAPEL" }
+$limite = (Get-Date).AddMinutes(3)
+while (-not (Get-PrintJob -PrinterName $nome | Where-Object { "$($_.JobStatus)" -match "Error" })) {
+  if ((Get-Date) -gt $limite) {
+    Get-PrintJob -PrinterName $nome | Format-List | Out-String | Write-Host
+    throw "O Windows não marcou o cupom como preso."
+  }
+  Start-Sleep 1
+}
+$presos = @(Get-PrintJob -PrinterName $nome).Count
+$aviso = Pedir-Ao-Agente "/impressora/teste" @{ escolha = $escolha; alvo = "GAVETA" }
+if ($aviso.tipo -ne "NAO_IMPRESSO") { throw "Pôs mais um comando atrás de um cupom preso." }
+if (@(Get-PrintJob -PrinterName $nome).Count -ne $presos) { throw "O comando entrou na fila mesmo recusado." }
+Get-PrintJob -PrinterName $nome | Remove-PrintJob
 
 Write-Host "── A escolha sobrevive ao reinício"
 Pedir-Ao-Agente "/impressora/escolha" $escolha | Out-Null

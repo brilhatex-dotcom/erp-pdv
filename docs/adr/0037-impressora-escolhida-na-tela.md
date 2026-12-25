@@ -26,7 +26,8 @@ vírgula ali impedia o Agente de ligar, e a loja perdia também a venda sem serv
    (`erp-impressora.exe`) que entrega os bytes sem o driver mexer neles. Ele é compilado no
    build com o compilador do .NET Framework, que já vem no Windows 10 e no 11.
    Impressora desligada é recusada na hora: comando guardado na fila abriria a gaveta
-   sozinho quando o cabo voltasse.
+   sozinho quando o cabo voltasse. Pelo mesmo motivo, com um cupom preso na fila — sem
+   papel, tampa aberta — o próximo é recusado.
 4. **Quem ajusta é quem pode fazer sangria**, e o servidor confere e anota na Auditoria
    **antes** de a tela pedir ao Agente. O teste da gaveta é uma gaveta aberta sem venda.
    Testar só o papel não exige o servidor.
@@ -61,4 +62,4 @@ portuguesa (CP860). Para a impressora que não a tem, há **Imprimir sem acentos
   assim na abertura da venda; exige conhecimento técnico e estar naquele computador.
 - ⚠️ Depois de escolher na tela, editar a impressora no `config.json` não tem efeito.
 - ⚠️ Provado com impressora de rede simulada e com uma fila de verdade do Windows que
-  escreve em arquivo. **Falta o equipamento na mesa**: papel, corte, acentos e gaveta.
+  entrega os bytes a um programa. **Falta o equipamento na mesa**: papel, corte, acentos e gaveta.

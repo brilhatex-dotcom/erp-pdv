@@ -23,6 +23,8 @@ internal static class Impressora
     private const uint TRABALHANDO_OFFLINE = 0x400;
     private const uint SITUACAO_OFFLINE = 0x80;
     private const uint DRIVER_XPS = 0x2;
+    // Erro, desligada, sem papel, bloqueado e à espera de alguém.
+    private const uint CUPOM_PRESO = 0x2 | 0x20 | 0x40 | 0x200 | 0x400;
 
     // Não são de papel: perguntam onde salvar numa janela que o serviço não
     // tem, e o cupom ficaria preso na fila para sempre.
@@ -76,6 +78,10 @@ internal static class Impressora
             // todos de uma vez. Melhor avisar agora, com o cliente na frente.
             if (Desconectada(Situacao(fila))) throw new Exception("está desligada ou com o cabo solto");
 
+            // Sem papel ou de tampa aberta, o primeiro fica preso. Os seguintes
+            // sairiam todos juntos depois, cada um abrindo a gaveta.
+            if (TemCupomPreso(fila)) throw new Exception("parou com um cupom preso na fila");
+
             var documento = new Documento { Nome = "Cupom", Tipo = TipoDeDados(fila) };
             if (StartDocPrinter(fila, 1, documento) == 0) throw Falha("recusou o documento");
 
@@ -119,6 +125,33 @@ internal static class Impressora
             if (!GetPrinterDriver(fila, null, 8, memoria, tamanho, out tamanho)) return "RAW";
             var driver = (Driver)Marshal.PtrToStructure(memoria, typeof(Driver));
             return (driver.Atributos & DRIVER_XPS) != 0 ? "XPS_PASS" : "RAW";
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(memoria);
+        }
+    }
+
+    private static bool TemCupomPreso(IntPtr fila)
+    {
+        int tamanho, quantos;
+        EnumJobs(fila, 0, 100, 1, IntPtr.Zero, 0, out tamanho, out quantos);
+        if (tamanho == 0) return false;
+
+        var memoria = Marshal.AllocHGlobal(tamanho);
+        try
+        {
+            // Terminou entre uma chamada e a outra: não está preso.
+            if (!EnumJobs(fila, 0, 100, 1, memoria, tamanho, out tamanho, out quantos)) return false;
+
+            for (var i = 0; i < quantos; i++)
+            {
+                var onde = new IntPtr(memoria.ToInt64() + (long)i * Marshal.SizeOf(typeof(Trabalho)));
+                var trabalho = (Trabalho)Marshal.PtrToStructure(onde, typeof(Trabalho));
+                if ((trabalho.Situacao & CUPOM_PRESO) != 0) return true;
+            }
+
+            return false;
         }
         finally
         {
@@ -237,6 +270,28 @@ internal static class Impressora
         public uint PaginasPorMinuto;
     }
 
+    // JOB_INFO_1W; o SYSTEMTIME do fim ocupa os quatro últimos campos.
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Trabalho
+    {
+        public uint Id;
+        public IntPtr Impressora;
+        public IntPtr Maquina;
+        public IntPtr Usuario;
+        public IntPtr Documento;
+        public IntPtr Tipo;
+        public IntPtr Descricao;
+        public uint Situacao;
+        public uint Prioridade;
+        public uint Posicao;
+        public uint TotalDePaginas;
+        public uint PaginasImpressas;
+        public uint AnoEMes;
+        public uint DiaDaSemanaEDia;
+        public uint HoraEMinuto;
+        public uint SegundoEMilesimos;
+    }
+
     // DRIVER_INFO_8W, até o campo que interessa.
     [StructLayout(LayoutKind.Sequential)]
     private struct Driver
@@ -292,6 +347,9 @@ internal static class Impressora
 
     [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "GetPrinterDriverW")]
     private static extern bool GetPrinterDriver(IntPtr fila, string ambiente, int nivel, IntPtr memoria, int tamanho, out int preciso);
+
+    [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "EnumJobsW")]
+    private static extern bool EnumJobs(IntPtr fila, int primeiro, int quantos, int nivel, IntPtr memoria, int tamanho, out int preciso, out int vieram);
 
     [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "EnumPrintersW")]
     private static extern bool EnumPrinters(int quais, string servidor, int nivel, IntPtr memoria, int tamanho, out int preciso, out int quantas);
