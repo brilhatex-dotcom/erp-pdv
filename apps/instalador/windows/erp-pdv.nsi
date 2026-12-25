@@ -560,6 +560,7 @@ Section "Uninstall"
   RMDir /r "$INSTDIR\telas"
   RMDir /r "$INSTDIR\instalador"
   RMDir /r "$INSTDIR\agente"
+  RMDir /r "$INSTDIR\caixa"
   Delete "$INSTDIR\nssm.exe"
   Delete "$INSTDIR\desinstalar.exe"
 

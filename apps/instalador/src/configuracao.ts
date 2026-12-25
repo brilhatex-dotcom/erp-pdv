@@ -1,3 +1,4 @@
+import { conteudoDaConfiguracao, type ConfiguracaoGravada } from "@erp/agente-contrato";
 import { randomBytes } from "node:crypto";
 
 import { NOME_DO_BANCO, NOME_DO_BANCO_DE_TREINO } from "./banco.js";
@@ -185,6 +186,8 @@ export function conteudoDoEnv(dados: DadosDaInstalacao): string {
     `ORIGENS_PERMITIDAS=http://localhost:${porta},http://${dados.estacao}:${porta}`,
     `PASTA_PDV=${caminhoDeTela(dados.raiz, "pdv")}`,
     `PASTA_RETAGUARDA=${caminhoDeTela(dados.raiz, "retaguarda")}`,
+    // O segundo caixa é instalado a partir daqui, sem pendrive (ADR-0036).
+    `INSTALADOR_DO_CAIXA=${barraNormal(dados.raiz)}/caixa/instalador-do-caixa.exe`,
     // As cópias usam o `pg_dump` embarcado, da mesma versão do servidor de
     // banco: um `pg_dump` mais velho que o servidor se recusa a copiar.
     `PASTA_COPIAS=${barraNormal(dados.pastaDeCopias)}`,
@@ -208,13 +211,6 @@ function barraNormal(caminho: string): string {
   return caminho.replaceAll("\\", "/");
 }
 
-export interface ConfiguracaoDoAgente {
-  /** O arquivo, pronto para gravar. */
-  readonly conteudo: string;
-  /** Havia um arquivo que não deu para ler: guardar antes de escrever por cima. */
-  readonly anteriorIlegivel: boolean;
-}
-
 /**
  * Gera a configuração do Agente Local desta máquina.
  *
@@ -236,39 +232,19 @@ export function configuracaoDoAgente(dados: {
   readonly segredos: Segredos;
   /** O conteúdo do arquivo que já existe, se existe. */
   readonly anterior?: string | undefined;
-}): ConfiguracaoDoAgente {
+}): ConfiguracaoGravada {
   const porta = String(dados.portaServidor);
-  const anterior = lerObjeto(dados.anterior);
 
-  const configuracao = {
+  return conteudoDaConfiguracao({
     api: `http://127.0.0.1:${porta}`,
     segredo: dados.segredos.segredoAgente,
     credencial: dados.segredos.credencialAgente,
-    pastaDados: barraNormal(dados.pasta),
+    pasta: dados.pasta,
     // O navegador manda o nome da máquina em minúsculas, e a comparação do
     // Agente é exata: `BALCAO-01` nunca casaria.
-    origensPermitidas: ["localhost", "127.0.0.1", dados.estacao.toLowerCase()].map(
+    origens: ["localhost", "127.0.0.1", dados.estacao.toLowerCase()].map(
       (maquina) => `http://${maquina}:${porta}`,
     ),
-    impressora: anterior?.["impressora"] ?? { tipo: "NENHUMA" },
-    colunas: anterior?.["colunas"] ?? 48,
-  };
-
-  return {
-    conteudo: `${JSON.stringify(configuracao, null, 2)}\n`,
-    anteriorIlegivel: dados.anterior !== undefined && anterior === undefined,
-  };
-}
-
-/** Tolera a marca que o Bloco de Notas põe no começo do arquivo. */
-function lerObjeto(texto: string | undefined): Record<string, unknown> | undefined {
-  try {
-    const lido: unknown = JSON.parse((texto ?? "").replace(/^\uFEFF/, ""));
-
-    return typeof lido === "object" && lido !== null
-      ? (lido as Record<string, unknown>)
-      : undefined;
-  } catch {
-    return undefined;
-  }
+    anterior: dados.anterior,
+  });
 }
