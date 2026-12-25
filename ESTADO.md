@@ -174,8 +174,8 @@ duplicada a cada reinstalação; e as portas nunca eram conferidas, apesar de
 | Montagem do conteúdo no runner Windows | ✅ **Executada** |
 | Servidor subindo pela carga do instalador | ✅ **Executado** — PDV, `sw.js`, manifesto e retaguarda respondendo 200, lendo o `.env` gerado, contra Postgres real |
 | Script NSIS | ✅ **Compila** — run 30746227226 |
-| Executável gerado | ✅ `erp-pdv-0.5.2-teste-instalador.exe`, **100,7 MB** — run 51827261933, de `325ae1e`, com o segundo caixa (ADR-0036); 22,3 MB são o instalador dele, que vai dentro. Só recebeu o nome `instalador-windows` depois de passar nas três provas abaixo |
-| Provas no Windows do runner | ✅ **Instalação**: do zero, três serviços, pastas fechadas, senha redefinida, cópia, reinstalação da mesma versão; **desinstala e instala de novo** com tudo no lugar, para sem a senha do banco e recupera pela cópia. ✅ **Atualização**: vende no `0.4.2-teste`, instala a nova por cima, confere a venda, a senha e a troca de PIN, faz cópia, vende e **restaura**; recusa atualizar quando a cópia de antes não sai; e **volta** ao `0.4.2-teste` com a venda no lugar — `apps/instalador/provas/`. ✅ **Segundo caixa**: baixa o instalador do servidor, liga com o código, vende com o serviço do servidor parado, atualiza por cima sem código, entrega, fecha com a gaveta batendo e desinstala; cada instalador se recusa a rodar no computador do outro |
+| Executável gerado | ✅ `erp-pdv-0.6.0-teste-instalador.exe`, **100,8 MB** — run 51838522239, de `d78e040`, com o segundo caixa (ADR-0036) e a tela da impressora (ADR-0037); 22,3 MB são o instalador dele, que vai dentro. Só recebeu o nome `instalador-windows` depois de passar nas três provas abaixo |
+| Provas no Windows do runner | ✅ **Instalação**: do zero, três serviços, pastas fechadas, senha redefinida, cópia, reinstalação da mesma versão; **desinstala e instala de novo** com tudo no lugar, para sem a senha do banco e recupera pela cópia. ✅ **Impressora** (ADR-0037): numa fila de verdade do Windows, lista pelo nome com acento, os bytes do cupom chegam intactos, e impressora solta ou com cupom preso é recusada. ✅ **Atualização**: vende no `0.4.2-teste`, instala a nova por cima, confere a venda, a senha e a troca de PIN, faz cópia, vende e **restaura**; recusa atualizar quando a cópia de antes não sai; e **volta** ao `0.4.2-teste` com a venda no lugar — `apps/instalador/provas/`. ✅ **Segundo caixa**: baixa o instalador do servidor, liga com o código, vende com o serviço do servidor parado, atualiza por cima sem código, entrega, fecha com a gaveta batendo e desinstala; cada instalador se recusa a rodar no computador do outro |
 | Sequência completa ensaiada no Linux | ✅ `preparar` → `conferir` → `initdb` → `criar-banco` → `migrar` → `verificar`, com Postgres real, 27 tabelas, primeiro acesso e reinstalação por cima preservando os segredos |
 | Instalação numa máquina Windows | ✅ **Feita em 02/08/2026** (sete correções vindas dessas instalações, ver abaixo): falhou no `initdb`, depois no serviço, e a primeira instalação que chegou ao fim (`a28420a`) subiu o serviço e abriu o PDV. Reinstalação por cima também testada. O último build verde foi o run #10 (`fb755e0`). A V1 (`0.4.0-teste`) foi instalada em 23/12/2026: servidor no ar, caixa e modo treinamento abrindo. ⚠️ **Ainda não exercitados no Windows**: venda na loja, cópias de segurança e a queda do servidor |
 
@@ -186,7 +186,7 @@ manualmente ou em tag `v*`**, para não gastar minuto de runner Windows a cada
 commit.
 
 > 🔴 **Não use nenhum `.exe` de agosto.** Nenhum tem a V1, e o do run 30746227226 abre
-> a retaguarda **em branco**. Use o `0.5.2-teste`.
+> a retaguarda **em branco**. Use o `0.6.0-teste`.
 
 **O que as instalações reais de 02/08/2026 acharam** (cada item virou um commit,
 todos já na `main`):
@@ -206,7 +206,7 @@ origem** — o 2º computador, por `http://NOME:3000` — foi achado em 18/10/20
 
 **O próximo passo é:**
 
-1. ~~gerar o instalador~~ ✅ feito em 25/12/2026 (`0.5.2-teste`). Baixar o
+1. ~~gerar o instalador~~ ✅ feito em 25/12/2026 (`0.6.0-teste`). Baixar o
    artefato `instalador-windows` do run 51827261933 — **expira em 24/01/2027**; depois
    disso, Actions → **Instalador Windows** → *Run workflow* em `main`;
 2. ~~instalar num Windows **de teste**~~ ✅ feito em 23/12/2026;
