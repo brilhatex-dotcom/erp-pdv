@@ -4,6 +4,7 @@ import {
   type Armazem,
   cachePrimeiro,
   type Dependencias,
+  guardarATela,
   limparCachesAntigos,
   redePrimeiro,
 } from "./cache.js";
@@ -189,5 +190,59 @@ describe("limpeza de versões antigas", () => {
     await limparCachesAntigos(["pdv-v3"], "pdv-v3", apagar);
 
     expect(apagar).not.toHaveBeenCalled();
+  });
+});
+
+describe("guardar a tela na instalação", () => {
+  const PAGINA = `<link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icones/a.png" /><link rel="x" href="/icones/a.png" />
+    <link rel="stylesheet" href="/assets/principal-b2c3d4e5.css" />
+    <a href="https://outro.exemplo/x">fora</a><a href="//outro.exemplo/y">fora</a>
+    <script type="module" src="/assets/principal-a1b2c3d4.js"></script>`;
+
+  const caminhos = (pedidos: readonly { pedido: Request }[]): string[] =>
+    pedidos.map(({ pedido }) => new URL(pedido.url).pathname);
+
+  it("🔑 a primeira visita já deixa a tela inteira guardada", async () => {
+    const { dependencias, gravadas } = montar({}, async (pedido) =>
+      Promise.resolve(resposta(new URL(pedido.url).pathname === "/" ? PAGINA : "x")),
+    );
+
+    await guardarATela("http://loja", dependencias);
+
+    expect(caminhos(gravadas).toSorted()).toEqual([
+      "/",
+      "/assets/principal-a1b2c3d4.js",
+      "/assets/principal-b2c3d4e5.css",
+      "/icones/a.png",
+      "/manifest.webmanifest",
+    ]);
+    // A raiz por último, e com o corpo intacto depois de lido para achar a lista.
+    expect(caminhos(gravadas).at(-1)).toBe("/");
+    expect(await gravadas.at(-1)?.resposta.text()).toBe(PAGINA);
+  });
+
+  it("🔑 a rede que cai no meio não deixa meia tela: falha e o navegador tenta depois", async () => {
+    const { dependencias, gravadas } = montar({}, async (pedido) =>
+      pedido.url.endsWith(".js")
+        ? Promise.reject(new TypeError("Failed to fetch"))
+        : Promise.resolve(resposta(PAGINA)),
+    );
+
+    await expect(guardarATela("http://loja", dependencias)).rejects.toThrow(TypeError);
+    expect(caminhos(gravadas)).not.toContain("/");
+  });
+
+  it("um ícone que não existe não impede a tela de ficar guardada", async () => {
+    const { dependencias, gravadas } = montar({}, async (pedido) =>
+      Promise.resolve(
+        pedido.url.endsWith(".png") ? resposta("", 404) : resposta(PAGINA),
+      ),
+    );
+
+    await guardarATela("http://loja", dependencias);
+
+    expect(caminhos(gravadas)).toContain("/");
+    expect(caminhos(gravadas)).not.toContain("/icones/a.png");
   });
 });
