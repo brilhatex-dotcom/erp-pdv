@@ -506,6 +506,7 @@ export class ServidorFalso {
           });
         },
       ],
+      ["POST", "/api/caixa/impressora", () => json(204)],
       [
         "POST",
         "/api/caixa/sangria",
@@ -1233,6 +1234,13 @@ export function instalarAgente(
       .mockResolvedValue({ enviadas: 0, recusadas: 0, interrompida: false }),
     imprimirCupom: vi.fn().mockResolvedValue({ tipo: "IMPRESSO" }),
     abrirGaveta: vi.fn().mockResolvedValue(undefined),
+    impressora: vi.fn().mockResolvedValue({
+      impressora: { tipo: "NENHUMA" },
+      semAcentos: false,
+      instaladas: [],
+    }),
+    testarImpressora: vi.fn().mockResolvedValue({ tipo: "IMPRESSO" }),
+    escolherImpressora: vi.fn().mockResolvedValue(undefined),
     ...sobrescritas,
   };
 

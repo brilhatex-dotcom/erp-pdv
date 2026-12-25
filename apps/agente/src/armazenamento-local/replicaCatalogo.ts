@@ -1,16 +1,10 @@
-import {
-  closeSync,
-  existsSync,
-  fsyncSync,
-  openSync,
-  readFileSync,
-  renameSync,
-  writeSync,
-} from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 import { LAYOUT_BALANCA_PADRAO, type LayoutBalanca } from "@erp/domain";
 import { normalizarParaBusca } from "@erp/utils";
 import { z } from "zod";
+
+import { gravarInteiro } from "./gravarInteiro.js";
 
 /**
  * Cópia local do catálogo, para o PDV bipar sem servidor.
@@ -126,25 +120,8 @@ export class ReplicaCatalogo {
     if (catalogo !== undefined) this.substituir(catalogo);
   }
 
-  /**
-   * Grava ao lado e troca de uma vez.
-   *
-   * Escrever por cima deixaria o catálogo pela metade se a energia caísse no
-   * meio — e a estação voltaria sem catálogo nenhum justamente no dia em que a
-   * luz está falhando.
-   */
   gravarEm(caminho: string, catalogo: CatalogoEmDisco): void {
-    const provisorio = `${caminho}.novo`;
-    const descritor = openSync(provisorio, "w");
-
-    try {
-      writeSync(descritor, JSON.stringify(catalogo), null, "utf8");
-      fsyncSync(descritor);
-    } finally {
-      closeSync(descritor);
-    }
-
-    renameSync(provisorio, caminho);
+    gravarInteiro(caminho, JSON.stringify(catalogo));
     this.substituir(catalogo);
   }
 

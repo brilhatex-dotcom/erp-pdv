@@ -2,7 +2,7 @@ import { ROTAS } from "@erp/agente-contrato";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ContingenciaViva } from "./contingencia.js";
-import type { ServicoImpressao } from "./hardware/servicoImpressao.js";
+import type { ImpressoraDaEstacao } from "./hardware/impressoraDaEstacao.js";
 import { montarRoteador, type PedidoHttp } from "./servidor.js";
 
 /**
@@ -52,12 +52,14 @@ function contingenciaFalsa(
   } as unknown as ContingenciaViva;
 }
 
-function impressaoFalsa(sobrescritas = {}): ServicoImpressao {
+function impressaoFalsa(sobrescritas = {}): ImpressoraDaEstacao {
   return {
-    imprimirCupom: vi.fn().mockResolvedValue({ tipo: "IMPRESSO" }),
-    abrirGaveta: vi.fn().mockResolvedValue({ tipo: "IMPRESSO" }),
-    ...sobrescritas,
-  } as unknown as ServicoImpressao;
+    servico: {
+      imprimirCupom: vi.fn().mockResolvedValue({ tipo: "IMPRESSO" }),
+      abrirGaveta: vi.fn().mockResolvedValue({ tipo: "IMPRESSO" }),
+      ...sobrescritas,
+    },
+  } as unknown as ImpressoraDaEstacao;
 }
 
 function montar(sobrescritas: Partial<Parameters<typeof montarRoteador>[0]> = {}) {
@@ -65,7 +67,7 @@ function montar(sobrescritas: Partial<Parameters<typeof montarRoteador>[0]> = {}
 
   const responder = montarRoteador({
     contingencia: contingenciaFalsa(),
-    impressao: impressaoFalsa(),
+    impressora: impressaoFalsa(),
     politica: POLITICA,
     colunas: 48,
     registrar,
@@ -219,7 +221,7 @@ describe("as rotas fazem o que dizem", () => {
   it("o cupom herda as colunas do papel configurado", async () => {
     const imprimirCupom = vi.fn().mockResolvedValue({ tipo: "IMPRESSO" });
     const { responder } = montar({
-      impressao: impressaoFalsa({ imprimirCupom }),
+      impressora: impressaoFalsa({ imprimirCupom }),
       colunas: 32,
     });
 
@@ -305,7 +307,7 @@ describe("nada derruba o Agente", () => {
 describe("caminhos que faltavam ser exercitados", () => {
   it("a gaveta abre pela rota dela", async () => {
     const abrirGaveta = vi.fn().mockResolvedValue({ tipo: "IMPRESSO" });
-    const { responder } = montar({ impressao: impressaoFalsa({ abrirGaveta }) });
+    const { responder } = montar({ impressora: impressaoFalsa({ abrirGaveta }) });
 
     const resposta = await responder(pedido({ caminho: ROTAS.abrirGaveta, corpo: {} }));
 
@@ -343,7 +345,7 @@ describe("caminhos que faltavam ser exercitados", () => {
     // O padrão existe para o Agente poder ser montado num teste sem log.
     const responder = montarRoteador({
       contingencia: contingenciaFalsa(),
-      impressao: impressaoFalsa(),
+      impressora: impressaoFalsa(),
       politica: POLITICA,
       colunas: 48,
     });
@@ -351,5 +353,91 @@ describe("caminhos que faltavam ser exercitados", () => {
     await expect(responder(pedido({ segredo: "errado" }))).resolves.toMatchObject({
       status: 403,
     });
+  });
+});
+
+describe("a impressora deste caixa", () => {
+  const ESCOLHA = {
+    impressora: { tipo: "REDE", host: "192.168.0.50", porta: 9100 },
+    larguraPapel: 80,
+    semAcentos: false,
+  };
+
+  function comImpressora() {
+    const servico = {
+      imprimirTeste: vi.fn().mockResolvedValue({ tipo: "IMPRESSO" }),
+      testarGaveta: vi.fn().mockResolvedValue({ tipo: "IMPRESSO" }),
+    };
+    const impressora = {
+      situacao: vi.fn().mockResolvedValue({ instaladas: [] }),
+      escolher: vi.fn(),
+      servicoPara: vi.fn().mockReturnValue(servico),
+    };
+
+    return {
+      servico,
+      impressora,
+      ...montar({ impressora: impressora as unknown as ImpressoraDaEstacao }),
+    };
+  }
+
+  it("diz a impressora de agora e as do Windows", async () => {
+    const { responder } = comImpressora();
+
+    const resposta = await responder(
+      pedido({ metodo: "GET", caminho: ROTAS.impressora }),
+    );
+
+    expect(resposta).toMatchObject({ status: 200, corpo: { instaladas: [] } });
+  });
+
+  it("🔑 o teste usa a escolha da tela, e não guarda nada", async () => {
+    const { responder, servico, impressora } = comImpressora();
+    const testar = (alvo: string) =>
+      responder(
+        pedido({ caminho: ROTAS.testarImpressora, corpo: { escolha: ESCOLHA, alvo } }),
+      );
+
+    expect((await testar("PAPEL")).corpo).toEqual({ tipo: "IMPRESSO" });
+    expect((await testar("GAVETA")).corpo).toEqual({ tipo: "IMPRESSO" });
+
+    expect(impressora.servicoPara).toHaveBeenCalledWith(ESCOLHA);
+    expect(servico.imprimirTeste).toHaveBeenCalledOnce();
+    expect(servico.testarGaveta).toHaveBeenCalledOnce();
+    expect(impressora.escolher).not.toHaveBeenCalled();
+  });
+
+  it("guarda a escolha", async () => {
+    const { responder, impressora } = comImpressora();
+
+    const resposta = await responder(
+      pedido({ caminho: ROTAS.escolherImpressora, corpo: ESCOLHA }),
+    );
+
+    expect(resposta.status).toBe(200);
+    expect(impressora.escolher).toHaveBeenCalledWith(ESCOLHA);
+  });
+
+  it.each([
+    ["um arquivo do disco", { tipo: "ARQUIVO", caminho: "C:\\Windows\\win.ini" }],
+    ["um endereço que não é endereço", { tipo: "REDE", host: "http://fora/x?y" }],
+    ["porta impossível", { tipo: "REDE", host: "192.168.0.50", porta: 70_000 }],
+    ["impressora sem nome", { tipo: "WINDOWS", nome: "" }],
+  ])("🔑 recusa %s, no teste e na escolha", async (_caso, impressoraRuim) => {
+    // O Agente roda como o sistema: gravar no caminho que a tela mandar seria
+    // dar a ela o disco inteiro.
+    const { responder, impressora } = comImpressora();
+    const escolha = { ...ESCOLHA, impressora: impressoraRuim };
+
+    const respostas = [
+      await responder(pedido({ caminho: ROTAS.escolherImpressora, corpo: escolha })),
+      await responder(
+        pedido({ caminho: ROTAS.testarImpressora, corpo: { escolha, alvo: "PAPEL" } }),
+      ),
+    ];
+
+    expect(respostas.map(({ status }) => status)).toEqual([400, 400]);
+    expect(impressora.escolher).not.toHaveBeenCalled();
+    expect(impressora.servicoPara).not.toHaveBeenCalled();
   });
 });

@@ -36,7 +36,7 @@ import { TelaDeVenda } from "./TelaDeVenda.js";
 type Estado =
   | { readonly tipo: "CARREGANDO" }
   | { readonly tipo: "FALHOU"; readonly mensagem: string }
-  | { readonly tipo: "FECHADO" }
+  | { readonly tipo: "FECHADO"; readonly contexto: ContextoDoPdv }
   | {
       readonly tipo: "VENDENDO";
       readonly contexto: ContextoDoPdv;
@@ -95,7 +95,14 @@ export function Balcao(): ReactNode {
       );
 
     case "FECHADO":
-      return <Abertura api={api} estacaoId={estacaoId} aoAbrir={recarregar} />;
+      return (
+        <Abertura
+          api={api}
+          estacaoId={estacaoId}
+          larguraDaLoja={estado.contexto.configuracao.larguraCupom}
+          aoAbrir={recarregar}
+        />
+      );
 
     case "FECHANDO":
       return (
@@ -144,7 +151,7 @@ async function carregar(
     definirSegredoDoAgente(contexto.agente?.segredo);
     if (!treinamento) guardarConfiguracao(contexto.configuracao);
 
-    if (caixa === undefined) return { tipo: "FECHADO" };
+    if (caixa === undefined) return { tipo: "FECHADO", contexto };
 
     // Antes de perguntar o que ficou aberto: a venda que começou no servidor e
     // terminou na estação ainda está aberta lá até a fila subir. Sem isto ela

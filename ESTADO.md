@@ -42,7 +42,8 @@ git branch -r                       # o que existe
 git log --oneline origin/main..origin/<branch>   # o que ela tem a mais
 ```
 
-Nada em 25/12/2026: o segundo caixa (ADR-0036) entrou pelo PR 22.
+Em 25/12/2026, só a **tela da impressora** (ADR-0037), em `claude/busy-knuth-nhll3x`, à
+espera do PR. O segundo caixa (ADR-0036) entrou pelo PR 22.
 
 > `claude/jolly-planck-c0ues8` (a V1 do balcão) entrou na `main` em 22/12/2026, pelo
 > PR 16, depois de **dois meses parada**. Nesse intervalo outra sessão partiu da
@@ -264,7 +265,8 @@ o Node puro contra qualquer servidor no ar, e dá para ensaiá-lo no Linux.
    preserva os segredos e o banco;
 4. um **segundo caixa**, com duas máquinas de verdade: baixar em `/caixa`, ligar, desligar
    o computador do servidor da tomada e vender (ADR-0036);
-5. a impressão do comprovante pelo navegador numa impressora térmica de verdade.
+5. uma **impressora térmica de verdade** (ADR-0037): escolher na tela, imprimir o teste,
+   conferir largura, acentos e corte, e abrir a gaveta.
 
 O instalador `0.2.0-teste` **não tem o Início** nem as duas correções de 22/12/2026:
 devolução em dinheiro aparecia como falta na conferência de caixa, e a lista do
@@ -276,8 +278,7 @@ serviços, e há mais a observar no Windows:
 1. `ERP PDV — Agente do caixa` aparece em execução nos Serviços;
 2. com o caixa aberto, parar **só** o `ERP PDV — Servidor`, vender, iniciá-lo de
    novo: a venda entra sozinha e o fechamento bate;
-3. apontar uma impressora de rede no `config.json` e reinstalar por cima: ela
-   continua lá.
+3. escolher uma impressora na tela do caixa e reinstalar por cima: ela continua lá.
 
 > ✅ **O servidor da loja serve a PWA** (`apps/server/src/http/estaticos.ts`): PDV na
 > raiz, retaguarda em `/retaguarda`, e o service worker registra porque a origem é a
@@ -306,7 +307,7 @@ serviços, e há mais a observar no Windows:
 | 17 | **Atualização** | ⬜ Com PWA, a tela se atualiza sozinha; falta o Agente Local e o servidor, que se atualizam rodando o instalador por cima |
 | 18 | PWA | ✅ Manifesto, ícones, service worker e instalação na área de trabalho, servidos pelo servidor da loja |
 | 19 | **Impressão comum** | ⬜ Impressora de folha A4, para relatórios e pedidos |
-| 20 | **Impressoras térmicas por marca** | ⚠️ ESC/POS genérico pronto no Agente; faltam Bematech, Elgin, Epson e Daruma |
+| 20 | **Impressoras térmicas por marca** | ⚠️ ESC/POS genérico pronto, escolhido e testado na tela do caixa (ADR-0037). Falta provar em Bematech, Elgin, Epson e Daruma de verdade |
 
 ### 2.3 Só depois de tudo acima — fiscal com provedor real
 
@@ -380,8 +381,10 @@ não para uma loja operar legalmente.** Quem vender o produto precisa saber diss
   (ADR-0036); se as lojas pedirem, é outro ADR.
 - **Nada avisa que um caixa está com o programa antigo.** A tela se atualiza pelo servidor,
   o Agente não. Enquanto isso, o servidor aceita o contrato da versão anterior.
-- **A impressora se aponta à mão**, no `config.json` do Agente (`INSTALACAO.md`). Uma
-  tela para isso evitaria o chamado.
+- ~~A impressora se aponta à mão~~ ✅ **Resolvido** (ADR-0037): escolhida e testada na frente
+  de caixa. ⚠️ **Nenhuma impressora de verdade foi testada ainda.**
+- **O Agente não sabe quem está na tela**: quem tem o segredo dele abre a gaveta sem passar
+  pelo servidor (ADR-0037).
 - **Aberto pelo nome do servidor, o 2º computador funciona online, sem tela guardada**
   (ADR-0028). O caixa ligado (ADR-0036) abre em `localhost` e não tem esse limite.
 - **O ícone do PWA é provisório.** Gerado por `apps/pdv/scripts/gerar-icones.mjs`,

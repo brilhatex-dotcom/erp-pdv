@@ -121,5 +121,8 @@ fechamento — e nada disso chega à loja. Roteiro para a primeira hora:
 ## 10. A primeira venda de verdade
 
 No caixa: matrícula e PIN, **fundo de troco**, e passe o primeiro produto. Se
-algo não sair como o esperado, o caminho de volta é sempre a retaguarda — o
-caixa nunca precisa ser configurado na própria estação.
+algo não sair como o esperado, o caminho de volta é sempre a retaguarda.
+
+A única coisa que se ajusta no próprio caixa é a **impressora**: o botão está no alto da
+tela **Abrir o caixa**, para quem é supervisor, gerente ou administrador. Teste o papel e
+a gaveta antes da primeira venda (`INSTALACAO.md`, "Impressora do caixa").

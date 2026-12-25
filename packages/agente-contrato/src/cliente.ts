@@ -1,5 +1,10 @@
 import type { DadosCupom } from "@erp/printing";
 
+import type {
+  AlvoDoTeste,
+  EscolhaDeImpressora,
+  ImpressoraNoAgente,
+} from "./impressora.js";
 import { CABECALHO_SEGREDO, ENDERECO_AGENTE, ROTAS } from "./rotas.js";
 import type {
   EstadoConexaoNoAgente,
@@ -173,6 +178,38 @@ export class ClienteAgente {
     } catch {
       return "Gaveta não abriu.";
     }
+  }
+
+  /**
+   * A impressora deste caixa e as que o Windows dele conhece.
+   *
+   * `undefined` quando o Agente é de uma versão que ainda não sabe responder: a
+   * tela se atualiza sozinha pelo servidor, e ele não (ADR-0036).
+   */
+  async impressora(): Promise<ImpressoraNoAgente | undefined> {
+    const resposta = await this.#chamar(ROTAS.impressora, undefined, TEMPO_IMPRESSAO_MS);
+
+    if (resposta.status === 404) return undefined;
+    if (!resposta.ok) throw new AgenteIndisponivel();
+
+    return (await resposta.json()) as ImpressoraNoAgente;
+  }
+
+  /** Testa a escolha que está na tela, **antes** de guardá-la. */
+  async testarImpressora(
+    escolha: EscolhaDeImpressora,
+    alvo: AlvoDoTeste,
+  ): Promise<AvisoDeImpressao> {
+    return this.#json<AvisoDeImpressao>(
+      ROTAS.testarImpressora,
+      { escolha, alvo },
+      TEMPO_IMPRESSAO_MS,
+    );
+  }
+
+  /** Vale a partir do próximo cupom, sem reiniciar nada. */
+  async escolherImpressora(escolha: EscolhaDeImpressora): Promise<void> {
+    await this.#json(ROTAS.escolherImpressora, escolha, TEMPO_GRAVACAO_MS);
   }
 
   async #json<T>(caminho: string, corpo?: unknown, limiteMs?: number): Promise<T> {

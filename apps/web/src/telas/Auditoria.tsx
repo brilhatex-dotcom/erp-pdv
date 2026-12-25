@@ -51,6 +51,8 @@ const ACOES: readonly { readonly valor: string; readonly rotulo: string }[] = [
   { valor: "CODIGO_DE_CAIXA_GERADO", rotulo: "Código para ligar um caixa" },
   { valor: "COMPUTADOR_LIGADO", rotulo: "Computador de caixa ligado" },
   { valor: "COMPUTADOR_DESLIGADO", rotulo: "Computador de caixa desligado" },
+  { valor: "IMPRESSORA_ESCOLHIDA", rotulo: "Impressora do caixa trocada" },
+  { valor: "GAVETA_ABERTA_NO_TESTE", rotulo: "Gaveta aberta no teste" },
 ];
 
 type Estado =

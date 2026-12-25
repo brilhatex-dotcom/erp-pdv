@@ -154,10 +154,10 @@ describe("Cupom conferido a olho", () => {
       ║002 REFRIGERANTE COLA GARRAFA 2 LITROS          ║
       ║    2 UN x 9,90                            19,80║
       ║------------------------------------------------║
-      ║TOTAL                                      29,75║
+      ║T O T A L                             2 9 , 7 5 ║
       ║                                                ║
       ║Dinheiro...................................30,00║
-      ║TROCO                                       0,25║
+      ║T R O C O                               0 , 2 5 ║
       ║                                                ║
       ║            *** SEM VALOR FISCAL ***            ║
       ║              Documento nao fiscal              ║

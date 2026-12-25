@@ -100,6 +100,15 @@ export class ApiDoBalcao {
     return this.#enviar(`/api/caixa/${tipo}`, dados);
   }
 
+  /** Confere a permissão e anota, antes de a tela pedir ao Agente. */
+  anotarImpressora(dados: {
+    readonly estacaoId: string;
+    readonly ajuste: "ESCOLHA" | "TESTE_DA_GAVETA";
+    readonly impressora: string;
+  }): Promise<unknown> {
+    return this.#enviar("/api/caixa/impressora", dados);
+  }
+
   fecharCaixa(dados: {
     readonly estacaoId: string;
     readonly contadoEmDinheiro: string;

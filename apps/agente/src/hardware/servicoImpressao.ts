@@ -1,6 +1,13 @@
-import { type DadosCupom, montarCupomVenda } from "@erp/printing";
+import {
+  type AjustesDoCupom,
+  COLUNAS_80MM,
+  Cupom,
+  type DadosCupom,
+  montarCupomDeTeste,
+  montarCupomVenda,
+} from "@erp/printing";
 
-import type { Impressora, ResultadoImpressao } from "./impressora.js";
+import type { Impressora, ResultadoImpressao } from "./contrato.js";
 
 /**
  * Impressão de cupom, com o caminho degradado que o balcão exige.
@@ -19,6 +26,9 @@ import type { Impressora, ResultadoImpressao } from "./impressora.js";
  * falhou", que é falso e o faria refazer a venda.
  */
 
+const SEM_RESPOSTA =
+  "A impressora não respondeu. Confira se ela está ligada, com papel e com o cabo firme.";
+
 export type Aviso =
   | { readonly tipo: "IMPRESSO" }
   | { readonly tipo: "SEM_IMPRESSORA" }
@@ -31,19 +41,31 @@ export interface DadosImpressaoCupom {
   readonly houveDinheiro: boolean;
 }
 
+/** O que é desta impressora, e não da loja. */
+export interface AjustesDoPapel extends AjustesDoCupom {
+  readonly colunas?: number | undefined;
+}
+
 export class ServicoImpressao {
   constructor(
     private readonly impressora: Impressora,
     private readonly registrar: (mensagem: string) => void = () => undefined,
+    private readonly ajustes: AjustesDoPapel = {},
   ) {}
 
   async imprimirCupom(dados: DadosImpressaoCupom): Promise<Aviso> {
+    // A largura escolhida neste caixa vence a da loja: o rolo é desta impressora.
+    const colunas = this.ajustes.colunas ?? dados.colunas;
     const bytes = montarCupomVenda(dados.cupom, {
-      ...(dados.colunas === undefined ? {} : { colunas: dados.colunas }),
+      ...(colunas === undefined ? {} : { colunas }),
+      semAcentos: this.ajustes.semAcentos,
       abrirGaveta: dados.houveDinheiro,
     });
 
-    return this.#entregar(bytes, "Cupom não impresso");
+    return this.#entregar(
+      bytes,
+      "Cupom não impresso. A venda foi registrada normalmente.",
+    );
   }
 
   /**
@@ -54,13 +76,29 @@ export class ServicoImpressao {
    * papel.
    */
   async abrirGaveta(): Promise<Aviso> {
-    // ESC p 0 — o mesmo pulso do cupom, isolado.
-    const pulso = Uint8Array.from([0x1b, 0x70, 0x00, 0x19, 0xfa]);
-
-    return this.#entregar(pulso, "Gaveta não abriu");
+    return this.#entregar(
+      new Cupom().abrirGaveta().bytes(),
+      "Gaveta não abriu. A venda foi registrada normalmente.",
+    );
   }
 
-  async #entregar(bytes: Uint8Array, contexto: string): Promise<Aviso> {
+  /** O papel de teste. Não há venda em jogo, e a mensagem diz o que conferir. */
+  async imprimirTeste(quando: Date): Promise<Aviso> {
+    return this.#entregar(
+      montarCupomDeTeste({
+        colunas: this.ajustes.colunas ?? COLUNAS_80MM,
+        semAcentos: this.ajustes.semAcentos,
+        quando,
+      }),
+      SEM_RESPOSTA,
+    );
+  }
+
+  async testarGaveta(): Promise<Aviso> {
+    return this.#entregar(new Cupom().abrirGaveta().bytes(), SEM_RESPOSTA);
+  }
+
+  async #entregar(bytes: Uint8Array, mensagem: string): Promise<Aviso> {
     let resultado: ResultadoImpressao;
 
     try {
@@ -78,11 +116,8 @@ export class ServicoImpressao {
 
     // O detalhe técnico vai para o log — é o que permite diagnosticar sem ir à
     // loja. Para o operador vai a frase que ele consegue agir sobre.
-    this.registrar(`${contexto}: ${resultado.motivo}`);
+    this.registrar(`${mensagem} ${resultado.motivo}`);
 
-    return {
-      tipo: "NAO_IMPRESSO",
-      mensagem: `${contexto}. A venda foi registrada normalmente.`,
-    };
+    return { tipo: "NAO_IMPRESSO", mensagem };
   }
 }

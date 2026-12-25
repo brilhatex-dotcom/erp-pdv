@@ -86,7 +86,7 @@
 |---|---|
 | Leitor de código de barras | ✅ Qualquer leitor que "digita" (USB/teclado) |
 | Etiqueta da balança | ✅ |
-| Impressora de comprovante | ✅ ESC/POS genérico pelo Agente Local; gaveta pela impressora |
+| Impressora de comprovante | ✅ Escolhida e testada na tela do caixa (USB ou rede); ESC/POS genérico; gaveta pela impressora |
 | Balança ligada ao computador | ⬜ 🔌 |
 | Pix com confirmação automática | ⬜ 🔌 Exige contrato com um PSP (banco ou intermediador) |
 | Maquininha integrada (TEF) | ⬜ 🔌 Exige contrato com adquirente/subadquirente |
@@ -162,7 +162,7 @@ O CI repete tudo a cada envio, com PostgreSQL 17 — a versão que vai na loja.
 | Cópia externa automática e PITR | Proteção contra roubo e incêndio depende do pendrive semanal | Rotina combinada na implantação (`BACKUP.md`) |
 | 2º caixa não entra com PIN sem o servidor (ADR-0036) | Reiniciado durante a queda, só volta a vender quando o servidor voltar | Não reiniciar nem sair do caixa durante a queda |
 | Programa do 2º caixa atualizado à mão | A tela se atualiza sozinha; o programa pede o instalador em cada caixa | `INSTALACAO.md`, "Ligar um segundo caixa" |
-| Impressora direta apontada à mão | Sem o ajuste no `config.json`, o comprovante sai pelo navegador e a gaveta não abre sozinha | `INSTALACAO.md`, "Impressora do caixa" |
+| Impressora direta sem prova em equipamento de verdade | Até escolher uma na tela, o comprovante sai pelo navegador e a gaveta não abre sozinha | `INSTALACAO.md`, "Impressora do caixa" |
 | Pedido de compra, inventário em lote, conciliação bancária | — | Nota de entrada, ajuste item a item, baixa manual |
 | Atualização automática | Atualizar é rodar o instalador novo por cima | — |
 | Emissão fiscal | O produto **não emite NFC-e**: serve para demonstração, homologação e implantação, não para a loja operar legalmente | Decidir a UF e o provedor fiscal (ADR-0015, ADR-0022) |

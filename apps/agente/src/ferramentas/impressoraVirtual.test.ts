@@ -68,7 +68,7 @@ describe("Caminho completo até a impressora", () => {
     expect(recebido).toBeDefined();
     expect(recebido?.texto).toContain("MERCADINHO DO BAIRRO");
     expect(recebido?.texto).toContain("PÃO FRANCÊS");
-    expect(recebido?.texto).toContain("TROCO");
+    expect(recebido?.texto).toContain("T R O C O");
   });
 
   it("🔑 o acento chega inteiro do outro lado do socket", async () => {

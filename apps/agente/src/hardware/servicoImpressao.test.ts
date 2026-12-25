@@ -1,7 +1,7 @@
 import type { DadosCupom } from "@erp/printing";
 import { describe, expect, it, vi } from "vitest";
 
-import type { Impressora, ResultadoImpressao } from "./impressora.js";
+import type { Impressora, ResultadoImpressao } from "./contrato.js";
 import { ServicoImpressao } from "./servicoImpressao.js";
 
 const CUPOM: DadosCupom = {
@@ -208,7 +208,7 @@ describe("Gaveta avulsa", () => {
     const aviso = await new ServicoImpressao(impressora).abrirGaveta();
 
     expect(aviso.tipo).toBe("IMPRESSO");
-    expect([...recebido[0]!]).toEqual(PULSO_GAVETA);
+    expect([...recebido[0]!]).toEqual([...PULSO_GAVETA, 0x1b, 0x70, 0x01, 0x19, 0xfa]);
   });
 
   it("falha ao abrir também é aviso, com a frase certa", async () => {
@@ -220,5 +220,34 @@ describe("Gaveta avulsa", () => {
     if (aviso.tipo === "NAO_IMPRESSO") {
       expect(aviso.mensagem).toContain("Gaveta não abriu");
     }
+  });
+});
+
+describe("O teste da impressora", () => {
+  it("imprime o papel de teste sem abrir a gaveta, e a gaveta sem gastar papel", async () => {
+    const { impressora, recebido } = impressoraQue({ tipo: "IMPRESSO" });
+    const servico = new ServicoImpressao(impressora);
+
+    expect((await servico.imprimirTeste(new Date())).tipo).toBe("IMPRESSO");
+    expect((await servico.testarGaveta()).tipo).toBe("IMPRESSO");
+
+    expect(contem(recebido[0]!, PULSO_GAVETA)).toBe(false);
+    expect(contem(recebido[1]!, PULSO_GAVETA)).toBe(true);
+    expect(recebido[1]).toHaveLength(10);
+  });
+
+  it("🔑 a falha diz o que conferir, e não fala de venda", async () => {
+    const { impressora } = impressoraQue({ tipo: "FALHOU", motivo: "ECONNREFUSED" });
+    const registrar = vi.fn();
+
+    const aviso = await new ServicoImpressao(impressora, registrar).imprimirTeste(
+      new Date(),
+    );
+
+    expect(aviso).toEqual({
+      tipo: "NAO_IMPRESSO",
+      mensagem: expect.stringContaining("Confira se ela está ligada") as string,
+    });
+    expect(registrar).toHaveBeenCalledWith(expect.stringContaining("ECONNREFUSED"));
   });
 });

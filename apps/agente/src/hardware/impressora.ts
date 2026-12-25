@@ -1,42 +1,29 @@
 import { createWriteStream } from "node:fs";
 import { connect } from "node:net";
 
+import type { Impressora, ResultadoImpressao } from "./contrato.js";
+import { type AuxiliarDoWindows, impressoraDoWindows } from "./impressoraWindows.js";
+
 /**
  * Entrega de bytes à impressora térmica.
  *
- * ### Por que dois transportes, e não uma biblioteca nativa
+ * ### Por que estes transportes, e não uma biblioteca nativa
  *
  * Acesso USB direto exigiria compilação nativa (`node-usb`, `node-gyp`), e isso
  * quebra o critério econômico dominante: um instalador que compila no cliente é
  * um instalador que **falha** no cliente, e cada falha é um chamado que se
- * multiplica pela base instalada. Os dois transportes daqui usam só `node:net` e
- * `node:fs` — zero dependência nativa, zero compilação na instalação.
+ * multiplica pela base instalada. Os transportes daqui não compilam nada na
+ * instalação.
  *
  * | Transporte | Como a loja liga | Por que cobre o caso |
  * |---|---|---|
  * | Rede (porta 9100) | Impressora com Ethernet, ou servidor de impressão | Protocolo cru, universal em térmica |
+ * | Windows | Impressora USB instalada no computador do caixa | `impressoraWindows.ts` entrega à fila de impressão (ADR-0037) |
  * | Arquivo/porta | `\\\\.\\pipe`, `LPT1`, compartilhamento Windows, `/dev/usb/lp0` | O sistema operacional já enxerga a impressora; escrevemos bruto nela |
  *
- * A impressora USB entra pelo segundo: instalada no Windows, ela vira uma fila
- * de impressão para a qual se escreve em modo bruto. É como o mercado já
- * instala equipamento de balcão, e não exige nada do lojista.
- *
- * ### O resultado é valor, nunca exceção
- *
- * Impressora sem papel, desligada ou com a tampa aberta é **rotina** no balcão,
- * não excepcional. Quem chama precisa decidir o que fazer — e o que se faz
- * nunca é parar a venda (princípio 1).
+ * O terceiro ficou para quem o apontou à mão no `config.json`; a tela oferece só
+ * os dois primeiros.
  */
-
-export type ResultadoImpressao =
-  | { readonly tipo: "IMPRESSO" }
-  | { readonly tipo: "FALHOU"; readonly motivo: string }
-  /** Não há impressora nesta estação: quem pediu imprime por outro caminho. */
-  | { readonly tipo: "SEM_IMPRESSORA" };
-
-export interface Impressora {
-  imprimir(bytes: Uint8Array): Promise<ResultadoImpressao>;
-}
 
 /** Uma impressora que engoliu os bytes e não travou é o suficiente. */
 const IMPRESSO: ResultadoImpressao = { tipo: "IMPRESSO" };
@@ -88,6 +75,9 @@ export function impressoraDeRede(opcoes: OpcoesRede): Impressora {
             tipo: "FALHOU",
             motivo: `Impressora ${opcoes.host} não respondeu.`,
           });
+          // Sem derrubar, a conexão pendurada entregaria o cupom minutos depois,
+          // no meio do atendimento de outra pessoa.
+          socket.destroy();
         });
 
         socket.on("error", (causa) => {
@@ -123,9 +113,8 @@ export function impressoraDeRede(opcoes: OpcoesRede): Impressora {
 /**
  * Impressora acessível como arquivo ou porta do sistema.
  *
- * É o caminho da impressora USB: o Windows a expõe como fila de impressão, o
- * Linux como `/dev/usb/lp0`. Escrever bruto ali é o que os sistemas de PDV
- * fazem há vinte anos.
+ * O compartilhamento do Windows, a porta `LPT1` ou, no Linux, `/dev/usb/lp0`.
+ * Só se chega aqui apontando à mão no `config.json`.
  */
 export function impressoraDeArquivo(caminho: string): Impressora {
   return {
@@ -180,9 +169,13 @@ export function impressoraNula(): Impressora {
 export type ConfiguracaoImpressora =
   | { readonly tipo: "REDE"; readonly host: string; readonly porta?: number | undefined }
   | { readonly tipo: "ARQUIVO"; readonly caminho: string }
+  | { readonly tipo: "WINDOWS"; readonly nome: string }
   | { readonly tipo: "NENHUMA" };
 
-export function montarImpressora(config: ConfiguracaoImpressora): Impressora {
+export function montarImpressora(
+  config: ConfiguracaoImpressora,
+  windows?: AuxiliarDoWindows,
+): Impressora {
   switch (config.tipo) {
     case "REDE":
       return impressoraDeRede(
@@ -192,6 +185,8 @@ export function montarImpressora(config: ConfiguracaoImpressora): Impressora {
       );
     case "ARQUIVO":
       return impressoraDeArquivo(config.caminho);
+    case "WINDOWS":
+      return impressoraDoWindows(config.nome, windows);
     case "NENHUMA":
       return impressoraNula();
   }

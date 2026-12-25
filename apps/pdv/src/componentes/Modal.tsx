@@ -59,6 +59,26 @@ export function Modal(props: PropsModal): ReactNode {
     };
   }, []);
 
+  // Um botão que se desabilita enquanto trabalha perde o foco, e a tecla passa a
+  // cair no corpo da página, fora daqui: o Esc deixaria de fechar a janela.
+  useEffect(() => {
+    function aoTeclar(evento: KeyboardEvent): void {
+      if (evento.key !== "Escape" || evento.target !== document.body) return;
+
+      const abertas = document.querySelectorAll('[role="dialog"]');
+      if (abertas[abertas.length - 1] !== caixa.current) return;
+
+      evento.preventDefault();
+      aoFechar();
+    }
+
+    document.addEventListener("keydown", aoTeclar);
+
+    return (): void => {
+      document.removeEventListener("keydown", aoTeclar);
+    };
+  }, [aoFechar]);
+
   return (
     <div
       className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-tinta/40 p-4 pt-[8vh]"

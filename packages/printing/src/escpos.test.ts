@@ -7,8 +7,10 @@ function texto(bytes: Uint8Array): string {
 }
 
 describe("Comandos", () => {
-  it("iniciar manda ESC @", () => {
-    expect([...new Cupom().iniciar().bytes()]).toEqual([0x1b, 0x40]);
+  it("🔑 iniciar limpa a impressora e diz a ela que os acentos vêm em português", () => {
+    // Sem o `ESC t 3`, a tabela é a de fábrica e "PÃO" sai com outra letra no
+    // meio — defeito que só aparece no papel.
+    expect([...new Cupom().iniciar().bytes()]).toEqual([0x1b, 0x40, 0x1b, 0x74, 3]);
   });
 
   it("alinhamento usa ESC a com o código de cada posição", () => {
@@ -35,8 +37,10 @@ describe("Comandos", () => {
     // A gaveta é ligada na impressora — é assim que o balcão brasileiro é
     // montado. Tratá-la como periférico próprio exigiria um cabo que a loja não
     // tem.
-    expect([...new Cupom().abrirGaveta().bytes()]).toEqual([0x1b, 0x70, 0, 0x19, 0xfa]);
-    expect([...new Cupom().abrirGaveta(1).bytes()]).toEqual([0x1b, 0x70, 1, 0x19, 0xfa]);
+    // Um pulso por conector: quem instala não sabe em qual a gaveta dele está.
+    expect([...new Cupom().abrirGaveta().bytes()]).toEqual([
+      0x1b, 0x70, 0, 0x19, 0xfa, 0x1b, 0x70, 1, 0x19, 0xfa,
+    ]);
   });
 
   it("quebrar aceita mais de uma linha", () => {
@@ -46,11 +50,20 @@ describe("Comandos", () => {
   it("encadeia na ordem em que foi escrito", () => {
     const bytes = new Cupom().iniciar().alinhar("CENTRO").texto("OI").bytes();
 
-    expect([...bytes]).toEqual([0x1b, 0x40, 0x1b, 0x61, 1, 0x4f, 0x49]);
+    expect([...bytes]).toEqual([0x1b, 0x40, 0x1b, 0x74, 3, 0x1b, 0x61, 1, 0x4f, 0x49]);
   });
 });
 
 describe("Largura do papel", () => {
+  it("🔑 em corpo dobrado cabe metade: o valor fica na linha do TOTAL", () => {
+    const linha = texto(
+      new Cupom().destaque(true).entreExtremos("TOTAL", "9,90").destaque(false).bytes(),
+    );
+
+    // Três bytes de comando de cada lado e a quebra no fim.
+    expect(linha.slice(3, -4)).toBe(`TOTAL${" ".repeat(15)}9,90`);
+  });
+
   it("80 mm são 48 colunas; 58 mm são 32", () => {
     expect(new Cupom().colunas).toBe(COLUNAS_80MM);
     expect(new Cupom(COLUNAS_58MM).colunas).toBe(32);
@@ -173,5 +186,13 @@ describe("Parágrafo", () => {
 
   it("texto vazio produz uma linha vazia", () => {
     expect(texto(new Cupom(10).paragrafo("").bytes())).toBe("\n");
+  });
+});
+
+describe("Impressora que não troca de tabela", () => {
+  it("🔑 sem acentos, cada letra continua ocupando uma coluna", () => {
+    const cupom = new Cupom(COLUNAS_80MM, { semAcentos: true });
+
+    expect(texto(cupom.texto("Pão à moda, AÇÚCAR").bytes())).toBe("Pao a moda, ACUCAR");
   });
 });

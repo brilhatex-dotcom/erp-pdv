@@ -205,3 +205,58 @@ describe("venda offline", () => {
     expect(caminhos[3]).toContain(ROTAS.estado);
   });
 });
+
+describe("a impressora do caixa", () => {
+  const ESCOLHA = {
+    impressora: { tipo: "WINDOWS", nome: "TERMICA" },
+    larguraPapel: 80,
+    semAcentos: false,
+  } as const;
+
+  it("traz a de agora e as do Windows", async () => {
+    const situacao = {
+      impressora: { tipo: "NENHUMA" },
+      semAcentos: false,
+      instaladas: [],
+    };
+    const { cliente } = montar(() => Promise.resolve(json(200, situacao)));
+
+    await expect(cliente.impressora()).resolves.toEqual(situacao);
+  });
+
+  it("🔑 o Agente da versão anterior não é erro: é ausência do recurso", async () => {
+    const { cliente } = montar(() => Promise.resolve(json(404, { erro: "?" })));
+
+    await expect(cliente.impressora()).resolves.toBeUndefined();
+  });
+
+  it("o Agente que falhou é indisponível", async () => {
+    const { cliente } = montar(() => Promise.resolve(json(500, { erro: "?" })));
+
+    await expect(cliente.impressora()).rejects.toBeInstanceOf(AgenteIndisponivel);
+    await expect(cliente.escolherImpressora(ESCOLHA)).rejects.toBeInstanceOf(
+      AgenteIndisponivel,
+    );
+  });
+
+  it("testa e guarda, cada um na sua rota", async () => {
+    const { cliente, buscar } = montar(() =>
+      Promise.resolve(json(200, { tipo: "IMPRESSO" })),
+    );
+
+    expect(await cliente.testarImpressora(ESCOLHA, "GAVETA")).toEqual({
+      tipo: "IMPRESSO",
+    });
+    await cliente.escolherImpressora(ESCOLHA);
+
+    expect(
+      buscar.mock.calls.map(([url, opcoes]) => [
+        new URL(url).pathname,
+        JSON.parse(opcoes?.body as string) as unknown,
+      ]),
+    ).toEqual([
+      [ROTAS.testarImpressora, { escolha: ESCOLHA, alvo: "GAVETA" }],
+      [ROTAS.escolherImpressora, ESCOLHA],
+    ]);
+  });
+});

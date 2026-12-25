@@ -15,6 +15,7 @@ import {
   ImportarVendaOffline,
   IniciarVenda,
   LigarEstacao,
+  AnotarImpressora,
   LojaDeTreinamento,
   AbrirCaixa,
   FecharCaixa,
@@ -174,6 +175,7 @@ export interface Container {
   readonly redefinirSenhaDoAdministrador: RedefinirSenhaDoAdministrador;
   readonly criarPrimeiroAdministrador: CriarPrimeiroAdministrador;
   readonly ligarEstacao: LigarEstacao;
+  readonly anotarImpressora: AnotarImpressora;
   readonly instalacaoPrecisaConfiguracao: InstalacaoPrecisaConfiguracao;
 
   readonly abrirCaixa: AbrirCaixa;
@@ -342,6 +344,7 @@ export function montarContainer(
       hasher,
     ),
     ligarEstacao: new LigarEstacao(unitOfWork, relogio, geradorId, segredosDeEstacao),
+    anotarImpressora: new AnotarImpressora(unitOfWork, relogio, geradorId),
     instalacaoPrecisaConfiguracao: new InstalacaoPrecisaConfiguracao(unitOfWork),
 
     abrirCaixa: new AbrirCaixa(unitOfWork, relogio, geradorId),

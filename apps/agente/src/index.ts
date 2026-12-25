@@ -5,12 +5,14 @@ import {
   type ServerResponse,
 } from "node:http";
 
+import { dirname, join } from "node:path";
+
 import { CABECALHO_SEGREDO, PORTA_AGENTE } from "@erp/agente-contrato";
 
 import { carregarConfiguracao, type ConfiguracaoDaEstacao } from "./configuracao.js";
 import { montarContingencia } from "./contingencia.js";
-import { montarImpressora } from "./hardware/impressora.js";
-import { ServicoImpressao } from "./hardware/servicoImpressao.js";
+import { ImpressoraDaEstacao } from "./hardware/impressoraDaEstacao.js";
+import { auxiliarDoWindows } from "./hardware/impressoraWindows.js";
 import { montarRoteador, type PedidoHttp } from "./servidor.js";
 import { montarEntregaDaTela } from "./tela.js";
 
@@ -39,7 +41,8 @@ const LIMITE_CORPO_BYTES = 512 * 1024;
 const ESPERA_PELA_PORTA_MS = 10_000;
 
 function iniciar(): void {
-  const configuracao = carregarConfiguracao(process.env["ERP_AGENTE_CONFIG"]);
+  const arquivo = process.env["ERP_AGENTE_CONFIG"];
+  const configuracao = carregarConfiguracao(arquivo);
 
   const contingencia = montarContingencia({
     pasta: configuracao.pastaDados,
@@ -50,16 +53,19 @@ function iniciar(): void {
     },
   });
 
-  const impressao = new ServicoImpressao(
-    montarImpressora(configuracao.impressora),
-    (mensagem) => {
-      console.error(`[impressora] ${mensagem}`);
-    },
-  );
+  const registrarImpressora = (mensagem: string): void => {
+    console.error(`[impressora] ${mensagem}`);
+  };
+  const impressora = new ImpressoraDaEstacao({
+    arquivo: join(dirname(arquivo ?? ""), "impressora.json"),
+    apontadaAMao: configuracao.impressora,
+    windows: auxiliarDoWindows({ registrar: registrarImpressora }),
+    registrar: registrarImpressora,
+  });
 
   const responder = montarRoteador({
     contingencia,
-    impressao,
+    impressora,
     colunas: configuracao.colunas,
     politica: {
       origensPermitidas: configuracao.origensPermitidas,

@@ -54,9 +54,12 @@ $copia = Get-ChildItem "$dados\backup\*.dump" | Select-Object -First 1
 if ($null -eq $copia) { throw "A cópia de segurança não apareceu na pasta." }
 Conferir-Pastas-Fechadas
 
+. "$PSScriptRoot\impressora.ps1"
+
 # A mesma versão por cima, como o técnico que refaz um passo.
 Instalar $Instalador
 if ((Entrar $nova) -ne 200) { throw "Depois de reinstalar, a senha não entrou." }
+Conferir-Escolhida
 Conferir-Pastas-Fechadas
 if ((Copias-De-Antes).Count -ne 0) {
   throw "A mesma versão não muda o banco, e mesmo assim exigiu uma cópia."
