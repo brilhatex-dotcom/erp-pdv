@@ -1,4 +1,4 @@
-import type { ExecucaoDeBackup, OrigemDaCopia } from "@erp/application";
+import type { ExecucaoDeBackup, OrigemDaExecucao } from "@erp/application";
 import { Identificador } from "@erp/domain";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -124,7 +124,7 @@ describe("as tentativas", () => {
   });
 
   it("🔑 cada origem volta como foi — inclusive a cópia de antes de restaurar", async () => {
-    const origens: readonly OrigemDaCopia[] = [
+    const origens: readonly OrigemDaExecucao[] = [
       "AUTOMATICA",
       "MANUAL",
       "FECHAMENTO_DE_CAIXA",

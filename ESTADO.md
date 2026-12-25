@@ -173,7 +173,8 @@ duplicada a cada reinstalação; e as portas nunca eram conferidas, apesar de
 | Montagem do conteúdo no runner Windows | ✅ **Executada** |
 | Servidor subindo pela carga do instalador | ✅ **Executado** — PDV, `sw.js`, manifesto e retaguarda respondendo 200, lendo o `.env` gerado, contra Postgres real |
 | Script NSIS | ✅ **Compila** — run 30746227226 |
-| Executável gerado | ✅ `erp-pdv-0.4.3-teste-instalador.exe`, **78,2 MB** (de 466,2 MB de carga) — run 51518771983, de `f9ead52`, com a V1, os Relatórios, o Início, o Agente Local, os achados da instalação de 23/12/2026, a redefinição de senha, a credencial provisória e as pastas fechadas. O workflow o **instalou** no Windows do runner: três serviços no ar, `.env` e pastas fechados, senha redefinida, cópia de segurança feita e reinstalação por cima |
+| Executável gerado | ✅ `erp-pdv-0.4.5-teste-instalador.exe`, **78,2 MB** — run 51655589366, de `5381088`, com a cópia antes de atualizar (ADR-0034). Só recebeu o nome `instalador-windows` depois de passar nas duas provas abaixo |
+| Provas no Windows do runner | ✅ **Instalação**: do zero, três serviços, pastas fechadas, senha redefinida, cópia, reinstalação da mesma versão. ✅ **Atualização**: vende no `0.4.2-teste`, instala a nova por cima, confere a venda, a senha e a troca de PIN, faz cópia, vende e **restaura**; recusa atualizar quando a cópia de antes não sai; e **volta** ao `0.4.2-teste` com a venda no lugar — `apps/instalador/provas/` |
 | Sequência completa ensaiada no Linux | ✅ `preparar` → `conferir` → `initdb` → `criar-banco` → `migrar` → `verificar`, com Postgres real, 27 tabelas, primeiro acesso e reinstalação por cima preservando os segredos |
 | Instalação numa máquina Windows | ✅ **Feita em 02/08/2026** (sete correções vindas dessas instalações, ver abaixo): falhou no `initdb`, depois no serviço, e a primeira instalação que chegou ao fim (`a28420a`) subiu o serviço e abriu o PDV. Reinstalação por cima também testada. O último build verde foi o run #10 (`fb755e0`). A V1 (`0.4.0-teste`) foi instalada em 23/12/2026: servidor no ar, caixa e modo treinamento abrindo. ⚠️ **Ainda não exercitados no Windows**: venda na loja, cópias de segurança e a queda do servidor |
 
@@ -184,7 +185,7 @@ manualmente ou em tag `v*`**, para não gastar minuto de runner Windows a cada
 commit.
 
 > 🔴 **Não use nenhum `.exe` de agosto.** Nenhum tem a V1, e o do run 30746227226 abre
-> a retaguarda **em branco**. Use o `0.4.3-teste`.
+> a retaguarda **em branco**. Use o `0.4.5-teste`.
 
 **O que as instalações reais de 02/08/2026 acharam** (cada item virou um commit,
 todos já na `main`):
@@ -204,8 +205,8 @@ origem** — o 2º computador, por `http://NOME:3000` — foi achado em 18/10/20
 
 **O próximo passo é:**
 
-1. ~~gerar o instalador~~ ✅ feito em 24/12/2026 (`0.4.3-teste`). Baixar o
-   artefato `instalador-windows` do run 51518771983 — **expira em 23/01/2027**; depois
+1. ~~gerar o instalador~~ ✅ feito em 24/12/2026 (`0.4.5-teste`). Baixar o
+   artefato `instalador-windows` do run 51655589366 — **expira em 23/01/2027**; depois
    disso, Actions → **Instalador Windows** → *Run workflow* em `main`;
 2. ~~instalar num Windows **de teste**~~ ✅ feito em 23/12/2026;
 3. seguir `docs/operacao/PRIMEIROS-PASSOS.md` e, depois, o roteiro de usabilidade.
@@ -224,16 +225,31 @@ O workflow do instalador passou a **instalar de verdade** no Windows do runner, 
 o administrador e redefinir a senha pelo programa do atalho. ✅ Passou no run
 51418875948. No run 51518771983 (24/12/2026) passou também a conferir as pastas
 fechadas, fazer uma cópia pela API e reinstalar por cima, com a senha continuando a
-valer. ⚠️ A reinstalação é da **mesma versão**: vir de uma anterior, com migração a
-aplicar, e o clique no atalho, com o pedido de permissão do Windows, só se provam à mão.
+valer. No run 51648622293 passou a **atualização** a partir do `0.4.2-teste`, com
+migração a aplicar, e a **restauração**. ⚠️ O clique no atalho, com o pedido de permissão
+do Windows, só se prova à mão.
+
+A versão anterior é fixa no `instalador.yml` (`COMMIT` e `VERSAO` do job `anterior`):
+**troque quando uma mais nova chegar a uma loja**. O roteiro da loja (`loja.ts`) roda com
+o Node puro contra qualquer servidor no ar, e dá para ensaiá-lo no Linux.
+
+**O que o ensaio dessa prova achou:**
+
+- ✅ Corrigido: a cópia feita à mão sumia na cópia seguinte da mesma hora, como a do
+  fechamento do caixa. Agora fica sete dias.
+- ✅ Corrigido: o instalador aplicava as migrações sem cópia antes, e não havia como
+  voltar. Agora copia e confere **antes de trocar arquivos**, desiste se não conseguir, e o
+  suporte tem o `voltar-versao.js` (ADR-0034). A prova faz os três caminhos.
+- 🔴 **Aberto:** desinstalar apaga o `servidor\.env`, e com ele a senha do banco. Os dados
+  ficam no disco, mas a reinstalação gera outra senha e para em "Falha ao criar o banco".
+  Reinstalar **por cima**, sem desinstalar, não tem o problema.
 
 **O que observar**, em ordem de risco:
 
 1. ~~a migração roda nos **dois** bancos (loja e treino) pelo motor embarcado, e o
    treino aparece na entrada do caixa~~ ✅ 23/12/2026;
 2. ~~a cópia de segurança roda com o `pg_dump` embarcado (`PASTA_BINARIOS_POSTGRES`)~~
-   ✅ 24/12/2026, no runner; a **restauração** pela retaguarda nunca foi executada no
-   Windows;
+   ✅ 24/12/2026, no runner, e a **restauração** também;
 3. reinstalar por cima atualiza o `.env` (acrescenta `DATABASE_URL_TREINAMENTO`) e
    preserva os segredos e o banco;
 4. um **segundo computador** na rede entra, mantém a sessão e vende (ADR-0028);

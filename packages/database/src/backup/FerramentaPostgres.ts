@@ -1,5 +1,6 @@
 import {
   type ArquivoGerado,
+  type BancoEmAtualizacao,
   ErroInfraestrutura,
   type FerramentaDeBackup,
   formatarTamanho,
@@ -69,8 +70,9 @@ const BASE_DE_PROVA = /^erp_prova_(\d+)_[A-Za-z0-9_]+$/;
  *   Só a restauração prova a cópia (ARQUITETURA.md §10.4).
  * - **Restaurar**: `pg_restore --clean` numa transação só. Ou o banco inteiro
  *   vira o da cópia, ou nada muda — não existe banco pela metade.
+ * - **Substituir**: o mesmo, para a cópia de outra versão, esvaziando antes.
  */
-export class FerramentaPostgres implements FerramentaDeBackup {
+export class FerramentaPostgres implements FerramentaDeBackup, BancoEmAtualizacao {
   readonly #conexao: Conexao;
   readonly #pastaBinarios: string | undefined;
   readonly #pastaDeTrabalho: string;
@@ -193,6 +195,80 @@ export class FerramentaPostgres implements FerramentaDeBackup {
     }
   }
 
+  async migracoesAplicadas(): Promise<readonly string[]> {
+    // O banco pode não existir: a instalação que parou logo depois do `initdb`.
+    const existe = await this.#sql(
+      "postgres",
+      `SELECT count(*) FROM pg_database WHERE datname = '${this.#conexao.banco.replaceAll("'", "''")}'`,
+    );
+    if (existe === "0") return [];
+
+    const historico = await this.#sql(
+      this.#conexao.banco,
+      "SELECT to_regclass('public._prisma_migrations') IS NOT NULL",
+    );
+    if (historico !== "t") return [];
+
+    const nomes = await this.#sql(
+      this.#conexao.banco,
+      "SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY migration_name",
+    );
+
+    return nomes.split(/\r?\n/).filter((nome) => nome !== "");
+  }
+
+  async conexoesAbertas(): Promise<number> {
+    return Number(
+      await this.#sql(
+        this.#conexao.banco,
+        "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND backend_type = 'client backend'",
+      ),
+    );
+  }
+
+  async substituir(caminho: string): Promise<Result<void, DomainError>> {
+    await mkdir(this.#pastaDeTrabalho, { recursive: true });
+    const comandos = join(
+      this.#pastaDeTrabalho,
+      `volta-${randomBytes(4).toString("hex")}.sql`,
+    );
+
+    try {
+      await this.#rodar("pg_restore", [
+        "--no-owner",
+        "--no-privileges",
+        `--file=${comandos}`,
+        caminho,
+      ]);
+      // Esvaziar e remontar na mesma transação, o que o `pg_restore` sozinho não
+      // faz: ele só apaga o que conhece. O dono do esquema é o de fábrica, para as
+      // cópias seguintes saírem iguais às de sempre.
+      await this.#rodar("psql", [
+        "--no-psqlrc",
+        "--quiet",
+        "--set=ON_ERROR_STOP=1",
+        "--single-transaction",
+        `--dbname=${this.#conexao.banco}`,
+        "--command=DROP SCHEMA public CASCADE",
+        "--command=CREATE SCHEMA public AUTHORIZATION pg_database_owner",
+        `--file=${comandos}`,
+      ]);
+
+      return ok(undefined);
+    } catch (causa) {
+      return err(
+        new ErroInfraestrutura(
+          "RESTAURACAO_FALHOU",
+          "O banco não foi trocado, e continua como estava. Chame o suporte.",
+          { causa: detalheDe(causa) },
+        ),
+      );
+    } finally {
+      // É a loja inteira em texto: não pode sobrar no disco.
+      await rm(comandos, { force: true });
+    }
+  }
+
   /** O que a conferência mostra: quantas vendas, de quando a quando, e a versão. */
   async #resumir(banco: string): Promise<ResumoDoBanco> {
     const saida = await this.#sql(banco, CONSULTA_DO_RESUMO);
@@ -259,7 +335,10 @@ export class FerramentaPostgres implements FerramentaDeBackup {
     }
   }
 
-  #rodar(nome: "pg_dump" | "pg_restore", argumentos: readonly string[]): Promise<string> {
+  #rodar(
+    nome: "pg_dump" | "pg_restore" | "psql",
+    argumentos: readonly string[],
+  ): Promise<string> {
     return executar(programa(nome, this.#pastaBinarios), argumentos, {
       variaveis: this.#conexao.variaveis,
       tempoLimiteMs: this.#tempoLimiteMs,

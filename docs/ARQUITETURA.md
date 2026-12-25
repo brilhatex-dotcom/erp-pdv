@@ -25,6 +25,7 @@
 | **1.7** | 23/12/2026 | **ADR-0030**: o instalador ativa o Agente Local como terceiro serviço, com credencial própria entre ele e o servidor. A venda offline entra na hora e em nome de quem a fez, numa transação só; a recusada fica guardada; a queda no meio da venda passa a venda para a estação. Impacta §11.5, §12 e §16. |
 | **1.8** | 23/12/2026 | **ADR-0031**: o administrador que esquece a senha a redefine no computador do servidor, com a permissão do Windows, e o `servidor\.env` passa a ser lido só por SYSTEM e Administradores. Impacta §8.3. |
 | **1.9** | 23/12/2026 | **ADR-0032**: a credencial que outra pessoa definiu só serve para escolher a própria, e quem cobra é o servidor; a reposição feita em Usuários entra na auditoria. **ADR-0033**: as cópias de segurança e os arquivos do banco são lidos só por SYSTEM e Administradores. Impacta §8.3 e §10.7. |
+| **1.10** | 24/12/2026 | **ADR-0034**: antes de aplicar migração, o instalador copia e confere o banco, e desiste sem alterar nada se a cópia falhar; o suporte tem um programa para voltar à versão anterior |
 
 ---
 
@@ -1255,6 +1256,8 @@ Regras que a implementação acrescenta ao desenho:
 - **A cópia não começa com menos de 1 GB livre**: banco e cópias dividem o disco.
 - **Restaurar** exige `config:backup`, a palavra RESTAURAR, a mesma lista de migrações na cópia e no banco, caixas fechados (salvo pedido explícito), e faz uma cópia do banco de agora antes de trocar. A troca é `pg_restore --clean --single-transaction` — tudo ou nada — com a API em manutenção (503), que o PDV trata como servidor fora e atravessa pela fila da estação.
 - A cópia feita antes de uma restauração fica **pelo menos 7 dias** e não dispara a retenção — senão, feita na mesma hora, ela tiraria da pasta a cópia que ia ser restaurada.
+- A cópia **pedida por alguém** também fica 7 dias: a do fechamento, na mesma hora, a apagaria — e com ela o "copiei antes de mexer nos preços".
+- **Antes de atualizar**, o instalador faz e confere uma cópia sem trocar arquivo nenhum; sem ela, não atualiza (ADR-0034). Também fica 7 dias, e é por ela que o suporte volta à versão anterior.
 
 ---
 

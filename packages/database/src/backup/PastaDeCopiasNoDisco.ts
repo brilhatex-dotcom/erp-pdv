@@ -27,11 +27,12 @@ const SUFIXO_DA_ORIGEM: Readonly<Record<OrigemDaCopia, string>> = {
   MANUAL: "manual",
   FECHAMENTO_DE_CAIXA: "fechamento",
   ANTES_DE_RESTAURAR: "antes-de-restaurar",
+  ANTES_DE_ATUALIZAR: "antes-de-atualizar",
 };
 
 /** `copia-20261017-140000-automatica.dump`, com `-2` quando o segundo repete. */
 const NOME_VALIDO =
-  /^copia-\d{8}-\d{6}(-\d{1,3})?-(automatica|manual|fechamento|antes-de-restaurar)\.dump$/;
+  /^copia-\d{8}-\d{6}(-\d{1,3})?-(automatica|manual|fechamento|antes-de-restaurar|antes-de-atualizar)\.dump$/;
 
 const EXTENSAO = ".dump";
 const EXTENSAO_DA_FICHA = ".json";
@@ -51,7 +52,13 @@ const ESQUEMA_DO_RESUMO = z.object({
 const ESQUEMA_DA_FICHA = z.object({
   versao: z.literal(1),
   criadaEm: z.iso.datetime(),
-  origem: z.enum(["AUTOMATICA", "MANUAL", "FECHAMENTO_DE_CAIXA", "ANTES_DE_RESTAURAR"]),
+  origem: z.enum([
+    "AUTOMATICA",
+    "MANUAL",
+    "FECHAMENTO_DE_CAIXA",
+    "ANTES_DE_RESTAURAR",
+    "ANTES_DE_ATUALIZAR",
+  ]),
   tamanhoBytes: z.number().int().nonnegative(),
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
   prova: z.discriminatedUnion("restaurou", [

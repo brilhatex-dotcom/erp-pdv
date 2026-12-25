@@ -71,6 +71,26 @@ export interface FerramentaDeBackup {
   restaurar(caminho: string): Promise<Result<void, DomainError>>;
 }
 
+/**
+ * O banco, visto por quem vai trocar a versão do sistema.
+ *
+ * Separada da `FerramentaDeBackup` porque só o instalador e o suporte a usam:
+ * substituir o banco pelo de outra versão, com o sistema aberto, o quebraria.
+ */
+export interface BancoEmAtualizacao {
+  /** As migrações já aplicadas. Vazio no banco que ainda não tem tabela nenhuma. */
+  migracoesAplicadas(): Promise<readonly string[]>;
+  /** Quantas conexões abertas há no banco, fora a desta pergunta. */
+  conexoesAbertas(): Promise<number>;
+  /**
+   * Esvazia o banco e o remonta pela cópia, seja de que versão ela for.
+   *
+   * O `restaurar` só troca o que existe na cópia: uma tabela criada depois
+   * ficaria, e impediria a próxima atualização. Tudo ou nada, como ele.
+   */
+  substituir(caminho: string): Promise<Result<void, DomainError>>;
+}
+
 /** Onde as cópias ficam guardadas. */
 export interface PastaDeCopias {
   listar(): Promise<readonly CopiaGuardada[]>;

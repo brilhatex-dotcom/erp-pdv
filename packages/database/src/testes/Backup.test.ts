@@ -12,6 +12,7 @@ import {
   mkdtemp,
   readdir,
   readFile,
+  rename,
   rm,
   stat,
   truncate,
@@ -325,6 +326,82 @@ describe("restaurar", () => {
   });
 });
 
+describe("a troca de versão", () => {
+  /** O que uma migração nova costuma fazer, e que o `restaurar` não desfaz. */
+  async function migrarParaAFrente(): Promise<void> {
+    await prisma.$executeRawUnsafe(
+      `CREATE TABLE "novidades" ("produto_id" UUID PRIMARY KEY REFERENCES "produtos"("id"))`,
+    );
+    await prisma.$executeRawUnsafe(`ALTER TABLE "produtos" ADD COLUMN "novo" INTEGER`);
+    await prisma.$executeRawUnsafe(
+      `INSERT INTO "_prisma_migrations" ("id", "checksum", "migration_name", "finished_at") VALUES ('nova', 'x', '29990101_nova', now())`,
+    );
+  }
+
+  async function contar(consulta: string): Promise<number> {
+    const [linha] = await prisma.$queryRawUnsafe<{ n: bigint }[]>(consulta);
+    return Number(linha?.n);
+  }
+
+  const TABELAS_NOVAS = `SELECT count(*) AS n FROM information_schema.tables WHERE table_name = 'novidades'`;
+
+  it("🔑 a cópia da versão anterior volta por cima da nova, sem deixar resto", async () => {
+    const copiadora = ferramenta();
+    const antes = await copiadora.migracoesAplicadas();
+    const gerado = (await copiadora.gerar()).unwrap();
+    const guardada = join(pasta, "guardada.dump");
+    await rename(gerado.caminho, guardada);
+    await migrarParaAFrente();
+    await venderUm(3, new Date("2026-10-17T11:00:00.000Z"));
+    expect(await copiadora.migracoesAplicadas()).toEqual([...antes, "29990101_nova"]);
+
+    (await copiadora.substituir(guardada)).unwrap();
+
+    expect(await copiadora.migracoesAplicadas()).toEqual(antes);
+    expect((await copiadora.resumoAtual()).vendas).toBe(2);
+    expect(await contar(TABELAS_NOVAS)).toBe(0);
+    // A loja inteira em texto não pode sobrar no disco.
+    expect(await readdirSeguro(join(pasta, ".em-andamento"))).toEqual([]);
+
+    // E o banco devolvido se copia e se restaura como qualquer outro.
+    const nova = (await copiadora.gerar()).unwrap();
+    expect((await copiadora.provar(nova.caminho)).restaurou).toBe(true);
+    (await copiadora.restaurar(nova.caminho)).unwrap();
+  });
+
+  it("🔑 a cópia estragada não esvazia o banco", async () => {
+    const copiadora = ferramenta();
+    const gerado = (await copiadora.gerar()).unwrap();
+    await truncate(gerado.caminho, Math.floor(gerado.tamanhoBytes * 0.8));
+
+    const resultado = await copiadora.substituir(gerado.caminho);
+
+    expect(resultado.isErr() && resultado.error.codigo).toBe("RESTAURACAO_FALHOU");
+    expect(await prisma.venda.count()).toBe(2);
+  });
+
+  it("🔑 conta quem está com o banco aberto", async () => {
+    await prisma.venda.count();
+
+    expect(await ferramenta().conexoesAbertas()).toBeGreaterThan(0);
+  });
+
+  it("🔑 o banco que não existe, ou está vazio, não tem migração nenhuma", async () => {
+    const vazio = "erp_teste_copias_vazio";
+    const noVazio = new FerramentaPostgres({
+      urlBanco: urlComBanco(vazio),
+      pastaBinarios: PASTA_BINARIOS,
+      pastaDeTrabalho: join(pasta, ".em-andamento"),
+    });
+    await administrador.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${vazio}"`);
+    expect(await noVazio.migracoesAplicadas()).toEqual([]);
+
+    await administrador.$executeRawUnsafe(`CREATE DATABASE "${vazio}"`);
+    expect(await noVazio.migracoesAplicadas()).toEqual([]);
+    await administrador.$executeRawUnsafe(`DROP DATABASE "${vazio}"`);
+  });
+});
+
 describe("com o servidor de banco fora do ar", () => {
   // Porta 1: ninguém escuta, e a conexão é recusada na hora.
   const foraDoAr = () =>
@@ -444,7 +521,11 @@ describe("a pasta das cópias", () => {
     const copias = new PastaDeCopiasNoDisco(pasta);
     const nomes: string[] = [];
 
-    for (const origem of ["FECHAMENTO_DE_CAIXA", "ANTES_DE_RESTAURAR"] as const) {
+    for (const origem of [
+      "FECHAMENTO_DE_CAIXA",
+      "ANTES_DE_RESTAURAR",
+      "ANTES_DE_ATUALIZAR",
+    ] as const) {
       nomes.push(
         (
           await copias.guardar(await gerado(), {
@@ -459,6 +540,7 @@ describe("a pasta das cópias", () => {
     expect(nomes).toEqual([
       "copia-20261017-140000-fechamento.dump",
       "copia-20261017-140000-antes-de-restaurar.dump",
+      "copia-20261017-140000-antes-de-atualizar.dump",
     ]);
   });
 

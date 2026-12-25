@@ -190,6 +190,7 @@ Derivados de `docs/ARQUITETURA.md`. Qualquer violação exige ADR.
 | **Senha do administrador** | **Redefinida no computador do servidor**, por quem administra o Windows, e auditada sem atribuir autor. O `servidor\.env` só é lido por SYSTEM e Administradores | **ADR-0031** |
 | **Credencial provisória** | O PIN ou a senha que **outra pessoa** definiu só serve para escolher a própria: o servidor recusa o resto até a troca. Uma marca por credencial | **ADR-0032** |
 | **Pastas da loja no Windows** | `backup`, `dados` e `agente` são lidas só por **SYSTEM e Administradores**; `log` fica aberta para o suporte | **ADR-0033** |
+| **Atualização de versão** | Com migração a aplicar, o instalador **copia e confere o banco antes de trocar qualquer arquivo**; sem a cópia, desiste e a loja fica como estava. Volta por `voltar-versao.js` + o instalador anterior | **ADR-0034** |
 | **Rede da loja** | **HTTP puro.** Só `localhost` é contexto seguro: o código de navegador **não usa** `crypto.randomUUID`, `crypto.subtle` nem `navigator.clipboard` (o lint reprova), e o cookie é `Secure` só quando a requisição veio por HTTPS. O 2º computador funciona online, sem service worker | **ADR-0028** |
 | **Cópias de segurança (V1)** | `pg_dump` de hora em hora e no fechamento, **toda cópia provada por restauração**, retenção GFS, restauração pela retaguarda. Sem PITR e sem cópia externa automática nesta versão | **ADR-0027** |
 | Certificado digital | **É do cliente.** Custódia no provedor quando possível; o ERP guarda só hash, titular e validade | ADR-0015 · §6 |

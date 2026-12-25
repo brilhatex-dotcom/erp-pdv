@@ -122,6 +122,10 @@ export {
   TravaDeCopias,
 } from "./casos-de-uso/backup/CopiasDeSeguranca.js";
 export {
+  CopiarAntesDeAtualizar,
+  VoltarVersao,
+} from "./casos-de-uso/backup/atualizacao.js";
+export {
   AgendaDeCopias,
   ConsultarCopiasDeSeguranca,
   copiasPedemAtencao,
@@ -135,9 +139,11 @@ export {
 export {
   CONFIGURACAO_DE_BACKUP_PADRAO,
   INTERVALOS_DE_BACKUP,
+  textoDoErro,
 } from "./casos-de-uso/backup/configuracao.js";
 export type {
   ArquivoGerado,
+  BancoEmAtualizacao,
   CopiaGuardada,
   FerramentaDeBackup,
   Manutencao,
@@ -151,6 +157,7 @@ export type {
   ExecucaoDeBackup,
   OperacaoDeBackup,
   OrigemDaCopia,
+  OrigemDaExecucao,
   SituacaoDaExecucao,
 } from "./portas/repositorios/RepositoriosBackup.js";
 export {

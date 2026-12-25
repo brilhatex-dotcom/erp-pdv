@@ -34,7 +34,12 @@ interface Resumo {
   readonly versao?: string;
 }
 
-type Origem = "AUTOMATICA" | "MANUAL" | "FECHAMENTO_DE_CAIXA" | "ANTES_DE_RESTAURAR";
+type Origem =
+  | "AUTOMATICA"
+  | "MANUAL"
+  | "FECHAMENTO_DE_CAIXA"
+  | "ANTES_DE_RESTAURAR"
+  | "ANTES_DE_ATUALIZAR";
 
 interface Copia {
   readonly nome: string;
@@ -89,6 +94,7 @@ const ORIGENS: Readonly<Record<Origem, string>> = {
   MANUAL: "Feita à mão",
   FECHAMENTO_DE_CAIXA: "Fechamento de caixa",
   ANTES_DE_RESTAURAR: "Antes de restaurar",
+  ANTES_DE_ATUALIZAR: "Antes de atualizar o sistema",
 };
 
 const INTERVALOS: readonly { readonly valor: string; readonly rotulo: string }[] = [

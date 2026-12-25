@@ -10,6 +10,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./copias": {
+      "types": "./dist/backup/index.d.ts",
+      "default": "./dist/backup/index.js"
     }
   },
   "files": [
