@@ -217,5 +217,7 @@ describe("classificação de caminho", () => {
     // A API do treino (ADR-0026): rota errada ali é JSON de "não encontrado",
     // não a tela do caixa.
     expect(ehCaminhoDeTela("/treino/api/vendas")).toBe(false);
+    // Com a tela no lugar do 404, o caixa do servidor se acharia outro.
+    expect(ehCaminhoDeTela("/agente/estacao")).toBe(false);
   });
 });

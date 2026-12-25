@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -72,6 +72,35 @@ export class Processo {
   }
 }
 
+function montarServidor(): Processo {
+  return new Processo(
+    "server",
+    {
+      NODE_ENV: "test",
+      PORTA: String(PORTA),
+      ENDERECO: "127.0.0.1",
+      DATABASE_URL: URL_BANCO,
+      SEGREDO_TOKEN: "segredo-do-teste-no-navegador-com-mais-de-32",
+      SEGREDO_AGENTE: SEGREDO,
+      CREDENCIAL_AGENTE: CREDENCIAL,
+      PASTA_PDV: fileURLToPath(new URL("../../pdv/dist", import.meta.url)),
+      PASTA_RETAGUARDA: "",
+      LIMITE_LOGIN_MINUTO: "100",
+    },
+    () => fetch(`${ENDERECO_DA_LOJA}/saude`),
+  );
+}
+
+const perguntarAoAgente = (): Promise<Response> =>
+  fetch(`${ENDERECO_DO_AGENTE}/estado`, { headers: { "x-erp-agente": SEGREDO } });
+
+const estadoDoAgente = async (): Promise<Record<string, unknown>> =>
+  (await (await perguntarAoAgente()).json()) as Record<string, unknown>;
+
+function montarAgente(config: string): Processo {
+  return new Processo("agente", { ERP_AGENTE_CONFIG: config }, perguntarAoAgente);
+}
+
 export interface LojaComAgente {
   readonly servidor: Processo;
   readonly agente: Processo;
@@ -97,29 +126,46 @@ export function montarLojaComAgente(): LojaComAgente {
     }),
   );
 
-  const perguntar = (): Promise<Response> =>
-    fetch(`${ENDERECO_DO_AGENTE}/estado`, { headers: { "x-erp-agente": SEGREDO } });
+  return {
+    servidor: montarServidor(),
+    agente: montarAgente(config),
+    estadoDoAgente,
+    apagarPasta: () => {
+      rmSync(pasta, { recursive: true, force: true });
+    },
+  };
+}
+
+/** A porta em que o Agente do segundo caixa entrega a tela. */
+const PORTA_DO_CAIXA = 3997;
+
+export const ENDERECO_DO_SEGUNDO_CAIXA = `http://localhost:${String(PORTA_DO_CAIXA)}`;
+
+export interface SegundoCaixa extends LojaComAgente {
+  /** Roda o programa que o instalador do caixa roda, com o código da retaguarda. */
+  readonly ligarComCodigo: (codigo: string) => string;
+}
+
+/** O computador que não é o servidor (ADR-0036). */
+export function montarSegundoCaixa(): SegundoCaixa {
+  const pasta = mkdtempSync(join(tmpdir(), "erp-caixa-"));
 
   return {
-    servidor: new Processo(
-      "server",
-      {
-        NODE_ENV: "test",
-        PORTA: String(PORTA),
-        ENDERECO: "127.0.0.1",
-        DATABASE_URL: URL_BANCO,
-        SEGREDO_TOKEN: "segredo-do-teste-no-navegador-com-mais-de-32",
-        SEGREDO_AGENTE: SEGREDO,
-        CREDENCIAL_AGENTE: CREDENCIAL,
-        PASTA_PDV: fileURLToPath(new URL("../../pdv/dist", import.meta.url)),
-        PASTA_RETAGUARDA: "",
-        LIMITE_LOGIN_MINUTO: "100",
-      },
-      () => fetch(`${ENDERECO_DA_LOJA}/saude`),
-    ),
-    agente: new Processo("agente", { ERP_AGENTE_CONFIG: config }, perguntar),
-    estadoDoAgente: async () =>
-      (await (await perguntar()).json()) as Record<string, unknown>,
+    servidor: montarServidor(),
+    agente: montarAgente(join(pasta, "config.json")),
+    estadoDoAgente,
+    ligarComCodigo: (codigo) =>
+      execFileSync(
+        process.execPath,
+        [
+          fileURLToPath(new URL("../../agente/dist/ligar.js", import.meta.url)),
+          ...["--servidor", ENDERECO_DA_LOJA],
+          ...["--codigo", codigo],
+          ...["--pasta", pasta],
+          ...["--porta", String(PORTA_DO_CAIXA)],
+        ],
+        { encoding: "utf8" },
+      ),
     apagarPasta: () => {
       rmSync(pasta, { recursive: true, force: true });
     },

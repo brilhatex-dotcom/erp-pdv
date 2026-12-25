@@ -30,7 +30,10 @@ export type Estrategia =
  */
 // O treino entra por inteiro: a API dele mora sob `/treino` (ADR-0026), e uma
 // resposta de treino guardada seria servida à loja sem servidor.
-const NUNCA_CACHEIA = ["/api/", "/saude", "/treino/"];
+// `/agente/` é o que o programa do caixa responde sobre o próprio computador:
+// guardado, o caixa religado com outro nome seguiria com o antigo. `/caixa` é o
+// download do instalador dos outros caixas, dezenas de megabytes que não são tela.
+const NUNCA_CACHEIA = ["/api/", "/saude", "/treino/", "/agente/", "/caixa"];
 
 export function estrategiaPara(pedido: {
   readonly metodo: string;

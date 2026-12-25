@@ -16,6 +16,7 @@ import { rotasDeConfiguracao } from "./rotas/configuracao.js";
 import { rotasDeCopias } from "./rotas/copias.js";
 import { rotasDeEmpresa } from "./rotas/empresa.js";
 import { rotasDeFinanceiro } from "./rotas/financeiro.js";
+import { rotasDeEstacoes } from "./rotas/estacoes.js";
 import { rotasDeEstoque } from "./rotas/estoque.js";
 import { rotasDeImagens } from "./rotas/imagens.js";
 import { rotasDoPdv } from "./rotas/pdv.js";
@@ -98,6 +99,7 @@ export async function montarServidor(
   rotasDeSaude(servidor, container);
   rotasDeCopias(servidor, container);
   rotasDeSincronizacao(servidor, container);
+  rotasDeEstacoes(servidor, container);
   rotasDaLoja(servidor, container);
 
   if (treinamento !== undefined) {

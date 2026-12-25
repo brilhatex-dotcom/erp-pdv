@@ -41,3 +41,18 @@ export const ENDERECO_AGENTE = `http://127.0.0.1:${String(PORTA_AGENTE)}`;
  * para o caso de um programa local qualquer resolver falar com o Agente.
  */
 export const CABECALHO_SEGREDO = "x-erp-agente";
+
+/**
+ * Onde a tela pergunta em que caixa está (ADR-0036).
+ *
+ * Responde só no computador de um caixa ligado ao servidor, na mesma origem da
+ * tela e sem segredo: o identificador é necessário antes do login, e não abre
+ * porta nenhuma. No servidor da loja o caminho dá 404.
+ */
+export const CAMINHO_DA_ESTACAO = "/agente/estacao";
+
+export interface EstacaoLigada {
+  readonly id: string;
+  /** Como a retaguarda a chama: "Caixa 2". */
+  readonly nome: string;
+}

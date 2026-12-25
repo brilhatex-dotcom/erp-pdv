@@ -271,6 +271,12 @@ jobs:
             "instalador/node_modules/@erp/agente-contrato/dist/index.js"
           )
 
+          # O que o instalador do caixa roda antes de instalar qualquer coisa. A
+          # versão anterior, compilada por aqui também, pode não ter nenhum dos dois.
+          if (Test-Path "apps/instalador/windows/erp-pdv-caixa.nsi") {
+            $exigidos += "agente/ligar.js", "agente/ligacao.js", "agente/configuracao.js"
+          }
+
           $faltando = $exigidos | Where-Object { -not (Test-Path "$conteudo/$_") }
 
           if ($faltando) {
@@ -373,6 +379,18 @@ jobs:
           if (-not (Test-Path $makensis)) { throw "makensis não encontrado em $makensis" }
 
           & $makensis /VERSION
+
+          # O do caixa primeiro: ele vai **dentro** do principal, e é o servidor da
+          # loja que o entrega aos outros computadores (ADR-0036).
+          $caixa = "apps/instalador/windows/erp-pdv-caixa.nsi"
+          if (Test-Path $caixa) {
+            New-Item -ItemType Directory -Force -Path "dist-instalador/conteudo/caixa" | Out-Null
+            & $makensis /WX /DVERSAO=$versao $caixa
+            if ($LASTEXITCODE -ne 0) { throw "makensis falhou no caixa com código $LASTEXITCODE" }
+            $mb = [math]::Round((Get-Item "dist-instalador/conteudo/caixa/instalador-do-caixa.exe").Length / 1MB, 1)
+            Write-Host "Instalador do caixa: $mb MB"
+          }
+
           & $makensis /DVERSAO=$versao apps/instalador/windows/erp-pdv.nsi
           if ($LASTEXITCODE -ne 0) { throw "makensis falhou com código $LASTEXITCODE" }
 

@@ -3,6 +3,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { Container } from "../composicao/container.js";
+import { segredosDeEstacao } from "../composicao/segredosDeEstacao.js";
 import { responderErro } from "./erros.js";
 
 const ESQUEMA = "Agente ";
@@ -23,8 +24,11 @@ const ESQUEMA = "Agente ";
  * navegador para lançar venda em nome de outra pessoa. Esta credencial nunca
  * sai do servidor nem do disco da estação.
  *
- * Sem credencial configurada — instalação antiga —, a porta fica fechada para
- * todos, em vez de aberta para qualquer um.
+ * ### Duas origens para a mesma porta
+ *
+ * O Agente do computador do servidor usa a credencial da instalação; o de cada
+ * outro caixa, a chave que recebeu ao ser ligado, e que a retaguarda pode matar
+ * (ADR-0036). Sem nenhuma das duas a porta fica fechada.
  */
 export function exigirAgente(container: Container) {
   const esperada = container.ambiente.CREDENCIAL_AGENTE;
@@ -38,7 +42,13 @@ export function exigirAgente(container: Container) {
       ? cabecalho.slice(ESQUEMA.length)
       : undefined;
 
-    if (esperada !== "" && recebida !== undefined && iguais(esperada, recebida)) return;
+    if (recebida !== undefined) {
+      if (esperada !== "" && iguais(esperada, recebida)) return;
+
+      const { leitura, relogio } = container;
+      const resumo = segredosDeEstacao.resumo(recebida);
+      if (await leitura.estacoes.reconhecer(resumo, relogio.agora())) return;
+    }
 
     requisicao.log.warn(
       { configurada: esperada !== "", apresentada: recebida !== undefined },

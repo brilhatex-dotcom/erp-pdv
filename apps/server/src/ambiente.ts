@@ -64,6 +64,12 @@ const esquema = z.object({
       "CREDENCIAL_AGENTE precisa de pelo menos 32 caracteres",
     ),
 
+  /**
+   * O instalador dos outros caixas, que o próprio servidor entrega (ADR-0036).
+   * Vazio, a retaguarda não oferece o download.
+   */
+  INSTALADOR_DO_CAIXA: z.string().default(""),
+
   /** Minutos de validade do token de acesso (ARQUITETURA.md §8.2). */
   MINUTOS_TOKEN_ACESSO: z.coerce.number().int().min(1).max(60).default(15),
 

@@ -35,7 +35,10 @@ export type AcaoAuditada =
   | "BACKUP_EXECUTADO"
   | "BACKUP_RESTAURADO"
   | "SENHA_REDEFINIDA_NO_SERVIDOR"
-  | "CREDENCIAL_REPOSTA";
+  | "CREDENCIAL_REPOSTA"
+  | "CODIGO_DE_CAIXA_GERADO"
+  | "COMPUTADOR_LIGADO"
+  | "COMPUTADOR_DESLIGADO";
 
 export const ACOES_AUDITADAS: readonly AcaoAuditada[] = [
   "VENDA_CANCELADA",
@@ -60,6 +63,9 @@ export const ACOES_AUDITADAS: readonly AcaoAuditada[] = [
   "BACKUP_RESTAURADO",
   "SENHA_REDEFINIDA_NO_SERVIDOR",
   "CREDENCIAL_REPOSTA",
+  "CODIGO_DE_CAIXA_GERADO",
+  "COMPUTADOR_LIGADO",
+  "COMPUTADOR_DESLIGADO",
 ];
 
 export function ehAcaoAuditada(valor: string): valor is AcaoAuditada {

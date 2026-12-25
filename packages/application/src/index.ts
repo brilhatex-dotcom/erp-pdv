@@ -215,6 +215,7 @@ export {
 // ── Acesso ──────────────────────────────────────────────────────────────
 export type { Hasher } from "./portas/infraestrutura/Hasher.js";
 export type {
+  EstacaoRepository,
   PapelRepository,
   SessaoAcessoRepository,
   UsuarioRepository,
@@ -238,6 +239,13 @@ export {
   RenovarSessao,
   type SaidaRenovarSessao,
 } from "./casos-de-uso/acesso/RenovarSessao.js";
+
+// ── Computadores de caixa (ADR-0036) ────────────────────────────────────
+export {
+  type CodigoOferecido,
+  LigarEstacao,
+  type SegredosDeEstacao,
+} from "./casos-de-uso/estacoes/LigarEstacao.js";
 
 // ── Catálogo ────────────────────────────────────────────────────────────
 export {

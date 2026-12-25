@@ -48,10 +48,13 @@ export interface PoliticaAcesso {
 
 const HOSTS_LOCAIS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
-export function avaliarAcesso(politica: PoliticaAcesso, pedido: Requisicao): Veredito {
-  const anfitriao = (pedido.host ?? "").split(":")[0] ?? "";
+/** O pedido foi endereçado a esta máquina pelo nome que ela dá a si mesma. */
+export function ehHostLocal(host: string | undefined): boolean {
+  return HOSTS_LOCAIS.has((host ?? "").replace(/:\d+$/, ""));
+}
 
-  if (!HOSTS_LOCAIS.has(anfitriao)) {
+export function avaliarAcesso(politica: PoliticaAcesso, pedido: Requisicao): Veredito {
+  if (!ehHostLocal(pedido.host)) {
     return { tipo: "NEGADO", motivo: "Host não é a própria máquina." };
   }
 

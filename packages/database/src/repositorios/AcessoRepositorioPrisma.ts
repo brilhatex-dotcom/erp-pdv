@@ -1,11 +1,24 @@
 import type {
+  EstacaoRepository,
   PapelRepository,
   SessaoAcessoRepository,
   UsuarioRepository,
 } from "@erp/application";
-import type { Identificador, Matricula, Papel, SessaoAcesso, Usuario } from "@erp/domain";
+import {
+  EstacaoDeCaixa,
+  type Identificador,
+  type Matricula,
+  type Papel,
+  type SessaoAcesso,
+  type Usuario,
+} from "@erp/domain";
 
-import type { Prisma, PrismaClient } from "../gerado/index.js";
+import type {
+  EstacaoDeCaixa as LinhaDeEstacao,
+  Prisma,
+  PrismaClient,
+} from "../gerado/index.js";
+import { paraId } from "../mapeadores/comuns.js";
 import {
   estacoesParaLinhas,
   papelParaDominio,
@@ -189,4 +202,97 @@ export class SessaoAcessoRepositorioPrisma implements SessaoAcessoRepository {
       data: { revogadaEm: agora },
     });
   }
+}
+
+/** Anotar cada pedido regravaria a linha a cada dois segundos, por caixa. */
+const INTERVALO_ENTRE_SINAIS_MS = 60_000;
+
+export class EstacaoRepositorioPrisma implements EstacaoRepository {
+  constructor(private readonly prisma: ClientePrisma) {}
+
+  async todas(): Promise<readonly EstacaoDeCaixa[]> {
+    const linhas = await this.prisma.estacaoDeCaixa.findMany({
+      orderBy: [{ criadaEm: "asc" }, { id: "asc" }],
+    });
+
+    return linhas.map(estacaoParaDominio);
+  }
+
+  async porId(id: Identificador): Promise<EstacaoDeCaixa | undefined> {
+    const linha = await this.prisma.estacaoDeCaixa.findUnique({
+      where: { id: id.valor },
+    });
+
+    return linha === null ? undefined : estacaoParaDominio(linha);
+  }
+
+  async porCodigo(resumo: string): Promise<EstacaoDeCaixa | undefined> {
+    // Quem chega depois espera aqui; quando passa, o código já foi gasto e a
+    // linha não casa mais.
+    await this.prisma.$queryRaw`
+      SELECT 1 FROM "estacoes_caixa" WHERE "codigo_resumo" = ${resumo} FOR UPDATE
+    `;
+    const linha = await this.prisma.estacaoDeCaixa.findUnique({
+      where: { codigoResumo: resumo },
+    });
+
+    return linha === null ? undefined : estacaoParaDominio(linha);
+  }
+
+  async salvar(estacao: EstacaoDeCaixa): Promise<void> {
+    // `vistaEm` fica de fora: quem a grava é o `reconhecer`, a qualquer momento,
+    // e regravar o valor lido antes apagaria um sinal mais novo.
+    const linha = {
+      nome: estacao.nome,
+      codigoResumo: estacao.codigo?.resumo ?? null,
+      codigoExpiraEm: estacao.codigo?.expiraEm ?? null,
+      credencial: estacao.credencial ?? null,
+      criadaEm: estacao.criadaEm,
+      ligadaEm: estacao.ligadaEm ?? null,
+      desligadaEm: estacao.desligadaEm ?? null,
+    };
+
+    await this.prisma.estacaoDeCaixa.upsert({
+      where: { id: estacao.id.valor },
+      create: { id: estacao.id.valor, ...linha },
+      update: linha,
+    });
+  }
+
+  async reconhecer(credencial: string, agora: Date): Promise<boolean> {
+    const linha = await this.prisma.estacaoDeCaixa.findUnique({
+      where: { credencial },
+      select: { id: true, vistaEm: true },
+    });
+    if (linha === null) return false;
+
+    if (
+      linha.vistaEm === null ||
+      agora.getTime() - linha.vistaEm.getTime() >= INTERVALO_ENTRE_SINAIS_MS
+    ) {
+      // `updateMany` não reclama se a estação foi desligada nesse meio-tempo.
+      await this.prisma.estacaoDeCaixa.updateMany({
+        where: { id: linha.id },
+        data: { vistaEm: agora },
+      });
+    }
+
+    return true;
+  }
+}
+
+function estacaoParaDominio(linha: LinhaDeEstacao): EstacaoDeCaixa {
+  return EstacaoDeCaixa.reconstituir({
+    id: paraId(linha.id),
+    nome: linha.nome,
+    criadaEm: linha.criadaEm,
+    codigo:
+      linha.codigoResumo === null || linha.codigoExpiraEm === null
+        ? undefined
+        : { resumo: linha.codigoResumo, expiraEm: linha.codigoExpiraEm },
+    credencial: linha.credencial ?? undefined,
+    ligadaEm: linha.ligadaEm ?? undefined,
+    desligadaEm: linha.desligadaEm ?? undefined,
+    vistaEm: linha.vistaEm ?? undefined,
+  });
 }

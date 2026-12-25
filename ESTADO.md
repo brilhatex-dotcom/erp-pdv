@@ -3,7 +3,7 @@
 > **Leia este arquivo primeiro.** Ele existe para que qualquer sessão nova de
 > desenvolvimento continue de onde a anterior parou, sem reimplementar o que já existe.
 >
-> Última atualização: **22/12/2026** · Ramo de referência: **`main`**
+> Última atualização: **25/12/2026** · Ramo de referência: **`main`**
 >
 > ⚠️ **Há trabalho vivo fora de `main`.** Confira a §0.1 antes de começar qualquer coisa
 > que toque o PDV, a impressão ou a contingência offline.
@@ -42,7 +42,7 @@ git branch -r                       # o que existe
 git log --oneline origin/main..origin/<branch>   # o que ela tem a mais
 ```
 
-Nada em 22/12/2026: a V1 do balcão (PR 16) e os Relatórios (PR 15) já entraram.
+Em 25/12/2026, o segundo caixa (ADR-0036) está em `claude/busy-knuth-nhll3x`, à espera do PR.
 
 > `claude/jolly-planck-c0ues8` (a V1 do balcão) entrou na `main` em 22/12/2026, pelo
 > PR 16, depois de **dois meses parada**. Nesse intervalo outra sessão partiu da
@@ -173,8 +173,8 @@ duplicada a cada reinstalação; e as portas nunca eram conferidas, apesar de
 | Montagem do conteúdo no runner Windows | ✅ **Executada** |
 | Servidor subindo pela carga do instalador | ✅ **Executado** — PDV, `sw.js`, manifesto e retaguarda respondendo 200, lendo o `.env` gerado, contra Postgres real |
 | Script NSIS | ✅ **Compila** — run 30746227226 |
-| Executável gerado | ✅ `erp-pdv-0.4.6-teste-instalador.exe`, **78,2 MB** — run 51780644274, de `92d4d0a`, com a senha do banco junto dos dados (ADR-0035). Só recebeu o nome `instalador-windows` depois de passar nas duas provas abaixo |
-| Provas no Windows do runner | ✅ **Instalação**: do zero, três serviços, pastas fechadas, senha redefinida, cópia, reinstalação da mesma versão; **desinstala e instala de novo** com tudo no lugar, para sem a senha do banco e recupera pela cópia. ✅ **Atualização**: vende no `0.4.2-teste`, instala a nova por cima, confere a venda, a senha e a troca de PIN, faz cópia, vende e **restaura**; recusa atualizar quando a cópia de antes não sai; e **volta** ao `0.4.2-teste` com a venda no lugar — `apps/instalador/provas/` |
+| Executável gerado | ✅ `erp-pdv-0.5.2-teste-instalador.exe`, **100,7 MB** — run 51827261933, de `325ae1e`, com o segundo caixa (ADR-0036); 22,3 MB são o instalador dele, que vai dentro. Só recebeu o nome `instalador-windows` depois de passar nas três provas abaixo |
+| Provas no Windows do runner | ✅ **Instalação**: do zero, três serviços, pastas fechadas, senha redefinida, cópia, reinstalação da mesma versão; **desinstala e instala de novo** com tudo no lugar, para sem a senha do banco e recupera pela cópia. ✅ **Atualização**: vende no `0.4.2-teste`, instala a nova por cima, confere a venda, a senha e a troca de PIN, faz cópia, vende e **restaura**; recusa atualizar quando a cópia de antes não sai; e **volta** ao `0.4.2-teste` com a venda no lugar — `apps/instalador/provas/`. ✅ **Segundo caixa**: baixa o instalador do servidor, liga com o código, vende com o serviço do servidor parado, atualiza por cima sem código, entrega, fecha com a gaveta batendo e desinstala; cada instalador se recusa a rodar no computador do outro |
 | Sequência completa ensaiada no Linux | ✅ `preparar` → `conferir` → `initdb` → `criar-banco` → `migrar` → `verificar`, com Postgres real, 27 tabelas, primeiro acesso e reinstalação por cima preservando os segredos |
 | Instalação numa máquina Windows | ✅ **Feita em 02/08/2026** (sete correções vindas dessas instalações, ver abaixo): falhou no `initdb`, depois no serviço, e a primeira instalação que chegou ao fim (`a28420a`) subiu o serviço e abriu o PDV. Reinstalação por cima também testada. O último build verde foi o run #10 (`fb755e0`). A V1 (`0.4.0-teste`) foi instalada em 23/12/2026: servidor no ar, caixa e modo treinamento abrindo. ⚠️ **Ainda não exercitados no Windows**: venda na loja, cópias de segurança e a queda do servidor |
 
@@ -185,7 +185,7 @@ manualmente ou em tag `v*`**, para não gastar minuto de runner Windows a cada
 commit.
 
 > 🔴 **Não use nenhum `.exe` de agosto.** Nenhum tem a V1, e o do run 30746227226 abre
-> a retaguarda **em branco**. Use o `0.4.6-teste`.
+> a retaguarda **em branco**. Use o `0.5.2-teste`.
 
 **O que as instalações reais de 02/08/2026 acharam** (cada item virou um commit,
 todos já na `main`):
@@ -205,8 +205,8 @@ origem** — o 2º computador, por `http://NOME:3000` — foi achado em 18/10/20
 
 **O próximo passo é:**
 
-1. ~~gerar o instalador~~ ✅ feito em 24/12/2026 (`0.4.6-teste`). Baixar o
-   artefato `instalador-windows` do run 51780644274 — **expira em 24/01/2027**; depois
+1. ~~gerar o instalador~~ ✅ feito em 25/12/2026 (`0.5.2-teste`). Baixar o
+   artefato `instalador-windows` do run 51827261933 — **expira em 24/01/2027**; depois
    disso, Actions → **Instalador Windows** → *Run workflow* em `main`;
 2. ~~instalar num Windows **de teste**~~ ✅ feito em 23/12/2026;
 3. seguir `docs/operacao/PRIMEIROS-PASSOS.md` e, depois, o roteiro de usabilidade.
@@ -245,6 +245,15 @@ o Node puro contra qualquer servidor no ar, e dá para ensaiá-lo no Linux.
   a cópia de antes de atualizar vale também para quem desinstalou primeiro. Quem
   desinstalou até a `0.4.5` recupera pela última cópia (`INSTALACAO.md`).
 
+**O que a construção do segundo caixa achou** (25/12/2026):
+
+- ✅ A tela só reabria sem servidor a partir da **segunda** visita: o service worker não
+  guardava o que a primeira tinha baixado antes dele.
+- ✅ Com o servidor já de volta, o fechamento do caixa ainda recebia "sem conexão" por até
+  dois segundos. Achado no teste com o navegador.
+- ✅ Um link para `localhost:3000//outro.site/` abriria a página de fora com a origem do
+  caixa. O `0.5.0-teste` tem essa falha: não o use.
+
 **O que observar**, em ordem de risco:
 
 1. ~~a migração roda nos **dois** bancos (loja e treino) pelo motor embarcado, e o
@@ -253,7 +262,8 @@ o Node puro contra qualquer servidor no ar, e dá para ensaiá-lo no Linux.
    ✅ 24/12/2026, no runner, e a **restauração** também;
 3. reinstalar por cima atualiza o `.env` (acrescenta `DATABASE_URL_TREINAMENTO`) e
    preserva os segredos e o banco;
-4. um **segundo computador** na rede entra, mantém a sessão e vende (ADR-0028);
+4. um **segundo caixa**, com duas máquinas de verdade: baixar em `/caixa`, ligar, desligar
+   o computador do servidor da tomada e vender (ADR-0036);
 5. a impressão do comprovante pelo navegador numa impressora térmica de verdade.
 
 O instalador `0.2.0-teste` **não tem o Início** nem as duas correções de 22/12/2026:
@@ -350,8 +360,9 @@ não para uma loja operar legalmente.** Quem vender o produto precisa saber diss
   mostra "Editor desconhecido"; o `docs/operacao/INSTALACAO.md` explica ao
   técnico o que fazer. Quando houver certificado, é um passo `signtool` no
   workflow — nada no produto muda.
-- **O modo "somente estação de caixa" não existe.** O instalador instala tudo.
-  A estação precisaria só do Agente Local (ADR-0023).
+- ~~O modo "somente estação de caixa" não existe~~ ✅ **Resolvido** (ADR-0036): o servidor
+  entrega em `/caixa` um instalador só do caixa, compilado antes do principal e posto
+  dentro dele.
 - ~~A troca obrigatória de senha não é cobrada~~ e ~~o reset feito em Usuários não vai
   para a auditoria~~ ✅ **Resolvidos** (ADR-0032): o servidor recusa tudo até a pessoa
   escolher a própria credencial, uma marca para o PIN e outra para a senha.
@@ -362,14 +373,17 @@ não para uma loja operar legalmente.** Quem vender o produto precisa saber diss
   para a versão anterior poder voltar.
 - **Ninguém troca a própria credencial fora do primeiro acesso.** Passa pelo
   administrador. Se for pedido, a tela tem de perguntar a atual (ADR-0032).
-- **O 2º computador não tem Agente.** O instalador põe servidor e Agente na mesma
-  máquina: cobre a queda do programa, não a da máquina. Depende do modo "somente
-  estação", acima. É o próximo passo da contingência.
+- ~~O 2º computador não tem Agente~~ ✅ **Resolvido** (ADR-0036). ⚠️ Falta testar com
+  **duas máquinas de verdade**: nome do servidor na rede, firewall e desligar o computador
+  dele. Um Windows só, fazendo os dois papéis, não prova isso.
+- **O caixa reiniciado durante a queda não entra**: o PIN exige o servidor. Decidido assim
+  (ADR-0036); se as lojas pedirem, é outro ADR.
+- **Nada avisa que um caixa está com o programa antigo.** A tela se atualiza pelo servidor,
+  o Agente não. Enquanto isso, o servidor aceita o contrato da versão anterior.
 - **A impressora se aponta à mão**, no `config.json` do Agente (`INSTALACAO.md`). Uma
   tela para isso evitaria o chamado.
-- **O 2º computador funciona online, sem tela guardada** (ADR-0028): HTTP puro não
-  é contexto seguro. HTTPS na rede da loja foi adiado por custo de suporte; a
-  casca de quiosque pode marcar a origem como confiável.
+- **Aberto pelo nome do servidor, o 2º computador funciona online, sem tela guardada**
+  (ADR-0028). O caixa ligado (ADR-0036) abre em `localhost` e não tem esse limite.
 - **O ícone do PWA é provisório.** Gerado por `apps/pdv/scripts/gerar-icones.mjs`,
   um cupom estilizado sem tipografia. Serve para a instalabilidade; a marca do
   produto substitui os três PNG sem tocar em código.
@@ -504,6 +518,8 @@ Resumo; a fonte é `CLAUDE.md` §5 e `docs/adr/`.
   detecta falta nenhuma.
 - Dinheiro em centavos `bigint` (ADR-0009). Quantidade em milésimos. Percentual em
   centésimos de por cento — 5% é `500`.
+- **O segundo caixa abre a tela em `localhost`**, entregue pelo Agente dele, com uma chave
+  só dele. O PIN não é guardado no caixa (ADR-0036).
 - **A rede da loja é HTTP puro** (ADR-0028): nada de API de navegador que só existe
   em HTTPS ou `localhost`, e `Secure` no cookie só quando a requisição veio por HTTPS.
 - **O treino mora noutro banco** (`erp_pdv_treino`), com as mesmas rotas sob

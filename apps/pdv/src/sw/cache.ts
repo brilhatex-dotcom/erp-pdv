@@ -110,3 +110,44 @@ export async function limparCachesAntigos(
 
   return antigos;
 }
+
+/**
+ * Guarda a tela inteira de uma vez, na instalação do service worker.
+ *
+ * Sem isto o cache só se enchia na **segunda** visita: a primeira carga acontece
+ * antes de existir quem a guarde. A loja que instalou o caixa de manhã e perdeu
+ * o servidor à tarde, sem nunca ter recarregado a página, via a tela de erro do
+ * navegador. O mesmo valia para o dia da atualização, em que o cache antigo é
+ * apagado.
+ *
+ * A lista sai do próprio HTML: um arquivo novo no build entra sozinho, sem
+ * ninguém lembrar de acrescentá-lo aqui.
+ *
+ * A rede que cai no meio faz isto **falhar**, de propósito: o navegador descarta
+ * a instalação e tenta de novo na próxima visita. Meia tela guardada abriria em
+ * branco.
+ */
+export async function guardarATela(
+  origem: string,
+  dependencias: Dependencias,
+): Promise<void> {
+  const raiz = new Request(new URL("/", origem));
+  const pagina = await dependencias.buscar(raiz);
+  const html = await pagina.clone().text();
+
+  await Promise.all(
+    arquivosDaPagina(html).map(async (caminho) => {
+      const pedido = new Request(new URL(caminho, origem));
+      await guardar(pedido, await dependencias.buscar(pedido), dependencias);
+    }),
+  );
+  // Por último: a raiz é o que faz a tela abrir, e só vale com o resto pronto.
+  await guardar(raiz, pagina, dependencias);
+}
+
+/** Os arquivos da própria origem que a página pede para abrir. */
+function arquivosDaPagina(html: string): readonly string[] {
+  const achados = html.matchAll(/(?:src|href)="(\/[^"/][^"]*)"/g);
+
+  return [...new Set([...achados].flatMap(([, caminho]) => caminho ?? []))];
+}

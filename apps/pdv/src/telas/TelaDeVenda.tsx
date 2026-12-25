@@ -44,6 +44,7 @@ import {
   type PedidoDePagamento,
 } from "../componentes/Pagamento.js";
 import { PainelTotais } from "../componentes/PainelTotais.js";
+import { nomeDaEstacao } from "../estacao.js";
 import { descreverPagamento, rotuloDaForma } from "../formas.js";
 import { novoIdentificador } from "../identificadores.js";
 import { ComprovanteImpresso } from "../impressao/ComprovanteImpresso.js";
@@ -1139,7 +1140,9 @@ export function TelaDeVenda(props: PropsTelaDeVenda): ReactNode {
               {contexto.loja?.nome ?? "Caixa"}
             </h1>
             <p className="text-sm text-tinta-suave">
-              {rotuloDaVenda(venda, origem)} · {operador.nome}
+              {[rotuloDaVenda(venda, origem), operador.nome, nomeDaEstacao()]
+                .filter((parte) => parte !== undefined)
+                .join(" · ")}
             </p>
           </div>
           <Botao

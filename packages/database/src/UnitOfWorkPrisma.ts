@@ -11,6 +11,7 @@ import { type DomainError, err, type Result } from "@erp/domain";
 import { BANCO_INDISPONIVEL, bancoIndisponivel } from "./bancoIndisponivel.js";
 import type { Prisma, PrismaClient } from "./gerado/index.js";
 import {
+  EstacaoRepositorioPrisma,
   PapelRepositorioPrisma,
   SessaoAcessoRepositorioPrisma,
   UsuarioRepositorioPrisma,
@@ -128,6 +129,7 @@ export function montarRepositorios(tx: Prisma.TransactionClient): Repositorios {
     usuarios: new UsuarioRepositorioPrisma(tx),
     papeis: new PapelRepositorioPrisma(tx),
     sessoes: new SessaoAcessoRepositorioPrisma(tx),
+    estacoes: new EstacaoRepositorioPrisma(tx),
     empresa: new EmpresaRepositorioPrisma(tx),
     titulos: new TituloRepositorioPrisma(tx),
     categorias: new CategoriaRepositorioPrisma(tx),

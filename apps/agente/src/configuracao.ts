@@ -70,6 +70,18 @@ export const esquemaConfiguracao = z.object({
    * o Agente ainda imprime, e as vendas esperam na fila.
    */
   credencial: z.string().default(""),
+  /**
+   * Só no computador de um caixa que não é o servidor (ADR-0036): o Agente
+   * também entrega a tela, em `localhost`. No servidor da loja fica ausente —
+   * lá quem a entrega é o próprio servidor.
+   */
+  tela: z
+    .object({
+      porta: z.number().int().min(1).max(65_535),
+      estacaoId: z.uuid(),
+      nome: z.string().min(1),
+    })
+    .optional(),
 });
 
 /**

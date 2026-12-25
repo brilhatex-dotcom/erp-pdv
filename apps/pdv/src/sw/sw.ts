@@ -3,6 +3,7 @@
 import {
   cachePrimeiro,
   type Dependencias,
+  guardarATela,
   limparCachesAntigos,
   redePrimeiro,
 } from "./cache.js";
@@ -48,7 +49,12 @@ const dependencias: Dependencias = {
 self.addEventListener("install", (evento) => {
   // `skipWaiting`: a estação do caixa costuma ficar dias com a mesma aba aberta.
   // Esperar todas fecharem para ativar a versão nova significa nunca ativar.
-  evento.waitUntil(self.skipWaiting());
+  evento.waitUntil(
+    (async () => {
+      await guardarATela(self.location.origin, dependencias);
+      await self.skipWaiting();
+    })(),
+  );
 });
 
 self.addEventListener("activate", (evento) => {

@@ -12,10 +12,10 @@ function Mostrar-Registros {
     ForEach-Object { Write-Host "── $($_.Name)"; Get-Content $_.FullName -Tail 40 }
 }
 
-function Executar-Instalador($exe) {
+function Executar-Instalador($exe, $opcoes = @()) {
   # Uma caixa de erro do NSIS espera um clique que não vem: o limite de
   # tempo é o que transforma isso em falha.
-  $processo = Start-Process $exe -ArgumentList "/S" -PassThru
+  $processo = Start-Process $exe -ArgumentList (@("/S") + $opcoes) -PassThru
   if (-not $processo.WaitForExit(300000)) {
     $processo.Kill()
     Mostrar-Registros

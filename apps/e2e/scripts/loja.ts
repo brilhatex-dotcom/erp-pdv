@@ -30,6 +30,12 @@ export const LOJA = {
       // O PIN que o administrador criou: o primeiro acesso obriga a trocar.
       pinProvisorio: true,
     },
+    {
+      matricula: "90",
+      pin: "640275",
+      nome: "Dona Lurdes",
+      papel: "ADMIN" satisfies CodigoPapelPadrao,
+    },
   ],
   produtos: [
     {

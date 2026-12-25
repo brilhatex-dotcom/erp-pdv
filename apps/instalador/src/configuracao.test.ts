@@ -141,6 +141,7 @@ describe("arquivo de configuração do servidor", () => {
     const env = conteudoDoEnv(dados());
 
     expect(env).toContain("PASTA_COPIAS=C:/ProgramData/ERP PDV/backup");
+    expect(env).toMatch(/^INSTALADOR_DO_CAIXA=.+\/caixa\/instalador-do-caixa\.exe$/m);
     expect(env).toContain(
       "PASTA_BINARIOS_POSTGRES=C:/Program Files/ERP PDV/postgres/bin",
     );

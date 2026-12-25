@@ -165,7 +165,7 @@ export async function limparBanco(container: Container): Promise<void> {
       "recebimentos_caixa", "movimentos_caixa", "sessoes_caixa",
       "saldos_estoque", "movimentos_estoque", "embalagens",
       "referencias_produto", "produtos",
-      "sessoes_acesso", "estacoes_permitidas", "usuarios",
+      "sessoes_acesso", "estacoes_permitidas", "estacoes_caixa", "usuarios",
       "permissoes_papel", "papeis",
       "categorias", "clientes", "fornecedores", "empresas",
       "registros_auditoria", "devolucao_itens", "devolucoes",

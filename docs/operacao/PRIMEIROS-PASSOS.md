@@ -7,6 +7,9 @@
 Tudo aqui é feito na **retaguarda**: `http://NOME-DO-SERVIDOR:3000/retaguarda/`
 (no próprio servidor, `http://localhost:3000/retaguarda/`).
 
+**Mais de um caixa?** Em **Computadores**, dê um nome ao segundo e siga o que a tela
+mostra. Ele continua vendendo mesmo com este computador desligado.
+
 ---
 
 ## 1. Criar o administrador

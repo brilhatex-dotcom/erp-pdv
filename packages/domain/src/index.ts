@@ -183,6 +183,13 @@ export { type DadosItemVenda, VendaItem } from "./vendas/VendaItem.js";
 
 // ── Caixa ───────────────────────────────────────────────────────────────
 export {
+  codigoDeLigacaoInvalido,
+  type DadosEstacaoDeCaixa,
+  EstacaoDeCaixa,
+  MINUTOS_DO_CODIGO_DE_LIGACAO,
+  type SituacaoDaEstacao,
+} from "./caixa/EstacaoDeCaixa.js";
+export {
   type DadosMovimentoCaixa,
   MovimentoCaixa,
   type TipoMovimentoCaixa,
