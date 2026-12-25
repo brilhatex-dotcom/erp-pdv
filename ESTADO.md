@@ -42,7 +42,7 @@ git branch -r                       # o que existe
 git log --oneline origin/main..origin/<branch>   # o que ela tem a mais
 ```
 
-Nada em 22/12/2026: a V1 do balcão (PR 16) e os Relatórios (PR 15) já entraram.
+Em 25/12/2026, o segundo caixa (ADR-0036) está em `claude/busy-knuth-nhll3x`, à espera do PR.
 
 > `claude/jolly-planck-c0ues8` (a V1 do balcão) entrou na `main` em 22/12/2026, pelo
 > PR 16, depois de **dois meses parada**. Nesse intervalo outra sessão partiu da
@@ -173,8 +173,8 @@ duplicada a cada reinstalação; e as portas nunca eram conferidas, apesar de
 | Montagem do conteúdo no runner Windows | ✅ **Executada** |
 | Servidor subindo pela carga do instalador | ✅ **Executado** — PDV, `sw.js`, manifesto e retaguarda respondendo 200, lendo o `.env` gerado, contra Postgres real |
 | Script NSIS | ✅ **Compila** — run 30746227226 |
-| Executável gerado | ✅ `erp-pdv-0.4.6-teste-instalador.exe`, **78,2 MB** — run 51780644274, de `92d4d0a`, com a senha do banco junto dos dados (ADR-0035). Só recebeu o nome `instalador-windows` depois de passar nas duas provas abaixo |
-| Provas no Windows do runner | ✅ **Instalação**: do zero, três serviços, pastas fechadas, senha redefinida, cópia, reinstalação da mesma versão; **desinstala e instala de novo** com tudo no lugar, para sem a senha do banco e recupera pela cópia. ✅ **Atualização**: vende no `0.4.2-teste`, instala a nova por cima, confere a venda, a senha e a troca de PIN, faz cópia, vende e **restaura**; recusa atualizar quando a cópia de antes não sai; e **volta** ao `0.4.2-teste` com a venda no lugar — `apps/instalador/provas/` |
+| Executável gerado | ⏳ **Em prova** — `erp-pdv-0.5.2-teste-instalador.exe`, **100,8 MB** — run 51827261933, de `325ae1e`, com o segundo caixa (ADR-0036); 22,3 MB são o instalador dele, que vai dentro. Só recebe o nome `instalador-windows` se passar nas três provas abaixo, que já passaram no `0.5.0-teste` |
+| Provas no Windows do runner | ✅ **Instalação**: do zero, três serviços, pastas fechadas, senha redefinida, cópia, reinstalação da mesma versão; **desinstala e instala de novo** com tudo no lugar, para sem a senha do banco e recupera pela cópia. ✅ **Atualização**: vende no `0.4.2-teste`, instala a nova por cima, confere a venda, a senha e a troca de PIN, faz cópia, vende e **restaura**; recusa atualizar quando a cópia de antes não sai; e **volta** ao `0.4.2-teste` com a venda no lugar — `apps/instalador/provas/`. ✅ **Segundo caixa**: baixa o instalador do servidor, liga com o código, vende com o serviço do servidor parado, atualiza por cima sem código, entrega, fecha com a gaveta batendo e desinstala; cada instalador se recusa a rodar no computador do outro |
 | Sequência completa ensaiada no Linux | ✅ `preparar` → `conferir` → `initdb` → `criar-banco` → `migrar` → `verificar`, com Postgres real, 27 tabelas, primeiro acesso e reinstalação por cima preservando os segredos |
 | Instalação numa máquina Windows | ✅ **Feita em 02/08/2026** (sete correções vindas dessas instalações, ver abaixo): falhou no `initdb`, depois no serviço, e a primeira instalação que chegou ao fim (`a28420a`) subiu o serviço e abriu o PDV. Reinstalação por cima também testada. O último build verde foi o run #10 (`fb755e0`). A V1 (`0.4.0-teste`) foi instalada em 23/12/2026: servidor no ar, caixa e modo treinamento abrindo. ⚠️ **Ainda não exercitados no Windows**: venda na loja, cópias de segurança e a queda do servidor |
 
@@ -185,7 +185,7 @@ manualmente ou em tag `v*`**, para não gastar minuto de runner Windows a cada
 commit.
 
 > 🔴 **Não use nenhum `.exe` de agosto.** Nenhum tem a V1, e o do run 30746227226 abre
-> a retaguarda **em branco**. Use o `0.4.6-teste`.
+> a retaguarda **em branco**. Use o `0.5.2-teste`.
 
 **O que as instalações reais de 02/08/2026 acharam** (cada item virou um commit,
 todos já na `main`):
@@ -205,8 +205,8 @@ origem** — o 2º computador, por `http://NOME:3000` — foi achado em 18/10/20
 
 **O próximo passo é:**
 
-1. ~~gerar o instalador~~ ✅ feito em 24/12/2026 (`0.4.6-teste`). Baixar o
-   artefato `instalador-windows` do run 51780644274 — **expira em 24/01/2027**; depois
+1. ~~gerar o instalador~~ ⏳ em prova desde 25/12/2026 (`0.5.2-teste`). Baixar o
+   artefato `instalador-windows` do run 51827261933 — **expira em 24/01/2027**; depois
    disso, Actions → **Instalador Windows** → *Run workflow* em `main`;
 2. ~~instalar num Windows **de teste**~~ ✅ feito em 23/12/2026;
 3. seguir `docs/operacao/PRIMEIROS-PASSOS.md` e, depois, o roteiro de usabilidade.
@@ -245,6 +245,15 @@ o Node puro contra qualquer servidor no ar, e dá para ensaiá-lo no Linux.
   a cópia de antes de atualizar vale também para quem desinstalou primeiro. Quem
   desinstalou até a `0.4.5` recupera pela última cópia (`INSTALACAO.md`).
 
+**O que a construção do segundo caixa achou** (25/12/2026):
+
+- ✅ A tela só reabria sem servidor a partir da **segunda** visita: o service worker não
+  guardava o que a primeira tinha baixado antes dele.
+- ✅ Com o servidor já de volta, o fechamento do caixa ainda recebia "sem conexão" por até
+  dois segundos. Achado no teste com o navegador.
+- ✅ Um link para `localhost:3000//outro.site/` abriria a página de fora com a origem do
+  caixa. O `0.5.0-teste` tem essa falha: não o use.
+
 **O que observar**, em ordem de risco:
 
 1. ~~a migração roda nos **dois** bancos (loja e treino) pelo motor embarcado, e o
@@ -253,7 +262,8 @@ o Node puro contra qualquer servidor no ar, e dá para ensaiá-lo no Linux.
    ✅ 24/12/2026, no runner, e a **restauração** também;
 3. reinstalar por cima atualiza o `.env` (acrescenta `DATABASE_URL_TREINAMENTO`) e
    preserva os segredos e o banco;
-4. um **segundo computador** na rede entra, mantém a sessão e vende (ADR-0028);
+4. um **segundo caixa**, com duas máquinas de verdade: baixar em `/caixa`, ligar, desligar
+   o computador do servidor da tomada e vender (ADR-0036);
 5. a impressão do comprovante pelo navegador numa impressora térmica de verdade.
 
 O instalador `0.2.0-teste` **não tem o Início** nem as duas correções de 22/12/2026:
