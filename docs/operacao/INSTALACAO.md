@@ -278,14 +278,28 @@ permissão consegue trocar a senha do dono (ADR-0031).
 
 ### Preciso reinstalar
 
-Desinstale pelo Painel de Controle. **Nada em `C:\ProgramData\ERP PDV` é
-apagado** — o desinstalador mantém banco, log e backups de propósito, porque ali
-estão todas as vendas da loja. Reinstalar por cima reaproveita o banco e
-preserva os segredos.
+Execute o instalador **por cima**, sem desinstalar: ele reaproveita o banco e os segredos.
 
-⚠️ **Não desinstale para atualizar ou consertar**: rode o instalador por cima. A
-desinstalação apaga a senha do banco, e a instalação seguinte não abre os dados que
-ficaram. Se já aconteceu, não apague nada e chame o suporte.
+Desinstalar pelo Painel de Controle também não perde nada. **Nada em
+`C:\ProgramData\ERP PDV` é apagado**: banco, senha dele, log e cópias ficam, e a
+instalação seguinte abre tudo (ADR-0035).
+
+#### "A senha que os abre não foi encontrada"
+
+Acontece com quem **desinstalou uma versão até a `0.4.5`**, que levava a senha embora. O
+banco daquela pasta não abre mais, mas as cópias de segurança abrem:
+
+1. **Não apague nada.** Renomeie `C:\ProgramData\ERP PDV` para `ERP PDV antigo`.
+2. Execute o instalador da **mesma versão** que estava em uso e crie um administrador
+   provisório.
+3. De `ERP PDV antigo\backup`, copie os **dois** arquivos da cópia mais nova (`.dump` e
+   `.json`) para `ERP PDV\backup`.
+4. Em **Cópias de segurança**, restaure essa cópia. Voltam as vendas, os usuários e as
+   senhas de antes.
+
+O que foi vendido depois da última cópia não volta: ela sai de hora em hora e no
+fechamento do caixa. As vendas feitas sem o servidor ficam em `ERP PDV antigo\agente`:
+chame o suporte antes de descartar a pasta.
 
 **Ao atualizar, o instalador faz uma cópia de segurança antes** e a confere. Se ela não
 sair, aparece "A atualização NÃO foi feita": a loja continua na versão em que estava, e o
@@ -296,7 +310,7 @@ desfazer uma atualização, veja "Voltar para a versão anterior" em `BACKUP.md`
 PIN ou a senha que o administrador criou terá de escolher outro na próxima entrada
 (ADR-0032).
 
-As pastas `backup`, `dados` e `agente` só abrem para administradores do Windows, porque
+As pastas `backup`, `dados`, `agente` e `segredos` só abrem para administradores do Windows, porque
 têm a loja inteira dentro (ADR-0033). A `log` abre para todos.
 
 Para começar do zero — e **perder tudo** —, apague `C:\ProgramData\ERP PDV` à

@@ -26,6 +26,7 @@
 | **1.8** | 23/12/2026 | **ADR-0031**: o administrador que esquece a senha a redefine no computador do servidor, com a permissão do Windows, e o `servidor\.env` passa a ser lido só por SYSTEM e Administradores. Impacta §8.3. |
 | **1.9** | 23/12/2026 | **ADR-0032**: a credencial que outra pessoa definiu só serve para escolher a própria, e quem cobra é o servidor; a reposição feita em Usuários entra na auditoria. **ADR-0033**: as cópias de segurança e os arquivos do banco são lidos só por SYSTEM e Administradores. Impacta §8.3 e §10.7. |
 | **1.10** | 24/12/2026 | **ADR-0034**: antes de aplicar migração, o instalador copia e confere o banco, e desiste sem alterar nada se a cópia falhar; o suporte tem um programa para voltar à versão anterior |
+| **1.11** | 25/12/2026 | **ADR-0035**: a senha do banco fica também na pasta de dados, e desinstalar deixa de custar o acesso às vendas |
 
 ---
 

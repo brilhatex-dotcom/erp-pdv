@@ -103,6 +103,27 @@ export function lerSegredosDoEnv(
   };
 }
 
+/**
+ * De onde vêm os segredos desta instalação.
+ *
+ * A cópia que fica **junto do banco** vale mais que o `.env` do programa: é ela que
+ * acompanha a pasta de dados, e desinstalar leva o `.env` embora (ADR-0035).
+ *
+ * `undefined` quando o banco existe e ninguém sabe a senha dele. Gerar outra não o
+ * abriria: só esconderia o problema atrás de um erro de conexão.
+ */
+export function segredosParaInstalar(dados: {
+  readonly juntoDoBanco: string | undefined;
+  readonly doPrograma: string | undefined;
+  readonly bancoExiste: boolean;
+}): Segredos | undefined {
+  const guardados =
+    lerSegredosDoEnv(dados.juntoDoBanco ?? "") ??
+    lerSegredosDoEnv(dados.doPrograma ?? "");
+
+  return guardados ?? (dados.bancoExiste ? undefined : gerarSegredos());
+}
+
 export interface DadosDaInstalacao {
   /** Onde o sistema foi instalado. */
   readonly raiz: string;

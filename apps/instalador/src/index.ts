@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { hostname } from "node:os";
-import path, { join } from "node:path";
+import path, { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -23,8 +23,8 @@ import { caminhosDeDados, PASTA_DE_DADOS_PADRAO } from "./caminhos.js";
 import {
   configuracaoDoAgente,
   conteudoDoEnv,
-  gerarSegredos,
   lerSegredosDoEnv,
+  segredosParaInstalar,
   PORTA_POSTGRES_PADRAO,
   PORTA_SERVIDOR_PADRAO,
   type Segredos,
@@ -75,22 +75,13 @@ function caminhosDaInstalacao(): ReturnType<typeof caminhosDeDados> {
   return caminhosDeDados(argumento("dados", PASTA_DE_DADOS_PADRAO), path);
 }
 
-/**
- * Os segredos desta instalação.
- *
- * Preserva os de uma instalação anterior; só gera quando não há o que
- * preservar. Ver `lerSegredosDoEnv`.
- */
-function segredosDaInstalacao(raiz: string): Segredos {
-  const env = caminhoDoEnv(raiz);
+/** O código que o `erp-pdv.nsi` reconhece para explicar este caso ao técnico. */
+const SEM_A_SENHA_DO_BANCO = 3;
 
-  if (existsSync(env)) {
-    const anteriores = lerSegredosDoEnv(readFileSync(env, "utf8"));
+class SemASenhaDoBanco extends Error {}
 
-    if (anteriores !== undefined) return anteriores;
-  }
-
-  return gerarSegredos();
+function lerSeExiste(arquivo: string): string | undefined {
+  return existsSync(arquivo) ? readFileSync(arquivo, "utf8") : undefined;
 }
 
 function preparar(): void {
@@ -102,15 +93,26 @@ function preparar(): void {
 
   const caminhos = caminhosDaInstalacao();
 
+  // Antes de gravar qualquer coisa: se a senha se perdeu, nada aqui muda.
+  const segredos = segredosParaInstalar({
+    juntoDoBanco: lerSeExiste(caminhos.segredos),
+    doPrograma: lerSeExiste(caminhoDoEnv(raiz)),
+    bancoExiste: existsSync(join(caminhos.cluster, "PG_VERSION")),
+  });
+
+  if (segredos === undefined) {
+    throw new SemASenhaDoBanco(
+      "O banco da loja está nesta máquina, mas a senha que o abre não foi encontrada.",
+    );
+  }
+
   // O cluster **não** entra aqui: quem o cria é o `initdb`, e é preciso que o
   // token restrito dele seja o dono da pasta. Criá-la antes, com o instalador
   // elevado, é o que produz o "alterando permissões no diretório existente"
   // seguido de falha.
-  for (const pasta of [caminhos.log, caminhos.backup]) {
+  for (const pasta of [caminhos.log, caminhos.backup, dirname(caminhos.segredos)]) {
     mkdirSync(pasta, { recursive: true });
   }
-
-  const segredos = segredosDaInstalacao(raiz);
 
   const env = conteudoDoEnv({
     raiz,
@@ -120,6 +122,10 @@ function preparar(): void {
     segredos,
     estacao: hostname(),
   });
+
+  // Primeiro a que fica com o banco: se a luz acabar entre as duas, a outra ainda
+  // tem os mesmos segredos.
+  writeFileSync(caminhos.segredos, env, { mode: 0o600 });
 
   // No `servidor/`, e não na raiz: é de lá que o processo sobe, e é lá que ele
   // procura o `.env`.
@@ -391,5 +397,5 @@ try {
   }
 } catch (causa) {
   process.stderr.write(`${causa instanceof Error ? causa.message : String(causa)}\n`);
-  process.exitCode = 1;
+  process.exitCode = causa instanceof SemASenhaDoBanco ? SEM_A_SENHA_DO_BANCO : 1;
 }

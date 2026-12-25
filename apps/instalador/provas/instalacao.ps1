@@ -62,4 +62,37 @@ if ((Copias-De-Antes).Count -ne 0) {
   throw "A mesma versão não muda o banco, e mesmo assim exigiu uma cópia."
 }
 
-Write-Host "Instalou, redefiniu a senha, copiou o banco e reinstalou por cima."
+Write-Host "── Desinstalando e instalando de novo"
+Desinstalar
+Instalar $Instalador
+if ((Entrar $nova) -ne 200) { throw "Depois de desinstalar, os dados não abriram." }
+Conferir-Pastas-Fechadas
+
+# Sem a senha em lugar nenhum: tem de parar explicando, sem tocar nos dados.
+Write-Host "── Instalando sem a senha do banco"
+Desinstalar
+Remove-Item "$dados\segredos" -Recurse
+if ((Executar-Instalador $Instalador) -eq 0) { throw "Instalou sem a senha do banco." }
+if (Test-Path "$raiz\servidor\.env") { throw "Inventou uma senha para o banco." }
+
+# E a saída que o INSTALACAO.md dá ao suporte: a última cópia, numa instalação nova.
+Write-Host "── Recuperando pela cópia"
+Rename-Item $dados "ERP PDV antigo"
+Instalar $Instalador
+$provisoria = "senha provisoria da prova"
+Invoke-RestMethod "$api/instalacao/primeiro-administrador" -Method Post `
+  -ContentType "application/json" `
+  -Body (@{ matricula = "1"; nome = "Prova"; senha = $provisoria } | ConvertTo-Json) |
+  Out-Null
+$ultima = Get-ChildItem "$env:ProgramData\ERP PDV antigo\backup\*.dump" |
+  Sort-Object Name | Select-Object -Last 1
+Copy-Item "$($ultima.DirectoryName)\$($ultima.BaseName)*" "$dados\backup"
+$token = ((Pedir-Entrada $provisoria).Content | ConvertFrom-Json).token
+Invoke-RestMethod "$api/copias-de-seguranca/$($ultima.Name)/restauracao" -Method Post `
+  -MaximumRetryCount 20 -RetryIntervalSec 3 `
+  -Headers @{ Authorization = "Bearer $token" } `
+  -ContentType "application/json" -Body '{"confirmacao":"RESTAURAR"}' | Out-Null
+if ((Entrar $nova) -ne 200) { throw "A cópia não trouxe o administrador da loja." }
+Conferir-Pastas-Fechadas
+
+Write-Host "Instalou, redefiniu a senha, copiou, reinstalou, desinstalou e recuperou."

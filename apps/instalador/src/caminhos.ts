@@ -37,6 +37,8 @@ export interface CaminhosDaInstalacao {
   readonly backup: string;
   /** Configuração, fila de vendas e catálogo do Agente Local. */
   readonly agente: string;
+  /** Os segredos que abrem o banco: ficam com ele, e não só com o programa. */
+  readonly segredos: string;
   /** Senha que o `initdb` lê e o instalador apaga em seguida. */
   readonly senhaInicial: string;
 }
@@ -61,6 +63,7 @@ export function caminhosDeDados(
     log: caminho.join(base, "log"),
     backup: caminho.join(base, "backup"),
     agente: caminho.join(base, "agente"),
+    segredos: caminho.join(base, "segredos", "servidor.env"),
     senhaInicial: caminho.join(base, "senha-inicial.txt"),
   };
 }

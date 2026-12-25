@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
  * | `antes` | a antiga | cadastra, vende, fecha o caixa e faz uma cópia |
  * | `intacta` | a antiga: depois de uma atualização recusada, ou de voltar | confere que está como foi deixada, e vende |
  * | `depois` | a nova, instalada por cima | confere que nada mudou, vende e restaura |
+ * | `reinstalada` | a nova, depois de desinstalar a antiga | confere que nada mudou, e vende |
  *
  * Sem dependência nenhuma, para rodar com o Node puro numa máquina que não tem o
  * projeto montado.
@@ -359,10 +360,21 @@ async function depois(): Promise<void> {
   provar(true, "a loja continua vendendo depois de restaurar");
 }
 
+async function reinstalada(): Promise<void> {
+  const { venda } = await lerAnotacoes();
+
+  await doAdministrador();
+  provar(true, "a senha do administrador vale depois de desinstalar e instalar");
+  const operadora = await escolherPin();
+  await vendaIntacta(venda, operadora, "depois de desinstalar e instalar");
+  await diaDeCaixa(operadora);
+}
+
 const etapas: Readonly<Record<string, () => Promise<void>>> = {
   antes,
   intacta,
   depois,
+  reinstalada,
 };
 const etapa = etapas[process.argv[2] ?? ""];
 

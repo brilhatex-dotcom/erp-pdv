@@ -43,6 +43,29 @@ function Instalar($exe) {
   Conferir-Servicos
 }
 
+# Até a 0.4.5, o desinstalador mostra uma caixa no fim mesmo em silêncio: quando a
+# chave sai do registro, o que falta é só o clique.
+function Desinstalar {
+  $chaves = "Software", "Software\WOW6432Node" |
+    ForEach-Object { "HKLM:\$_\Microsoft\Windows\CurrentVersion\Uninstall\ERPPDV" }
+
+  # O serviço só some quando ninguém mais o segura, e o `Get-Service` segura.
+  [GC]::Collect()
+  [GC]::WaitForPendingFinalizers()
+
+  # Sem o `_?=`, ele se copia para outra pasta e volta na hora.
+  $processo = Start-Process "$raiz\desinstalar.exe" -ArgumentList "/S _?=$raiz" -PassThru
+  $limite = (Get-Date).AddMinutes(3)
+  while ($chaves | Where-Object { Test-Path $_ }) {
+    if ((Get-Date) -gt $limite) { throw "A desinstalação não terminou em 3 minutos." }
+    Start-Sleep 1
+  }
+  if (-not $processo.WaitForExit(5000)) { $processo.Kill() }
+
+  if (Test-Path "$raiz\servidor\.env") { throw "A desinstalação deixou o programa." }
+  if (-not (Test-Path "$dados\dados\PG_VERSION")) { throw "A desinstalação apagou o banco." }
+}
+
 function Copias-De-Antes { @(Get-ChildItem "$dados\backup\*-antes-de-atualizar.dump") }
 
 # Só SYSTEM e Administradores (ADR-0031 e ADR-0033).
@@ -59,6 +82,8 @@ function Conferir-Fechado($caminho) {
 function Conferir-Pastas-Fechadas {
   Conferir-Fechado "$raiz\servidor\.env"
   Conferir-Fechado "$dados\backup"
+  Conferir-Fechado "$dados\segredos"
+  Conferir-Fechado "$dados\segredos\servidor.env"
   Conferir-Fechado "$dados\agente"
   Conferir-Fechado "$dados\dados"
   # Os arquivos de dentro: a pasta fechada não garante o que já existia nela.

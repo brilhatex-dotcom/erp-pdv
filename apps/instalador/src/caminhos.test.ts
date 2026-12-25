@@ -33,6 +33,7 @@ describe("caminhos derivados", () => {
       log: "C:\\ProgramData\\ERP PDV\\log",
       backup: "C:\\ProgramData\\ERP PDV\\backup",
       agente: "C:\\ProgramData\\ERP PDV\\agente",
+      segredos: "C:\\ProgramData\\ERP PDV\\segredos\\servidor.env",
       senhaInicial: "C:\\ProgramData\\ERP PDV\\senha-inicial.txt",
     });
   });
