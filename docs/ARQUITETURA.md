@@ -27,6 +27,7 @@
 | **1.9** | 23/12/2026 | **ADR-0032**: a credencial que outra pessoa definiu só serve para escolher a própria, e quem cobra é o servidor; a reposição feita em Usuários entra na auditoria. **ADR-0033**: as cópias de segurança e os arquivos do banco são lidos só por SYSTEM e Administradores. Impacta §8.3 e §10.7. |
 | **1.10** | 24/12/2026 | **ADR-0034**: antes de aplicar migração, o instalador copia e confere o banco, e desiste sem alterar nada se a cópia falhar; o suporte tem um programa para voltar à versão anterior |
 | **1.11** | 25/12/2026 | **ADR-0035**: a senha do banco fica também na pasta de dados, e desinstalar deixa de custar o acesso às vendas |
+| **1.12** | 25/12/2026 | **ADR-0036**: o segundo caixa vende com o servidor desligado. O Agente dele entrega a tela em `localhost` e repassa o resto; o computador entra por um código da retaguarda e recebe uma chave só dele |
 
 ---
 
@@ -411,6 +412,7 @@ Transações **nunca** cruzam agregados. Comunicação entre agregados é via **
 | 9 | Dinheiro em centavos (`bigint`) | `float` / `Decimal` | Exatidão absoluta; sem dependência de driver |
 | 10 | Treino num segundo banco, mesmas rotas sob `/treino` (ADR-0026) | Marca "treino" nas linhas do banco da loja | Uma consulta que esquecesse o filtro misturaria treino com movimento real; outro banco isola por construção |
 | 11 | Rede da loja em HTTP puro; navegador sem APIs de contexto seguro (ADR-0028) | HTTPS com certificado em cada estação | Certificado por estação multiplica o suporte; o 2º computador funciona online sem ele |
+| 12 | Segundo caixa com a tela em `localhost`, entregue pelo Agente dele (ADR-0036) | Endereço marcado como confiável no Chrome de cada computador | O navegador só deixa a tela falar com o Agente e abrir sem rede a partir de `localhost`; ajuste à mão vira chamado por caixa |
 
 ---
 
@@ -1410,16 +1412,27 @@ servidor de verdade, e a venda de treino entraria no movimento da loja. Sem
 servidor, o treino para e diz por quê. Também não guarda a configuração do
 treino como a "última conhecida" do caixa, e não abre a gaveta.
 
-### 12.7 A estação que não é o servidor (ADR-0028)
+### 12.7 A estação que não é o servidor (ADR-0028 e ADR-0036)
 
 O servidor da loja fala HTTP puro. Só o computador dele abre o sistema por
-`localhost` — contexto seguro para o navegador. As demais estações abrem por
-`http://NOME-DO-SERVIDOR:3000`, e ali o navegador **não** registra service worker,
+`localhost` — contexto seguro para o navegador. Quem abre por
+`http://NOME-DO-SERVIDOR:3000` está em origem insegura, e ali o navegador **não** registra service worker,
 não oferece "instalar como aplicativo", não expõe `crypto.randomUUID` e descarta
 cookie `Secure`. Por isso: o código de navegador não usa essas APIs (lint), o
 cookie segue o protocolo, e a estação remota **funciona online** — sem tela
-guardada. A contingência dela depende do Agente Local instalado nela, e o
-instalador hoje só o instala no computador do servidor (ADR-0030).
+guardada.
+
+**O segundo caixa tem o próprio Agente**, que entrega a tela em `localhost`:
+
+```
+Chrome ──localhost:3000──▶ Agente do caixa ──rede──▶ Servidor da loja
+   └────127.0.0.1:9787───▶ (fila, catálogo, impressora)
+```
+
+Para o navegador é contexto seguro: a tela fica guardada e fala com o Agente. Com o
+servidor fora, os pedidos caem logo e o PDV passa para a fila, como no computador do
+servidor (§12.2). Cada caixa tem uma chave só dele, trocada por um código da retaguarda,
+e a retaguarda a mata sem mexer nos outros.
 ---
 
 ## 13. Estratégia de atualização

@@ -3,7 +3,7 @@
 > **Leia este arquivo primeiro.** Ele existe para que qualquer sessão nova de
 > desenvolvimento continue de onde a anterior parou, sem reimplementar o que já existe.
 >
-> Última atualização: **22/12/2026** · Ramo de referência: **`main`**
+> Última atualização: **25/12/2026** · Ramo de referência: **`main`**
 >
 > ⚠️ **Há trabalho vivo fora de `main`.** Confira a §0.1 antes de começar qualquer coisa
 > que toque o PDV, a impressão ou a contingência offline.
@@ -350,8 +350,9 @@ não para uma loja operar legalmente.** Quem vender o produto precisa saber diss
   mostra "Editor desconhecido"; o `docs/operacao/INSTALACAO.md` explica ao
   técnico o que fazer. Quando houver certificado, é um passo `signtool` no
   workflow — nada no produto muda.
-- **O modo "somente estação de caixa" não existe.** O instalador instala tudo.
-  A estação precisaria só do Agente Local (ADR-0023).
+- ~~O modo "somente estação de caixa" não existe~~ ✅ **Resolvido** (ADR-0036): o servidor
+  entrega em `/caixa` um instalador só do caixa, compilado antes do principal e posto
+  dentro dele.
 - ~~A troca obrigatória de senha não é cobrada~~ e ~~o reset feito em Usuários não vai
   para a auditoria~~ ✅ **Resolvidos** (ADR-0032): o servidor recusa tudo até a pessoa
   escolher a própria credencial, uma marca para o PIN e outra para a senha.
@@ -362,14 +363,17 @@ não para uma loja operar legalmente.** Quem vender o produto precisa saber diss
   para a versão anterior poder voltar.
 - **Ninguém troca a própria credencial fora do primeiro acesso.** Passa pelo
   administrador. Se for pedido, a tela tem de perguntar a atual (ADR-0032).
-- **O 2º computador não tem Agente.** O instalador põe servidor e Agente na mesma
-  máquina: cobre a queda do programa, não a da máquina. Depende do modo "somente
-  estação", acima. É o próximo passo da contingência.
+- ~~O 2º computador não tem Agente~~ ✅ **Resolvido** (ADR-0036). ⚠️ Falta testar com
+  **duas máquinas de verdade**: nome do servidor na rede, firewall e desligar o computador
+  dele. Um Windows só, fazendo os dois papéis, não prova isso.
+- **O caixa reiniciado durante a queda não entra**: o PIN exige o servidor. Decidido assim
+  (ADR-0036); se as lojas pedirem, é outro ADR.
+- **Nada avisa que um caixa está com o programa antigo.** A tela se atualiza pelo servidor,
+  o Agente não. Enquanto isso, o servidor aceita o contrato da versão anterior.
 - **A impressora se aponta à mão**, no `config.json` do Agente (`INSTALACAO.md`). Uma
   tela para isso evitaria o chamado.
-- **O 2º computador funciona online, sem tela guardada** (ADR-0028): HTTP puro não
-  é contexto seguro. HTTPS na rede da loja foi adiado por custo de suporte; a
-  casca de quiosque pode marcar a origem como confiável.
+- **Aberto pelo nome do servidor, o 2º computador funciona online, sem tela guardada**
+  (ADR-0028). O caixa ligado (ADR-0036) abre em `localhost` e não tem esse limite.
 - **O ícone do PWA é provisório.** Gerado por `apps/pdv/scripts/gerar-icones.mjs`,
   um cupom estilizado sem tipografia. Serve para a instalabilidade; a marca do
   produto substitui os três PNG sem tocar em código.
@@ -504,6 +508,8 @@ Resumo; a fonte é `CLAUDE.md` §5 e `docs/adr/`.
   detecta falta nenhuma.
 - Dinheiro em centavos `bigint` (ADR-0009). Quantidade em milésimos. Percentual em
   centésimos de por cento — 5% é `500`.
+- **O segundo caixa abre a tela em `localhost`**, entregue pelo Agente dele, com uma chave
+  só dele. O PIN não é guardado no caixa (ADR-0036).
 - **A rede da loja é HTTP puro** (ADR-0028): nada de API de navegador que só existe
   em HTTPS ou `localhost`, e `Secure` no cookie só quando a requisição veio por HTTPS.
 - **O treino mora noutro banco** (`erp_pdv_treino`), com as mesmas rotas sob

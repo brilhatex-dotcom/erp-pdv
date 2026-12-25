@@ -139,30 +139,51 @@ usuários do balcão.
 
 ---
 
-## Usar um segundo computador (estação de caixa)
+## Ligar um segundo caixa
 
-Hoje não há instalação separada para a estação: o instalador instala tudo, no
-servidor. Os demais computadores só **abrem o sistema pelo navegador**.
+O outro computador ganha o próprio programa. Ele continua vendendo **mesmo com o
+computador do servidor desligado**, e entrega as vendas quando ele volta.
 
-Na estação:
+**Antes:** os dois na mesma rede, com o servidor ligado. Se aquele computador já vendia
+pelo navegador, **feche o caixa aberto nele**: para o sistema, o caixa ligado é outro.
 
-1. confira que ela enxerga o servidor (`ping NOME-DO-SERVIDOR`);
-2. abra `http://NOME-DO-SERVIDOR:3000/` no Chrome ou Edge;
-3. entre com a matrícula e o PIN, como no servidor.
+1. No servidor, abra a retaguarda e entre em **Computadores**.
+2. Dê um nome ("Caixa 2") e clique em **Adicionar caixa**. Aparece um código, que vale
+   10 minutos e serve uma vez.
+3. No outro computador, abra no navegador o endereço que a tela mostra, como
+   `http://balcao-pc:3000/caixa`. O instalador começa a baixar.
+4. Se o Chrome avisar que o arquivo não é seguro, escolha **Manter**. Execute-o e
+   responda **Sim** ao Windows. No aviso azul: **Mais informações → Executar assim mesmo**.
+5. Digite o nome do servidor e o código.
+6. Abra **Frente de caixa**, na área de trabalho. Ela abre `http://localhost:3000/`.
 
-**Funciona online**, igual ao computador do servidor: venda, pagamento, fechamento
-de caixa e a retaguarda (`/retaguarda/`). O comprovante sai pela impressão do
-navegador.
+A retaguarda avisa quando ele liga. **Use sempre o atalho**: aberto pelo nome do servidor,
+como antes, o caixa não vende com o servidor parado.
 
-**O que a estação não tem** (ADR-0028, `docs/adr/`):
+| O que ele faz | |
+|---|---|
+| Vende com o servidor desligado | ✅ Dinheiro, Pix e cartão, com os preços da última vez em que falou com ele. Fiado não |
+| Reabre a tela com o servidor desligado | ✅ |
+| **Entra com o PIN** com o servidor desligado | ❌ Não reinicie nem saia do caixa durante a queda |
+| Impressora e gaveta | ✅ No `config.json` **daquele** computador (abaixo) |
 
-| Falta | Por quê | Efeito |
-|---|---|---|
-| "Instalar como aplicativo" e tela guardada | O navegador só libera isso em HTTPS ou em `localhost`, e a loja fala HTTP | Com o servidor desligado e a página recarregada, a tela não abre |
-| Fila de vendas offline, impressão direta e gaveta | Dependem do **Agente do caixa**, que hoje só é instalado no computador do servidor | Sem servidor, a venda para nesta estação; o comprovante sai pelo navegador |
+**Atualizar:** a tela se atualiza sozinha pelo servidor. Quando o programa do caixa muda,
+baixe de novo em `/caixa` e rode por cima, com os campos **em branco**. A impressora e as
+vendas guardadas ficam.
 
-O modo "somente estação", que levaria o Agente a este computador, está previsto e
-não implementado (ADR-0023).
+**Trocar de computador:** em **Computadores**, gere um código novo para o mesmo caixa. O
+computador antigo para de entregar vendas; confira antes se ele não tem nenhuma aguardando.
+
+**Vendeu ou perdeu o computador:** **Desligar**, na mesma tela. Só aquele caixa para.
+
+**O servidor mudou de número (IP):** pelo nome, nada muda. Se foi ligado pelo número, rode
+o instalador do caixa outra vez com o número novo e um código novo.
+
+> ⚠️ O Wi-Fi dos clientes tem de ser **outro**. Na rede da loja os dados passam sem
+> criptografia (ADR-0028).
+
+Para **só consultar** a retaguarda de outro computador, não precisa instalar nada: abra
+`http://NOME-DO-SERVIDOR:3000/retaguarda/`.
 
 ---
 
@@ -206,8 +227,8 @@ Faça uma vez na implantação, com o dono olhando:
 4. inicie o servidor de novo. Em até meio minuto o aviso some;
 5. a venda aparece na retaguarda, com a hora em que foi feita.
 
-O que isto **não** cobre: o computador desligado. Servidor e caixa estão na mesma
-máquina.
+No computador do servidor, isto não cobre a máquina desligada. Quem cobre é o segundo
+caixa: nele, faça o mesmo teste **desligando o computador do servidor**.
 
 ---
 
@@ -247,6 +268,23 @@ Nesta ordem:
    rede da loja estiver marcada como *pública* no Windows, a regra não vale.
    Mude a rede para privada em **Configurações → Rede**;
 3. **Nome**: se o ping por nome falha e por IP funciona, use o IP no endereço.
+
+### O instalador do caixa não aceitou
+
+| Aviso | O que fazer |
+|---|---|
+| O servidor não respondeu | Os três passos acima. Se só o número funcionar, digite o número |
+| O servidor não aceitou o código | Venceu ou já foi usado: gere outro em **Computadores** |
+| Este é o computador do servidor | Rode no outro. O caixa do servidor já funciona |
+| Este computador é um segundo caixa (no instalador principal) | Use o instalador do caixa, em `/caixa` |
+| Instalado, mas a tela não respondeu | Outro programa usa a porta 3000: feche-o, e o caixa assume sozinho |
+
+### Depois de restaurar uma cópia, um caixa parou de entregar
+
+A cópia é de antes de ele ser ligado. Em **Computadores**, adicione-o de novo e rode o
+instalador do caixa com o código. Antes de restaurar, confira em cada caixa que **nenhuma
+venda está aguardando envio**: a que ficar para trás pertence ao caixa que a cópia não
+conhece, e o servidor vai recusá-la.
 
 ### A porta 3000 já está em uso
 
@@ -356,8 +394,6 @@ Registrado com honestidade, para o técnico não procurar o que não há:
 
 - **Atualização automática.** Atualizar hoje é rodar o instalador da versão
   nova por cima (módulo 17).
-- **Instalação da estação em modo separado.** O instalador ainda instala tudo;
-  o modo "somente estação" está previsto e não implementado.
 - **Tela para apontar a impressora.** Hoje é no `config.json` (acima).
 - **Emissão fiscal.** O produto usa provedor simulado (ADR-0022). **Serve para
   demonstração, homologação e implantação — não para uma loja operar

@@ -192,6 +192,7 @@ Derivados de `docs/ARQUITETURA.md`. Qualquer violação exige ADR.
 | **Pastas da loja no Windows** | `backup`, `dados`, `agente` e `segredos` são lidas só por **SYSTEM e Administradores**; `log` fica aberta para o suporte | **ADR-0033** |
 | **Senha do banco** | Fica também em `segredos`, **junto do banco**, e sobrevive à desinstalação. Com banco e sem senha, o instalador para; nunca inventa outra | **ADR-0035** |
 | **Atualização de versão** | Com migração a aplicar, o instalador **copia e confere o banco antes de trocar qualquer arquivo**; sem a cópia, desiste e a loja fica como estava. Volta por `voltar-versao.js` + o instalador anterior | **ADR-0034** |
+| **Segundo caixa** | **O Agente dele entrega a tela em `localhost`** e repassa o resto ao servidor. O computador entra por um código da retaguarda (10 minutos, uma vez) e recebe uma **chave só dele**, que a retaguarda mata sozinha. Entrar com PIN exige o servidor | **ADR-0036** |
 | **Rede da loja** | **HTTP puro.** Só `localhost` é contexto seguro: o código de navegador **não usa** `crypto.randomUUID`, `crypto.subtle` nem `navigator.clipboard` (o lint reprova), e o cookie é `Secure` só quando a requisição veio por HTTPS. O 2º computador funciona online, sem service worker | **ADR-0028** |
 | **Cópias de segurança (V1)** | `pg_dump` de hora em hora e no fechamento, **toda cópia provada por restauração**, retenção GFS, restauração pela retaguarda. Sem PITR e sem cópia externa automática nesta versão | **ADR-0027** |
 | Certificado digital | **É do cliente.** Custódia no provedor quando possível; o ERP guarda só hash, titular e validade | ADR-0015 · §6 |
@@ -272,6 +273,8 @@ Nenhum item é opcional. Cada um corresponde a um papel do comitê (§1):
 - Descartar uma venda da fila do Agente porque o servidor a recusou (ADR-0030).
 - Expor por HTTP a redefinição da senha do administrador: ela não autentica ninguém, quem autoriza é o Windows (ADR-0031).
 - Usar no navegador uma API que só existe em HTTPS ou `localhost` (`crypto.randomUUID`, `crypto.subtle`, `navigator.clipboard`): o 2º caixa da loja abre o sistema por HTTP (ADR-0028).
+- Mudar o contrato entre o Agente e o servidor sem aceitar o Agente da versão anterior: o servidor da loja é atualizado antes dos caixas (ADR-0036).
+- Guardar PIN, ou o resumo dele, no computador de um caixa: seis números se descobrem com o disco na mão (ADR-0036).
 - Marcar tarefa como concluída com teste falhando ou implementação parcial.
 
 ---

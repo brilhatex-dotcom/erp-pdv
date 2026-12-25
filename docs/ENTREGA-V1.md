@@ -141,8 +141,9 @@ O CI repete tudo a cada envio, com PostgreSQL 17 — a versão que vai na loja.
   reinstaladas numa máquina Windows (sete correções vieram dessas instalações), mas o instalador **com a V1** — balcão completo, cópias de
   segurança, treino — ainda não foi gerado nem instalado (`ESTADO.md` §2.1.1). É
   o próximo passo antes de uma loja.
-- **Um segundo computador numa rede de verdade.** Testado no Chromium por um IP de
-  rede (HTTP, origem insegura); nunca com duas máquinas físicas.
+- **Um segundo computador numa rede de verdade.** O caixa que vende sem o servidor foi
+  testado no Chromium e num Windows só, fazendo os dois papéis; nunca com duas máquinas
+  físicas.
 - **Hardware físico:** impressora térmica, gaveta, leitor e balança de verdade.
   Nos testes, o leitor é o teclado (como o leitor USB se apresenta) e a etiqueta
   é gerada no formato de fábrica. Para conferir o cupom sem impressora, há a
@@ -159,10 +160,9 @@ O CI repete tudo a cada envio, com PostgreSQL 17 — a versão que vai na loja.
 |---|---|---|
 | Alerta de estoque mínimo fora da retaguarda | O aviso aparece no Início, para quem vê o faturamento; o estoquista não o recebe | Estoque → **Para repor** |
 | Cópia externa automática e PITR | Proteção contra roubo e incêndio depende do pendrive semanal | Rotina combinada na implantação (`BACKUP.md`) |
-| 2º computador sem Agente Local | Sem o servidor, só o caixa instalado na máquina dele continua vendendo | Modo "somente estação", previsto |
+| 2º caixa não entra com PIN sem o servidor (ADR-0036) | Reiniciado durante a queda, só volta a vender quando o servidor voltar | Não reiniciar nem sair do caixa durante a queda |
+| Programa do 2º caixa atualizado à mão | A tela se atualiza sozinha; o programa pede o instalador em cada caixa | `INSTALACAO.md`, "Ligar um segundo caixa" |
 | Impressora direta apontada à mão | Sem o ajuste no `config.json`, o comprovante sai pelo navegador e a gaveta não abre sozinha | `INSTALACAO.md`, "Impressora do caixa" |
-| 2º computador sem tela guardada (HTTP, ADR-0028) | Funciona online; com o servidor desligado e a página recarregada, não abre | — |
-| Troca obrigatória da credencial no primeiro acesso | O cadastro marca, mas as telas ainda não exigem | O administrador define o PIN junto com a pessoa |
 | Pedido de compra, inventário em lote, conciliação bancária | — | Nota de entrada, ajuste item a item, baixa manual |
 | Atualização automática | Atualizar é rodar o instalador novo por cima | — |
 | Emissão fiscal | O produto **não emite NFC-e**: serve para demonstração, homologação e implantação, não para a loja operar legalmente | Decidir a UF e o provedor fiscal (ADR-0015, ADR-0022) |
