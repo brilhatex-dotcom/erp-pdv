@@ -42,7 +42,7 @@ git branch -r                       # o que existe
 git log --oneline origin/main..origin/<branch>   # o que ela tem a mais
 ```
 
-Em 25/12/2026, o segundo caixa (ADR-0036) está em `claude/busy-knuth-nhll3x`, à espera do PR.
+Nada em 25/12/2026: o segundo caixa (ADR-0036) entrou pelo PR 22.
 
 > `claude/jolly-planck-c0ues8` (a V1 do balcão) entrou na `main` em 22/12/2026, pelo
 > PR 16, depois de **dois meses parada**. Nesse intervalo outra sessão partiu da
