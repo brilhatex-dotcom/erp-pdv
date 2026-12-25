@@ -15,6 +15,7 @@ import type {
   FornecedorRepository,
 } from "./RepositoriosCadastros.js";
 import type {
+  EstacaoRepository,
   PapelRepository,
   SessaoAcessoRepository,
   UsuarioRepository,
@@ -148,6 +149,7 @@ export interface Repositorios {
   readonly usuarios: UsuarioRepository;
   readonly papeis: PapelRepository;
   readonly sessoes: SessaoAcessoRepository;
+  readonly estacoes: EstacaoRepository;
   readonly empresa: EmpresaRepository;
   readonly categorias: CategoriaRepository;
   readonly clientes: ClienteRepository;

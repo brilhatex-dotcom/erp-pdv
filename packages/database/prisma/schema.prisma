@@ -516,6 +516,27 @@ model EstacaoPermitida {
   @@map("estacoes_permitidas")
 }
 
+/// Computador de caixa que não é o servidor da loja (ADR-0036). O id é o
+/// `estacao_id` das sessões de caixa e das vendas dele.
+model EstacaoDeCaixa {
+  id   String @id @db.Uuid
+  nome String @db.VarChar(40)
+
+  /// Resumo (SHA-256) do código mostrado na retaguarda. NULL depois de usado.
+  codigoResumo   String?   @unique(map: "uq_estacoes_caixa_codigo") @map("codigo_resumo") @db.Char(64)
+  codigoExpiraEm DateTime? @map("codigo_expira_em") @db.Timestamptz(3)
+  /// Resumo (SHA-256) da chave com que o caixa se apresenta. NULL desligado.
+  /// Consultado a cada pedido do Agente: o índice único é o da consulta.
+  credencial     String?   @unique(map: "uq_estacoes_caixa_credencial") @db.Char(64)
+
+  criadaEm    DateTime  @map("criada_em") @db.Timestamptz(3)
+  ligadaEm    DateTime? @map("ligada_em") @db.Timestamptz(3)
+  desligadaEm DateTime? @map("desligada_em") @db.Timestamptz(3)
+  vistaEm     DateTime? @map("vista_em") @db.Timestamptz(3)
+
+  @@map("estacoes_caixa")
+}
+
 enum ContextoSessao {
   PDV
   RETAGUARDA

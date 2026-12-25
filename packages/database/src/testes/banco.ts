@@ -85,6 +85,7 @@ export async function limparBanco(prisma: PrismaClient): Promise<void> {
       "produtos",
       "sessoes_acesso",
       "estacoes_permitidas",
+      "estacoes_caixa",
       "usuarios",
       "permissoes_papel",
       "papeis",

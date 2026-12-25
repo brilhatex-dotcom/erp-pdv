@@ -10,6 +10,7 @@ import { Categorias } from "./telas/Categorias.js";
 import { Clientes } from "./telas/Clientes.js";
 import { Compras } from "./telas/Compras.js";
 import { Configuracao } from "./telas/Configuracao.js";
+import { Computadores } from "./telas/Computadores.js";
 import { CopiasDeSeguranca } from "./telas/CopiasDeSeguranca.js";
 import { Empresa } from "./telas/Empresa.js";
 import { Financeiro } from "./telas/Financeiro.js";
@@ -112,6 +113,8 @@ const SECOES = [
   { chave: "CATEGORIAS", rotulo: "Categorias", permissao: "categoria:gerenciar" },
   { chave: "USUARIOS", rotulo: "Usuários", permissao: "usuario:criar" },
   { chave: "CAIXAS", rotulo: "Caixas", permissao: "relatorio:vendas" },
+  // As máquinas, e não os turnos: "Caixas" já é a abertura e o fechamento.
+  { chave: "COMPUTADORES", rotulo: "Computadores", permissao: "usuario:criar" },
   { chave: "RELATORIOS", rotulo: "Relatórios", permissao: "relatorio:vendas" },
   { chave: "FINANCEIRO", rotulo: "Financeiro", permissao: "financeiro:ver" },
   // Sem permissão declarada: todo mundo consulta o cabeçalho da loja, que sai
@@ -248,6 +251,8 @@ function Conteudo({
       return <Configuracao />;
     case "AUDITORIA":
       return <Auditoria />;
+    case "COMPUTADORES":
+      return <Computadores />;
     case "COPIAS":
       return <CopiasDeSeguranca />;
     default:

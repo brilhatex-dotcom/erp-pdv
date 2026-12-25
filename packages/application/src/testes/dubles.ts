@@ -10,6 +10,7 @@ import {
   type DomainEvent,
   type Empresa,
   err,
+  type EstacaoDeCaixa,
   type Fornecedor,
   type Identificador,
   type Matricula,
@@ -51,6 +52,7 @@ import type {
   FornecedorRepository,
 } from "../portas/repositorios/RepositoriosCadastros.js";
 import type {
+  EstacaoRepository,
   PapelRepository,
   SessaoAcessoRepository,
   UsuarioRepository,
@@ -512,6 +514,35 @@ export class UnitOfWorkEmMemoria implements UnitOfWork {
   }
 }
 
+export class EstacaoRepositorioEmMemoria implements EstacaoRepository {
+  readonly itens = new Map<string, EstacaoDeCaixa>();
+
+  todas(): Promise<readonly EstacaoDeCaixa[]> {
+    return Promise.resolve([...this.itens.values()]);
+  }
+
+  porId(id: Identificador): Promise<EstacaoDeCaixa | undefined> {
+    return Promise.resolve(this.itens.get(id.valor));
+  }
+
+  porCodigo(resumo: string): Promise<EstacaoDeCaixa | undefined> {
+    return Promise.resolve(
+      [...this.itens.values()].find(({ codigo }) => codigo?.resumo === resumo),
+    );
+  }
+
+  salvar(estacao: EstacaoDeCaixa): Promise<void> {
+    this.itens.set(estacao.id.valor, estacao);
+    return Promise.resolve();
+  }
+
+  reconhecer(credencial: string): Promise<boolean> {
+    return Promise.resolve(
+      [...this.itens.values()].some((estacao) => estacao.credencial === credencial),
+    );
+  }
+}
+
 export class UsuarioRepositorioEmMemoria implements UsuarioRepository {
   readonly itens = new Map<string, Usuario>();
 
@@ -771,6 +802,7 @@ export function montarAmbiente(instante = new Date("2026-07-30T12:00:00.000Z")):
   readonly usuarios: UsuarioRepositorioEmMemoria;
   readonly papeis: PapelRepositorioEmMemoria;
   readonly sessoes: SessaoAcessoRepositorioEmMemoria;
+  readonly estacoes: EstacaoRepositorioEmMemoria;
   readonly empresa: EmpresaRepositorioEmMemoria;
   readonly categorias: CategoriaRepositorioEmMemoria;
   readonly clientes: ClienteRepositorioEmMemoria;
@@ -796,6 +828,7 @@ export function montarAmbiente(instante = new Date("2026-07-30T12:00:00.000Z")):
   const usuarios = new UsuarioRepositorioEmMemoria();
   const papeis = new PapelRepositorioEmMemoria();
   const sessoes = new SessaoAcessoRepositorioEmMemoria();
+  const estacoes = new EstacaoRepositorioEmMemoria();
   const empresa = new EmpresaRepositorioEmMemoria();
   const categorias = new CategoriaRepositorioEmMemoria();
   const clientes = new ClienteRepositorioEmMemoria();
@@ -818,6 +851,7 @@ export function montarAmbiente(instante = new Date("2026-07-30T12:00:00.000Z")):
     usuarios,
     papeis,
     sessoes,
+    estacoes,
     empresa,
     categorias,
     clientes,
@@ -840,6 +874,7 @@ export function montarAmbiente(instante = new Date("2026-07-30T12:00:00.000Z")):
       usuarios,
       papeis,
       sessoes,
+      estacoes,
       empresa,
       categorias,
       clientes,

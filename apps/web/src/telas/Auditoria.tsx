@@ -48,6 +48,9 @@ const ACOES: readonly { readonly valor: string; readonly rotulo: string }[] = [
   { valor: "BACKUP_RESTAURADO", rotulo: "Cópia de segurança restaurada" },
   { valor: "SENHA_REDEFINIDA_NO_SERVIDOR", rotulo: "Senha redefinida no servidor" },
   { valor: "CREDENCIAL_REPOSTA", rotulo: "PIN ou senha reposto em Usuários" },
+  { valor: "CODIGO_DE_CAIXA_GERADO", rotulo: "Código para ligar um caixa" },
+  { valor: "COMPUTADOR_LIGADO", rotulo: "Computador de caixa ligado" },
+  { valor: "COMPUTADOR_DESLIGADO", rotulo: "Computador de caixa desligado" },
 ];
 
 type Estado =

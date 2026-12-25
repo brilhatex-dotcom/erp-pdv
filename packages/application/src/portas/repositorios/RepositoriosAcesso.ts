@@ -1,4 +1,11 @@
-import type { Identificador, Matricula, Papel, SessaoAcesso, Usuario } from "@erp/domain";
+import type {
+  EstacaoDeCaixa,
+  Identificador,
+  Matricula,
+  Papel,
+  SessaoAcesso,
+  Usuario,
+} from "@erp/domain";
 
 export interface UsuarioRepository {
   porId(id: Identificador): Promise<Usuario | undefined>;
@@ -45,4 +52,24 @@ export interface SessaoAcessoRepository {
     agora: Date,
     excetoFamilia?: Identificador,
   ): Promise<void>;
+}
+
+/** Os computadores de caixa ligados ao servidor (ADR-0036). */
+export interface EstacaoRepository {
+  /** Todas, na ordem em que foram criadas. São uma ou duas por loja. */
+  todas(): Promise<readonly EstacaoDeCaixa[]>;
+  porId(id: Identificador): Promise<EstacaoDeCaixa | undefined>;
+  /**
+   * A estação que espera este código, **travada** até o fim da transação: dois
+   * computadores que digitam o mesmo código ao mesmo tempo não podem os dois
+   * sair ligados.
+   */
+  porCodigo(resumo: string): Promise<EstacaoDeCaixa | undefined>;
+  salvar(estacao: EstacaoDeCaixa): Promise<void>;
+  /**
+   * Diz se a chave é de um caixa ligado, e anota que ele deu sinal.
+   *
+   * Roda a cada pedido do Agente, e por isso não passa pela entidade.
+   */
+  reconhecer(credencial: string, agora: Date): Promise<boolean>;
 }

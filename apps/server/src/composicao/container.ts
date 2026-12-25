@@ -14,6 +14,7 @@ import {
   type Hasher,
   ImportarVendaOffline,
   IniciarVenda,
+  LigarEstacao,
   LojaDeTreinamento,
   AbrirCaixa,
   FecharCaixa,
@@ -80,6 +81,7 @@ import { join } from "node:path";
 
 import type { Ambiente } from "../ambiente.js";
 import { ManutencaoDoServidor } from "./manutencao.js";
+import { segredosDeEstacao } from "./segredosDeEstacao.js";
 
 /**
  * Container de composição.
@@ -171,6 +173,7 @@ export interface Container {
   readonly trocarCredencialProvisoria: TrocarCredencialProvisoria;
   readonly redefinirSenhaDoAdministrador: RedefinirSenhaDoAdministrador;
   readonly criarPrimeiroAdministrador: CriarPrimeiroAdministrador;
+  readonly ligarEstacao: LigarEstacao;
   readonly instalacaoPrecisaConfiguracao: InstalacaoPrecisaConfiguracao;
 
   readonly abrirCaixa: AbrirCaixa;
@@ -338,6 +341,7 @@ export function montarContainer(
       geradorId,
       hasher,
     ),
+    ligarEstacao: new LigarEstacao(unitOfWork, relogio, geradorId, segredosDeEstacao),
     instalacaoPrecisaConfiguracao: new InstalacaoPrecisaConfiguracao(unitOfWork),
 
     abrirCaixa: new AbrirCaixa(unitOfWork, relogio, geradorId),
