@@ -5,7 +5,7 @@ export default mergeConfig(base, {
   test: {
     coverage: {
       include: ["src/**/*.ts"],
-      exclude: ["src/**/*.test.ts", "src/index.ts", "src/testes/**"],
+      exclude: ["src/**/*.test.ts", "src/index.ts", "src/ligar.ts", "src/testes/**"],
     },
   },
 });

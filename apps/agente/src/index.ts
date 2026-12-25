@@ -1,12 +1,18 @@
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import {
+  createServer,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from "node:http";
 
 import { CABECALHO_SEGREDO, PORTA_AGENTE } from "@erp/agente-contrato";
 
-import { carregarConfiguracao } from "./configuracao.js";
+import { carregarConfiguracao, type ConfiguracaoDaEstacao } from "./configuracao.js";
 import { montarContingencia } from "./contingencia.js";
 import { montarImpressora } from "./hardware/impressora.js";
 import { ServicoImpressao } from "./hardware/servicoImpressao.js";
 import { montarRoteador, type PedidoHttp } from "./servidor.js";
+import { montarEntregaDaTela } from "./tela.js";
 
 /**
  * O Agente Local da estação.
@@ -30,6 +36,7 @@ import { montarRoteador, type PedidoHttp } from "./servidor.js";
  */
 
 const LIMITE_CORPO_BYTES = 512 * 1024;
+const ESPERA_PELA_PORTA_MS = 10_000;
 
 function iniciar(): void {
   const configuracao = carregarConfiguracao(process.env["ERP_AGENTE_CONFIG"]);
@@ -79,8 +86,12 @@ function iniciar(): void {
     console.warn(`[agente] escutando em 127.0.0.1:${String(PORTA_AGENTE)}`);
   });
 
+  const tela = entregarTela(configuracao);
+
   const encerrar = (): void => {
     pararRelogio();
+    tela?.close();
+    tela?.closeAllConnections();
     servidor.close();
     // A tela mantém a conexão aberta para reaproveitá-la; sem derrubá-la, o
     // serviço ficaria "parando" até o Windows matá-lo.
@@ -89,6 +100,40 @@ function iniciar(): void {
 
   process.on("SIGTERM", encerrar);
   process.on("SIGINT", encerrar);
+}
+
+/** Só no computador de um caixa que não é o servidor (ADR-0036). */
+function entregarTela({ api, tela }: ConfiguracaoDaEstacao): Server | undefined {
+  if (tela === undefined) return undefined;
+
+  const registrar = (mensagem: string): void => {
+    console.warn(`[tela] ${mensagem}`);
+  };
+  const servidor = montarEntregaDaTela({
+    api,
+    estacao: { id: tela.estacaoId, nome: tela.nome },
+    registrar,
+  });
+
+  // Porta tomada por outro programa não pode derrubar o Agente: a impressora e
+  // a fila de vendas moram no mesmo processo.
+  servidor.on("error", (causa) => {
+    registrar(`A tela não pôde ser entregue: ${causa.message}. Tentando de novo.`);
+    setTimeout(escutar, ESPERA_PELA_PORTA_MS).unref();
+  });
+
+  function escutar(): void {
+    servidor.listen(tela?.porta, "127.0.0.1");
+  }
+
+  servidor.on("listening", () => {
+    registrar(
+      `"${tela.nome}" em http://localhost:${String(tela.porta)}, servidor ${api}`,
+    );
+  });
+  escutar();
+
+  return servidor;
 }
 
 async function atender(

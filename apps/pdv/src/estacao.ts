@@ -1,6 +1,47 @@
+import { CAMINHO_DA_ESTACAO, type EstacaoLigada } from "@erp/agente-contrato";
+
 import { novoIdentificador } from "./identificadores.js";
 
 const CHAVE_ESTACAO = "erp.estacao";
+const CHAVE_NOME = "erp.estacao.nome";
+
+/** Quem responde está nesta máquina; esperar mais só atrasaria a abertura. */
+const TEMPO_LIMITE_MS = 1000;
+
+/**
+ * Pergunta ao Agente em que caixa a tela está (ADR-0036).
+ *
+ * Antes de montar a tela, porque a primeira coisa que ela pergunta ao servidor é
+ * "este caixa está aberto?" — com o identificador errado, a resposta seria a de
+ * outro.
+ *
+ * No computador do servidor não há a quem perguntar, e é o caso comum: o
+ * caminho não existe e fica valendo o que já estava guardado. Sem resposta
+ * também: o caixa que perguntou ontem é o mesmo hoje.
+ */
+export async function reconhecerEstacao(
+  buscar: typeof fetch = globalThis.fetch.bind(globalThis),
+): Promise<void> {
+  try {
+    const resposta = await buscar(CAMINHO_DA_ESTACAO, {
+      signal: AbortSignal.timeout(TEMPO_LIMITE_MS),
+    });
+    if (!resposta.ok) return;
+
+    const { id, nome } = (await resposta.json()) as Partial<EstacaoLigada>;
+    if (typeof id !== "string" || typeof nome !== "string") return;
+
+    globalThis.localStorage.setItem(CHAVE_ESTACAO, id);
+    globalThis.localStorage.setItem(CHAVE_NOME, nome);
+  } catch {
+    // Nada a dizer ao operador: a tela abre do mesmo jeito.
+  }
+}
+
+/** "Caixa 2". Ausente no computador do servidor. */
+export function nomeDaEstacao(): string | undefined {
+  return globalThis.localStorage.getItem(CHAVE_NOME) ?? undefined;
+}
 
 /**
  * Identificador desta estação de caixa.
@@ -11,12 +52,9 @@ const CHAVE_ESTACAO = "erp.estacao";
  * estação. Errar isso não dá erro na tela — dá conferência de caixa que não
  * fecha e série fiscal duplicada.
  *
- * **Provisório:** hoje o valor é sorteado e guardado no navegador na primeira
- * abertura. O certo é o instalador gravá-lo na configuração da máquina, junto
- * com o número do caixa que está escrito na etiqueta do computador — é assim que
- * o suporte consegue dizer "o caixa 2 travou" e o sistema saber de qual se
- * trata. Entra na etapa do instalador; até lá, reinstalar o navegador cria uma
- * estação nova, e isso é limitação conhecida, não descuido.
+ * No segundo caixa, o valor é o que a retaguarda deu a ele ("Caixa 2"), e
+ * sobrevive a limpar ou reinstalar o navegador (`reconhecerEstacao`). No
+ * computador do servidor, que é um só, ele é sorteado na primeira abertura.
  */
 export function identificadorDaEstacao(): string {
   const guardado = globalThis.localStorage.getItem(CHAVE_ESTACAO);

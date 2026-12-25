@@ -4,7 +4,20 @@ export {
   ClienteAgente,
   type OpcoesClienteAgente,
 } from "./cliente.js";
-export { CABECALHO_SEGREDO, ENDERECO_AGENTE, PORTA_AGENTE, ROTAS } from "./rotas.js";
+export {
+  conteudoDaConfiguracao,
+  type ConfiguracaoGravada,
+  type DadosDaConfiguracao,
+  lerObjeto,
+} from "./configuracao.js";
+export {
+  CABECALHO_SEGREDO,
+  CAMINHO_DA_ESTACAO,
+  ENDERECO_AGENTE,
+  type EstacaoLigada,
+  PORTA_AGENTE,
+  ROTAS,
+} from "./rotas.js";
 export type {
   EstadoConexaoNoAgente,
   ItemNoAgente,

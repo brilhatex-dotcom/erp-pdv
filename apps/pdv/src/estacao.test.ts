@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { identificadorDaEstacao } from "./estacao.js";
+import { identificadorDaEstacao, nomeDaEstacao, reconhecerEstacao } from "./estacao.js";
 
 /**
  * A estação é o eixo de três regras de negócio: um caixa aberto por estação,
@@ -58,12 +58,37 @@ describe("identificadorDaEstacao", () => {
     );
     expect(globalThis.localStorage.getItem("erp.estacao")).toBe(gerada);
   });
+});
 
-  it("preserva o valor que o instalador tenha gravado", () => {
-    // Quando o instalador existir, é ele quem grava — e o navegador não deve
-    // sobrescrever o número que está na etiqueta do computador.
-    globalThis.localStorage.setItem("erp.estacao", "caixa-02");
+describe("reconhecerEstacao", () => {
+  const CAIXA_2 = { id: "018f3a2b-7c1d-7e4f-8a9b-000000000002", nome: "Caixa 2" };
+  const responder = (corpo: unknown, status = 200): typeof fetch =>
+    vi.fn(() => Promise.resolve(new Response(JSON.stringify(corpo), { status })));
 
-    expect(identificadorDaEstacao()).toBe("caixa-02");
+  it("🔑 no segundo caixa vale o que a retaguarda deu a ele, e não o sorteado", async () => {
+    identificadorDaEstacao();
+
+    await reconhecerEstacao(responder(CAIXA_2));
+
+    expect(identificadorDaEstacao()).toBe(CAIXA_2.id);
+    expect(nomeDaEstacao()).toBe("Caixa 2");
+  });
+
+  it("🔑 no computador do servidor não existe a quem perguntar, e nada muda", async () => {
+    const antes = identificadorDaEstacao();
+
+    await reconhecerEstacao(responder({ erro: {} }, 404));
+
+    expect(identificadorDaEstacao()).toBe(antes);
+    expect(nomeDaEstacao()).toBeUndefined();
+  });
+
+  it("sem resposta, ou com uma sem pé nem cabeça, vale o que já se sabia", async () => {
+    await reconhecerEstacao(responder(CAIXA_2));
+
+    await reconhecerEstacao(vi.fn(() => Promise.reject(new TypeError("Failed"))));
+    await reconhecerEstacao(responder({ id: 7 }));
+
+    expect(identificadorDaEstacao()).toBe(CAIXA_2.id);
   });
 });

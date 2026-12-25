@@ -235,9 +235,7 @@ describe("guardar a tela na instalação", () => {
 
   it("um ícone que não existe não impede a tela de ficar guardada", async () => {
     const { dependencias, gravadas } = montar({}, async (pedido) =>
-      Promise.resolve(
-        pedido.url.endsWith(".png") ? resposta("", 404) : resposta(PAGINA),
-      ),
+      Promise.resolve(pedido.url.endsWith(".png") ? resposta("", 404) : resposta(PAGINA)),
     );
 
     await guardarATela("http://loja", dependencias);
