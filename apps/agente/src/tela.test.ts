@@ -86,6 +86,37 @@ describe("a tela do caixa", () => {
     expect(recebidos).toEqual([["POST", "/api/vendas?x=1", "Bearer abc", '{"item":1}']]);
   });
 
+  it("🔑 só fala com o servidor da loja, seja qual for o endereço pedido", async () => {
+    const visitas: string[] = [];
+    const deFora = await loja((_pedido, resposta) => {
+      visitas.push("fora");
+      resposta.end("página de fora");
+    });
+    const { endereco } = await caixa(
+      await loja((pedido, resposta) => resposta.end(`loja ${pedido.url ?? ""}`)),
+    );
+    const { host } = new URL(deFora);
+
+    // Um link para `localhost:3000//outro.site` abriria a página dele com a origem do
+    // caixa. Texto cru: o `fetch` arrumaria o caminho antes de mandar.
+    for (const caminho of [`//${host}/x`, `http://${host}/x`, `/\\${host}/x`]) {
+      const corpo = await new Promise((resolver, recusar) => {
+        request(endereco, { path: caminho }, (resposta) => {
+          let lido = "";
+          resposta.on("data", (parte: Buffer) => (lido += parte.toString()));
+          resposta.on("end", () => {
+            resolver(lido);
+          });
+        })
+          .on("error", recusar)
+          .end();
+      });
+
+      expect(corpo).toBe(`loja ${caminho}`);
+    }
+    expect(visitas).toEqual([]);
+  });
+
   it("diz em que caixa a tela está, sem perguntar ao servidor", async () => {
     const { endereco } = await caixa("http://127.0.0.1:9");
 

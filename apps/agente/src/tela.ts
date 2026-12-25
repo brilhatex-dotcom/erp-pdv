@@ -146,7 +146,10 @@ export function montarEntregaDaTela(opcoes: OpcoesDaTela): Server {
     }
 
     let conectou = false;
-    const repasse = request(new URL(pedido.url ?? "/", api), {
+    // O caminho vai como texto, nunca montado com `new URL`: `//outro.site/x` viraria
+    // outro servidor, e a página dele abriria aqui como se fosse a do caixa.
+    const repasse = request(api, {
+      path: pedido.url,
       method: pedido.method,
       headers: { ...semCabecalhosDeConexao(pedido.headers), host: api.host },
       // Sem reaproveitar conexão: a que ficou aberta com um computador que foi
@@ -157,13 +160,7 @@ export function montarEntregaDaTela(opcoes: OpcoesDaTela): Server {
     const prazo = setTimeout(() => {
       caiu("a conexão não foi aceita a tempo");
     }, tempos.conexaoMs);
-    const vigia = setInterval(() => {
-      if (!conectou) return;
-      void responde().then((sim) => {
-        if (!sim && emCurso.has(desistir))
-          caiu("parou de responder no meio de um pedido");
-      });
-    }, tempos.silencioMs);
+    let vigia: ReturnType<typeof setInterval> | undefined;
 
     const desistir = (): void => {
       repasse.destroy();
@@ -183,6 +180,12 @@ export function montarEntregaDaTela(opcoes: OpcoesDaTela): Server {
       tomada.on("connect", () => {
         conectou = true;
         clearTimeout(prazo);
+        vigia = setInterval(() => {
+          void responde().then((sim) => {
+            if (!sim && emCurso.has(desistir))
+              caiu("parou de responder no meio de um pedido");
+          });
+        }, tempos.silencioMs);
       });
     });
     repasse.on("response", (recebida) => {
