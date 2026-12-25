@@ -6,6 +6,7 @@ import {
   type DadosDaInstalacao,
   gerarSegredos,
   lerSegredosDoEnv,
+  segredosParaInstalar,
   PORTA_POSTGRES_PADRAO,
   PORTA_SERVIDOR_PADRAO,
   urlDoBanco,
@@ -260,6 +261,47 @@ describe("reinstalação por cima de uma loja em operação", () => {
 
   it("pede segredos novos quando não há `.env` nenhum", () => {
     expect(lerSegredosDoEnv("")).toBeUndefined();
+  });
+
+  it("🔑 reinstala depois de desinstalar com os segredos que ficaram com o banco", () => {
+    const juntoDoBanco = conteudoDoEnv(dados());
+
+    expect(
+      segredosParaInstalar({ juntoDoBanco, doPrograma: undefined, bancoExiste: true }),
+    ).toEqual(dados().segredos);
+  });
+
+  it("🔑 os segredos que acompanham o banco valem mais que os do programa", () => {
+    // A pasta de dados foi trocada por outra: o `.env` é o do banco que saiu.
+    const doPrograma = conteudoDoEnv(dados({ segredos: gerarSegredos() }));
+
+    expect(
+      segredosParaInstalar({
+        juntoDoBanco: conteudoDoEnv(dados()),
+        doPrograma,
+        bancoExiste: true,
+      }),
+    ).toEqual(dados().segredos);
+  });
+
+  it.each([undefined, "NODE_ENV=production\nDATABASE_URL=postg"])(
+    "usa os do programa quando a cópia falta ou está truncada (%s)",
+    (juntoDoBanco) => {
+      expect(
+        segredosParaInstalar({
+          juntoDoBanco,
+          doPrograma: conteudoDoEnv(dados()),
+          bancoExiste: true,
+        }),
+      ).toEqual(dados().segredos);
+    },
+  );
+
+  it("🔑 não inventa senha para um banco que já existe", () => {
+    const perdidos = { juntoDoBanco: undefined, doPrograma: undefined };
+
+    expect(segredosParaInstalar({ ...perdidos, bancoExiste: true })).toBeUndefined();
+    expect(segredosParaInstalar({ ...perdidos, bancoExiste: false })).toBeDefined();
   });
 
   it("🔑 atualizar da versão sem credencial gera só ela", () => {

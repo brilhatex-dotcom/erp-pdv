@@ -57,4 +57,15 @@ if ($LASTEXITCODE -ne 0) { Mostrar-Registros; throw "A volta falhou." }
 Instalar $Anterior
 Etapa "intacta"
 
+# Desinstalar também não pode custar as vendas, nem pular a cópia de antes (ADR-0035).
+Write-Host "── Desinstalando a versão anterior e instalando a nova"
+Desinstalar
+$deAntes = (Copias-De-Antes).Count
+Instalar $Nova
+if ((Copias-De-Antes).Count -ne $deAntes + 1) {
+  throw "A versão nova mudou o banco sem a cópia de antes."
+}
+Conferir-Pastas-Fechadas
+Etapa "reinstalada"
+
 Write-Host "Atualizou, recusou sem cópia, restaurou e voltou para a versão anterior."

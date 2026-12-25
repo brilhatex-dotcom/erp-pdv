@@ -72,6 +72,8 @@ SetCompressor /SOLID lzma
 ; lugar do Windows para dado que um serviço escreve. Resolve junto o `log\` e o
 ; `backup\`, que têm o mesmo impedimento. Ver `caminhos.ts`.
 Var Dados
+; "sim" quando há um banco com vendas que ainda não foi copiado nesta instalação.
+Var FaltaCopiar
 
 !define MUI_ABORTWARNING
 !insertmacro MUI_PAGE_WELCOME
@@ -125,7 +127,13 @@ Section "Sistema" SEC_SISTEMA
   ; usa; o motor do Prisma fica de fora. O NSIS guarda uma vez só o arquivo
   ; repetido, e o instalador não cresce.
   ;
-  ; Sem o `.env` não há versão instalada a preservar: é instalação nova.
+  ; Com o banco e sem o `.env`, o sistema foi desinstalado: não há programa no ar a
+  ; preservar, nem ferramenta para copiar. A cópia sai adiante, antes da migração.
+  StrCpy $FaltaCopiar "nao"
+  ${If} ${FileExists} "$Dados\dados\PG_VERSION"
+    StrCpy $FaltaCopiar "sim"
+  ${EndIf}
+
   ${If} ${FileExists} "$Dados\dados\PG_VERSION"
   ${AndIf} ${FileExists} "$INSTDIR\servidor\.env"
     DetailPrint "Fazendo uma cópia de segurança antes de atualizar. Pode levar alguns minutos..."
@@ -162,6 +170,7 @@ Section "Sistema" SEC_SISTEMA
       MessageBox MB_ICONSTOP "A atualização NÃO foi feita: a cópia de segurança de antes não saiu.$\n$\nNada foi alterado, e a loja continua na versão em que estava.$\n$\nO motivo está em $\"Mostrar detalhes$\". Fotografe a tela e envie ao suporte." /SD IDOK
       Abort
     ${EndIf}
+    StrCpy $FaltaCopiar "nao"
   ${EndIf}
 
   ; ── Parar os serviços antes de copiar ───────────────────────────────────
@@ -202,9 +211,19 @@ Section "Sistema" SEC_SISTEMA
   ; um `.env` que não abre o banco recém-criado. Ver `configuracao.ts`.
   CreateDirectory "$Dados"
 
+  ; Os segredos ficam também junto do banco: desinstalar leva o `.env`, e sem a
+  ; senha as vendas ficariam no disco sem ninguém conseguir abri-las (ADR-0035).
+  ; Fechada **antes** de o arquivo nascer nela.
+  CreateDirectory "$Dados\segredos"
+  !insertmacro SoAdministradores "$Dados\segredos"
+
   DetailPrint "Configurando..."
   nsExec::ExecToLog '"$INSTDIR\node\node.exe" "$INSTDIR\instalador\index.js" preparar --raiz "$INSTDIR" --dados "$Dados" --porta ${PORTA_SERVIDOR} --porta-postgres ${PORTA_POSTGRES}'
   Pop $0
+  ${If} $0 == 3
+    MessageBox MB_ICONSTOP "Os dados da loja estão neste computador, mas a senha que os abre não foi encontrada.$\n$\nNada foi apagado nem alterado. NÃO apague esta pasta:$\n$Dados$\n$\nChame o suporte." /SD IDOK
+    Abort
+  ${EndIf}
   ${If} $0 != 0
     MessageBox MB_ICONSTOP "Falha ao configurar o sistema.$\n$\nAnote o código $0 e envie ao suporte."
     Abort
@@ -307,6 +326,18 @@ Section "Sistema" SEC_SISTEMA
   ${If} $0 != 0
     MessageBox MB_ICONSTOP "Falha ao criar o banco.$\n$\nAnote o código $0 e envie ao suporte."
     Abort
+  ${EndIf}
+
+  ; Reinstalação depois de desinstalar: a versão nova pode mudar o banco, e a cópia
+  ; de antes ainda não foi feita (ADR-0034).
+  ${If} $FaltaCopiar == "sim"
+    DetailPrint "Fazendo uma cópia de segurança antes de atualizar o banco..."
+    nsExec::ExecToLog '"$INSTDIR\node\node.exe" "$INSTDIR\servidor\copiar-antes-de-atualizar.js" "$INSTDIR" "$Dados\backup"'
+    Pop $0
+    ${If} $0 != 0
+      MessageBox MB_ICONSTOP "A instalação parou: a cópia de segurança do banco não saiu.$\n$\nOs dados da loja não foram alterados. O motivo está em $\"Mostrar detalhes$\".$\n$\nCorrija e execute o instalador de novo, ou chame o suporte." /SD IDOK
+      Abort
+    ${EndIf}
   ${EndIf}
 
   DetailPrint "Criando as tabelas..."
@@ -517,6 +548,9 @@ Section "Uninstall"
   nsExec::ExecToLog '"$INSTDIR\postgres\bin\pg_ctl.exe" unregister -N "ERPPDVBanco"'
   Pop $0
 
+  ; O Windows leva um instante para soltar os arquivos do serviço parado.
+  Sleep 2000
+
   nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="ERP PDV"'
   Pop $0
 
@@ -536,5 +570,5 @@ Section "Uninstall"
 
   DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\ERPPDV"
 
-  MessageBox MB_ICONINFORMATION "O ERP PDV foi removido.$\n$\nOs dados da loja foram mantidos em:$\n$Dados$\n$\nApague essa pasta apenas se tiver certeza — ela contém todas as vendas e os backups."
+  MessageBox MB_ICONINFORMATION "O ERP PDV foi removido.$\n$\nOs dados da loja foram mantidos em:$\n$Dados$\n$\nApague essa pasta apenas se tiver certeza — ela contém todas as vendas e os backups." /SD IDOK
 SectionEnd

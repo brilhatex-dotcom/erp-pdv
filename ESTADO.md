@@ -240,9 +240,10 @@ o Node puro contra qualquer servidor no ar, e dá para ensaiá-lo no Linux.
 - ✅ Corrigido: o instalador aplicava as migrações sem cópia antes, e não havia como
   voltar. Agora copia e confere **antes de trocar arquivos**, desiste se não conseguir, e o
   suporte tem o `voltar-versao.js` (ADR-0034). A prova faz os três caminhos.
-- 🔴 **Aberto:** desinstalar apaga o `servidor\.env`, e com ele a senha do banco. Os dados
-  ficam no disco, mas a reinstalação gera outra senha e para em "Falha ao criar o banco".
-  Reinstalar **por cima**, sem desinstalar, não tem o problema.
+- ✅ Corrigido: desinstalar apagava a senha do banco, e a instalação seguinte não abria as
+  vendas que ficaram. A senha agora fica também em `segredos`, junto do banco (ADR-0035), e
+  a cópia de antes de atualizar vale também para quem desinstalou primeiro. Quem
+  desinstalou até a `0.4.5` recupera pela última cópia (`INSTALACAO.md`).
 
 **O que observar**, em ordem de risco:
 
