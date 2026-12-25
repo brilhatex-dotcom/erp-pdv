@@ -265,15 +265,17 @@ jobs:
             "instalador/node_modules/prisma/build/index.js",
             "instalador/engines/schema-engine-windows.exe",
             "agente/index.js",
-            # O que o instalador do caixa roda antes de instalar qualquer coisa.
-            "agente/ligar.js",
-            "agente/ligacao.js",
-            "agente/configuracao.js",
             "agente/package.json",
             "agente/node_modules/@erp/agente-contrato/dist/index.js",
             "agente/node_modules/zod/package.json",
             "instalador/node_modules/@erp/agente-contrato/dist/index.js"
           )
+
+          # O que o instalador do caixa roda antes de instalar qualquer coisa. A
+          # versão anterior, compilada por aqui também, pode não ter nenhum dos dois.
+          if (Test-Path "apps/instalador/windows/erp-pdv-caixa.nsi") {
+            $exigidos += "agente/ligar.js", "agente/ligacao.js", "agente/configuracao.js"
+          }
 
           $faltando = $exigidos | Where-Object { -not (Test-Path "$conteudo/$_") }
 

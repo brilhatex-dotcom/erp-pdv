@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
  *
  * Fala só HTTP com o sistema instalado, como a tela faz: serve para qualquer
  * versão, inclusive a antiga, que não conhece este arquivo. É chamada pelo
- * `atualizacao.ps1`, uma etapa de cada vez:
+ * `atualizacao.ps1` e pelo `segundo-caixa.ps1`, uma etapa de cada vez:
  *
  * | Etapa | Com qual versão no ar | O que faz |
  * |---|---|---|
@@ -15,6 +15,16 @@ import { fileURLToPath } from "node:url";
  * | `intacta` | a antiga: depois de uma atualização recusada, ou de voltar | confere que está como foi deixada, e vende |
  * | `depois` | a nova, instalada por cima | confere que nada mudou, vende e restaura |
  * | `reinstalada` | a nova, depois de desinstalar a antiga | confere que nada mudou, e vende |
+ *
+ * As do segundo caixa, só com a nova (ADR-0036):
+ *
+ * | Etapa | Servidor | O que faz |
+ * |---|---|---|
+ * | `adicionar-caixa` | no ar | cadastra a loja e pede o código do "Caixa 2" |
+ * | `abrir-caixa` | no ar | entra e abre o caixa **pela tela do segundo computador** |
+ * | `vender-sem-servidor` | **parado** | vende pelo Agente do segundo computador |
+ * | `conferir-guardada` | **parado** | a venda continua na fila |
+ * | `conferir-entregue` | de volta | a venda chegou, no caixa certo, e a gaveta bate |
  *
  * Sem dependência nenhuma, para rodar com o Node puro numa máquina que não tem o
  * projeto montado.
@@ -44,6 +54,10 @@ interface Resposta {
 interface Anotacoes {
   readonly venda: string;
 }
+
+/** O computador que não é o servidor: a tela e o Agente dele. */
+const API_DO_CAIXA = process.env["ERP_PROVA_CAIXA"] ?? "http://localhost:3100";
+const AGENTE = "http://127.0.0.1:9787";
 
 function provar(condicao: boolean, oQue: string): void {
   if (!condicao) throw new Error(`Não aconteceu: ${oQue}`);
@@ -82,8 +96,9 @@ async function pedir(
   rota: string,
   corpo?: Corpo,
   token?: string,
+  api = API,
 ): Promise<Resposta> {
-  const resposta = await fetch(`${API}${rota}`, {
+  const resposta = await fetch(`${api}${rota}`, {
     method: metodo,
     headers: {
       ...(corpo === undefined ? {} : { "content-type": "application/json" }),
@@ -207,26 +222,18 @@ function restaurar(nome: string, administrador: string): Promise<Resposta> {
   );
 }
 
-async function antes(): Promise<void> {
+async function cadastrarAdministrador(): Promise<string> {
   await exigir("POST", "/instalacao/primeiro-administrador", {
     matricula: ADMIN.matricula,
     nome: "Dona da loja",
     senha: ADMIN.senha,
     pin: ADMIN.pin,
   });
-  const administrador = await doAdministrador();
 
-  await exigir(
-    "POST",
-    "/usuarios",
-    {
-      matricula: OPERADORA.matricula,
-      nome: "Maria",
-      papel: "OPERADOR_CAIXA",
-      pin: OPERADORA.pinRecebido,
-    },
-    administrador,
-  );
+  return doAdministrador();
+}
+
+async function cadastrarBolo(administrador: string): Promise<void> {
   await exigir(
     "POST",
     "/produtos",
@@ -241,6 +248,23 @@ async function antes(): Promise<void> {
     },
     administrador,
   );
+}
+
+async function antes(): Promise<void> {
+  const administrador = await cadastrarAdministrador();
+
+  await exigir(
+    "POST",
+    "/usuarios",
+    {
+      matricula: OPERADORA.matricula,
+      nome: "Maria",
+      papel: "OPERADOR_CAIXA",
+      pin: OPERADORA.pinRecebido,
+    },
+    administrador,
+  );
+  await cadastrarBolo(administrador);
 
   const venda = await diaDeCaixa(
     await tokenDe(OPERADORA.matricula, OPERADORA.pinRecebido, "PDV"),
@@ -370,11 +394,152 @@ async function reinstalada(): Promise<void> {
   await diaDeCaixa(operadora);
 }
 
+/** O que as etapas do segundo caixa passam adiante. O `codigo` é o PowerShell quem lê. */
+async function anotar(novas: Corpo): Promise<void> {
+  const lidas: unknown = await readFile(ANOTACOES, "utf8").then(JSON.parse, () => ({}));
+  await writeFile(
+    ANOTACOES,
+    JSON.stringify({ ...(ehCorpo(lidas) ? lidas : {}), ...novas }),
+  );
+}
+
+async function anotado(campo: string): Promise<string> {
+  const lidas: unknown = JSON.parse(await readFile(ANOTACOES, "utf8"));
+  if (!ehCorpo(lidas)) throw new Error("Anotações da etapa anterior ilegíveis.");
+  return texto(lidas, campo);
+}
+
+/** Como a tela fala com o Agente: a origem é a dela, e é o que ele confere. */
+async function aoAgente(rota: string, corpo?: Corpo): Promise<Corpo> {
+  const resposta = await fetch(`${AGENTE}${rota}`, {
+    method: corpo === undefined ? "GET" : "POST",
+    headers: {
+      origin: API_DO_CAIXA,
+      "x-erp-agente": await anotado("segredo"),
+      ...(corpo === undefined ? {} : { "content-type": "application/json" }),
+    },
+    ...(corpo === undefined ? {} : { body: JSON.stringify(corpo) }),
+  });
+  const lido: unknown = await resposta.json();
+  if (!resposta.ok || !ehCorpo(lido) || lido["tipo"] === "ERRO") {
+    throw new Error(
+      `O Agente recusou ${rota}: ${String(resposta.status)} ${JSON.stringify(lido)}`,
+    );
+  }
+  return lido;
+}
+
+async function adicionarCaixa(): Promise<void> {
+  const administrador = await cadastrarAdministrador();
+  await cadastrarBolo(administrador);
+
+  const oferta = await exigir("POST", "/estacoes", { nome: "Caixa 2" }, administrador);
+  await anotar({
+    codigo: texto(oferta, "codigo"),
+    estacao: texto(parte(oferta, "estacao"), "id"),
+  });
+}
+
+async function abrirCaixa(): Promise<void> {
+  const api = `${API_DO_CAIXA}/api`;
+  const entrada = await exigir(
+    "POST",
+    "/acesso/login",
+    {
+      matricula: ADMIN.matricula,
+      segredo: ADMIN.pin,
+      contexto: "PDV",
+      dispositivoId: randomUUID(),
+    },
+    undefined,
+    api,
+  );
+  const token = texto(entrada, "token");
+  provar(true, "o PIN entra pela tela do segundo caixa");
+
+  const contexto = await exigir("GET", "/pdv/contexto", undefined, token, api);
+  await exigir(
+    "POST",
+    "/caixa/abrir",
+    { estacaoId: await anotado("estacao"), fundoTroco: String(FUNDO) },
+    token,
+    api,
+  );
+  await anotar({
+    segredo: texto(parte(contexto, "agente"), "segredo"),
+    operador: texto(parte(contexto, "operador"), "id"),
+  });
+
+  // O que a tela faz ao abrir. Baixa o catálogo, de onde sai o preço sem servidor.
+  await aoAgente("/sincronizar", {});
+  provar(
+    (await aoAgente("/estado"))["tipo"] === "CONECTADO",
+    "a chave que o instalador recebeu abre o servidor",
+  );
+}
+
+async function venderSemServidor(): Promise<void> {
+  const tela = await fetch(`${API_DO_CAIXA}/api/pdv/contexto`).catch(() => undefined);
+  provar(tela === undefined, "o servidor da loja está mesmo fora");
+
+  const venda = await aoAgente("/venda/iniciar", {
+    estacaoId: await anotado("estacao"),
+    operadorId: await anotado("operador"),
+  });
+  const id = texto(venda, "id");
+  await aoAgente("/venda/item", { codigo: CODIGO });
+  await aoAgente("/venda/pagamento", { forma: "DINHEIRO", valor: String(PRECO) });
+  await aoAgente("/venda/finalizar", { vendaId: id });
+  await conferirGuardada();
+}
+
+async function conferirGuardada(): Promise<void> {
+  provar(
+    (await aoAgente("/estado"))["pendentes"] === 1,
+    "a venda está guardada no segundo caixa",
+  );
+}
+
+async function conferirEntregue(): Promise<void> {
+  const administrador = await tokenDe(ADMIN.matricula, ADMIN.pin, "PDV");
+
+  for (let tentativa = 0; tentativa < 30; tentativa += 1) {
+    if ((await aoAgente("/estado"))["pendentes"] === 0) break;
+    await aoAgente("/sincronizar", {});
+    await new Promise((resolver) => setTimeout(resolver, 1_000));
+  }
+  const fila = await aoAgente("/estado");
+  provar(
+    fila["pendentes"] === 0 && fila["recusadas"] === 0,
+    "o servidor recebeu a venda, e não recusou nenhuma",
+  );
+
+  // No servidor ela ganha outro identificador; quem a encontra é a gaveta.
+  const conferencia = await exigir(
+    "POST",
+    "/caixa/fechar",
+    {
+      estacaoId: await anotado("estacao"),
+      contadoEmDinheiro: String(FUNDO + PRECO),
+    },
+    administrador,
+  );
+  provar(
+    texto(conferencia, "divergenciaEmDinheiro") === "0",
+    "o segundo caixa fechou, e a gaveta bateu com a venda feita sem servidor",
+  );
+}
+
 const etapas: Readonly<Record<string, () => Promise<void>>> = {
   antes,
   intacta,
   depois,
   reinstalada,
+  "adicionar-caixa": adicionarCaixa,
+  "abrir-caixa": abrirCaixa,
+  "vender-sem-servidor": venderSemServidor,
+  "conferir-guardada": conferirGuardada,
+  "conferir-entregue": conferirEntregue,
 };
 const etapa = etapas[process.argv[2] ?? ""];
 

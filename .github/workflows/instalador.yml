@@ -96,7 +96,7 @@ jobs:
   # errada e atalho que não abre só aparecem instalando — e antes disto quem
   # descobria era a loja. O runner é um Windows com direito de administrador e é
   # jogado fora no fim: o lugar certo para tentar. Cada prova tem o seu, porque as
-  # duas começam de um computador que nunca viu o sistema.
+  # três começam de um computador que nunca viu o sistema.
   instalar:
     name: Provar a instalação
     needs: compilar
@@ -143,11 +143,34 @@ jobs:
           -Anterior (Get-Item anterior/*.exe).FullName
           -Nova (Get-Item nova/*.exe).FullName
 
-  # ── Só o que passou nas duas provas ganha o nome que se baixa ─────────────
+  # O segundo caixa sai de dentro do instalador principal, baixado do servidor como
+  # na loja (ADR-0036).
+  segundo-caixa:
+    name: Provar o segundo caixa
+    needs: compilar
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@v4
+        with:
+          name: instalador-em-prova
+          path: nova
+      - name: Ligar, vender sem o servidor e entregar
+        shell: pwsh
+        run: apps/instalador/provas/segundo-caixa.ps1 -Instalador (Get-Item nova/*.exe).FullName
+
+  # ── Só o que passou nas três provas ganha o nome que se baixa ─────────────
   entregar:
     name: Entregar
-    needs: [instalar, atualizar]
-    if: ${{ !cancelled() && needs.instalar.result == 'success' && needs.atualizar.result == 'success' }}
+    needs: [instalar, atualizar, segundo-caixa]
+    # `!cancelled()` porque o `compilar-anterior` pulado contaminaria este.
+    if: >-
+      !cancelled() && needs.instalar.result == 'success' && needs.atualizar.result == 'success'
+      && needs.segundo-caixa.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
