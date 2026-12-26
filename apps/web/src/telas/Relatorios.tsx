@@ -155,6 +155,7 @@ export function Relatorios(): ReactNode {
 
   return (
     <section className="flex flex-col gap-6">
+      <h1 className="text-xl font-semibold text-tinta">Relatórios</h1>
       <form
         className="flex flex-col gap-3"
         onSubmit={(evento) => {

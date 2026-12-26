@@ -1,9 +1,11 @@
-import { Botao, Carregando } from "@erp/ui";
+import { Carregando } from "@erp/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { useSessao } from "@erp/cliente-api";
 import { BarreiraDeErro } from "./BarreiraDeErro.js";
+import { MenuLateral } from "./componentes/MenuLateral.js";
 import type { Destino } from "./destino.js";
+import type { Secao } from "./secoes.js";
 import { Auditoria } from "./telas/Auditoria.js";
 import { Caixas } from "./telas/Caixas.js";
 import { Categorias } from "./telas/Categorias.js";
@@ -92,48 +94,8 @@ export function App(): ReactNode {
   return <Retaguarda />;
 }
 
-/**
- * Telas da retaguarda.
- *
- * Cada seção declara a permissão que a habilita. Mostrar uma aba que só
- * responde "sem permissão" ao ser clicada é pior do que escondê-la: o usuário
- * tenta, falha e abre chamado perguntando o que está quebrado.
- *
- * `undefined` significa "basta estar autenticado".
- */
-const SECOES = [
-  { chave: "INICIO", rotulo: "Início", permissao: "relatorio:vendas" },
-  { chave: "PRODUTOS", rotulo: "Produtos", permissao: undefined },
-  // Separada do cadastro de propósito: aqui se bipa o código e o preço aparece
-  // grande, para responder ao cliente que perguntou no balcão. A lista de
-  // cadastro responde outra pergunta — "que produtos eu tenho".
-  { chave: "CONSULTA", rotulo: "Consulta de preço", permissao: undefined },
-  { chave: "ESTOQUE", rotulo: "Estoque", permissao: undefined },
-  { chave: "CONTAGEM", rotulo: "Contagem", permissao: "estoque:inventario" },
-  { chave: "COMPRAS", rotulo: "Compras", permissao: "estoque:entrada" },
-  { chave: "CLIENTES", rotulo: "Clientes", permissao: "cliente:consultar" },
-  { chave: "FORNECEDORES", rotulo: "Fornecedores", permissao: "fornecedor:consultar" },
-  { chave: "CATEGORIAS", rotulo: "Categorias", permissao: "categoria:gerenciar" },
-  { chave: "USUARIOS", rotulo: "Usuários", permissao: "usuario:criar" },
-  { chave: "CAIXAS", rotulo: "Caixas", permissao: "relatorio:vendas" },
-  // As máquinas, e não os turnos: "Caixas" já é a abertura e o fechamento.
-  { chave: "COMPUTADORES", rotulo: "Computadores", permissao: "usuario:criar" },
-  { chave: "RELATORIOS", rotulo: "Relatórios", permissao: "relatorio:vendas" },
-  { chave: "FINANCEIRO", rotulo: "Financeiro", permissao: "financeiro:ver" },
-  // Sem permissão declarada: todo mundo consulta o cabeçalho da loja, que sai
-  // impresso em cada cupom. Só o `PUT` exige `config:empresa`, no servidor.
-  { chave: "EMPRESA", rotulo: "Empresa", permissao: undefined },
-  { chave: "NOTA_FISCAL", rotulo: "Nota fiscal", permissao: "fiscal:configurar" },
-  // Como a loja vende. Como a empresa, todos leem — só o gerente grava.
-  { chave: "CONFIGURACAO", rotulo: "Configuração", permissao: undefined },
-  { chave: "AUDITORIA", rotulo: "Auditoria", permissao: "auditoria:consultar" },
-  { chave: "COPIAS", rotulo: "Cópias de segurança", permissao: "backup:executar" },
-] as const;
-
-type Secao = (typeof SECOES)[number]["chave"];
-
 function Retaguarda(): ReactNode {
-  const { usuario, sair, pode } = useSessao();
+  const { pode } = useSessao();
   const conteudo = useRef<HTMLElement>(null);
   // O Início mostra o faturamento: quem não pode vê-lo abre em Produtos, como
   // sempre abriu, e não numa tela que só diz "sem permissão".
@@ -141,7 +103,6 @@ function Retaguarda(): ReactNode {
     secao: pode("relatorio:vendas") ? "INICIO" : "PRODUTOS",
   }));
   const { secao, destino } = aberta;
-  const [menuAberto, setMenuAberto] = useState(false);
 
   // O botão do aviso some junto com o Início, e o foco cairia no nada: quem usa
   // teclado recomeçaria do topo da página. A tela que já tem campo em foco fica
@@ -152,64 +113,27 @@ function Retaguarda(): ReactNode {
     }
   }, [destino]);
 
-  const visiveis = SECOES.filter(
-    (atual) => atual.permissao === undefined || pode(atual.permissao),
-  );
-
-  const soNoMenu = menuAberto ? "flex" : "hidden sm:flex";
+  function abrir(proxima: { secao: Secao; destino?: Destino }): void {
+    setAberta(proxima);
+    // O menu fica parado enquanto a página rola: sem isto, quem desceu até o
+    // fim de uma lista abriria a tela seguinte pelo meio.
+    document.documentElement.scrollTop = 0;
+  }
 
   return (
-    <div className="min-h-screen">
-      <header className="border-b border-borda bg-papel">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          {/*
-            No celular, as seções ocupavam metade da tela antes do
-            conteúdo — e é com o celular na mão que se conta o estoque.
-          */}
-          <Botao
-            tom="secundario"
-            className="sm:hidden"
-            aria-expanded={menuAberto}
-            onClick={() => {
-              setMenuAberto(!menuAberto);
-            }}
-          >
-            Menu
-          </Botao>
-          <nav
-            className={`${soNoMenu} flex-wrap items-center gap-2`}
-            aria-label="Seções da retaguarda"
-          >
-            {visiveis.map((atual) => (
-              <Botao
-                key={atual.chave}
-                tom={secao === atual.chave ? "primario" : "secundario"}
-                aria-current={secao === atual.chave ? "page" : undefined}
-                onClick={() => {
-                  setAberta({ secao: atual.chave });
-                  setMenuAberto(false);
-                }}
-              >
-                {atual.rotulo}
-              </Botao>
-            ))}
-          </nav>
-
-          <div className={`${soNoMenu} items-center gap-3 text-sm text-tinta-suave`}>
-            <span>
-              {usuario?.nome} · {usuario?.papel}
-            </span>
-            <Botao tom="secundario" onClick={() => void sair()}>
-              Sair
-            </Botao>
-          </div>
-        </div>
-      </header>
+    <div className="min-h-screen lg:flex">
+      <MenuLateral
+        secao={secao}
+        aoAbrir={(escolhida) => {
+          abrir({ secao: escolhida });
+        }}
+      />
 
       <main
         ref={conteudo}
+        id="conteudo"
         tabIndex={-1}
-        className="mx-auto max-w-5xl px-4 py-6 focus-visible:outline-none"
+        className="mx-auto w-full max-w-6xl min-w-0 px-4 py-6 focus-visible:outline-none lg:px-6"
       >
         {/*
           A barreira envolve só o conteúdo, e não a página: se uma tela quebra,
@@ -222,7 +146,7 @@ function Retaguarda(): ReactNode {
             secao={secao}
             destino={destino}
             aoIr={(proximo) => {
-              setAberta({ secao: proximo.secao, destino: proximo });
+              abrir({ secao: proximo.secao, destino: proximo });
             }}
           />
         </BarreiraDeErro>

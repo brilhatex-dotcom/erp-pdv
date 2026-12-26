@@ -42,7 +42,9 @@ git branch -r                       # o que existe
 git log --oneline origin/main..origin/<branch>   # o que ela tem a mais
 ```
 
-Em 26/12/2026, nenhuma funcionalidade. As notas simuladas do treinamento (ADR-0040)
+Em 26/12/2026, só o **menu lateral da retaguarda** (`componentes/MenuLateral.tsx`,
+`secoes.ts`), em `claude/busy-knuth-nhll3x`: pedido depois que o responsável pelo produto
+testou o `0.9.0-teste` no Windows dele, com a primeira venda certa. As notas simuladas do treinamento (ADR-0040)
 entraram pelo PR 26; o cadastro fiscal (ADR-0039) e a comparação dos provedores, pelo
 PR 25; a contagem de estoque (ADR-0038), pelo PR 24.
 

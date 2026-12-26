@@ -2,6 +2,8 @@ import { mensagemDe, useSessao } from "@erp/cliente-api";
 import { Botao, CampoTexto, Carregando, ErroDeTela, Vazio } from "@erp/ui";
 import { type ReactNode, type SyntheticEvent, useEffect, useRef, useState } from "react";
 
+import { nomeDoPapel, PAPEIS } from "../papeis.js";
+
 interface UsuarioDaLista {
   readonly id: string;
   readonly matricula: string;
@@ -13,21 +15,6 @@ interface UsuarioDaLista {
   readonly temSenha: boolean;
 }
 
-/** Os papéis, com o nome que o lojista entende — não o código do sistema. */
-const PAPEIS = [
-  { codigo: "OPERADOR_CAIXA", rotulo: "Operador de caixa", onde: "Só o PDV" },
-  { codigo: "SUPERVISOR", rotulo: "Supervisor", onde: "PDV, com cancelamento e sangria" },
-  {
-    codigo: "ESTOQUISTA",
-    rotulo: "Estoquista",
-    onde: "Produtos, estoque e fornecedores",
-  },
-  { codigo: "FINANCEIRO", rotulo: "Financeiro", onde: "Contas e relatórios" },
-  { codigo: "GERENTE", rotulo: "Gerente", onde: "Quase tudo" },
-  { codigo: "CONTADOR", rotulo: "Contador", onde: "Somente leitura" },
-  { codigo: "ADMIN", rotulo: "Administrador", onde: "Tudo, incluindo usuários" },
-] as const;
-
 type Fase =
   | { readonly fase: "LISTA" }
   | { readonly fase: "CADASTRANDO" }
@@ -38,10 +25,6 @@ type Estado =
   | { readonly fase: "CARREGANDO" }
   | { readonly fase: "PRONTO"; readonly itens: readonly UsuarioDaLista[] }
   | { readonly fase: "FALHOU"; readonly mensagem: string };
-
-function rotuloDoPapel(codigo: string): string {
-  return PAPEIS.find((papel) => papel.codigo === codigo)?.rotulo ?? codigo;
-}
 
 /**
  * Gestão de usuários.
@@ -163,7 +146,7 @@ export function Usuarios(): ReactNode {
                     <span className="ml-2 text-xs text-tinta-suave">(você)</span>
                   )}
                 </td>
-                <td className="py-2 text-tinta-suave">{rotuloDoPapel(item.papel)}</td>
+                <td className="py-2 text-tinta-suave">{nomeDoPapel(item.papel)}</td>
                 <td className="py-2 text-sm text-tinta-suave">
                   {!item.ativo && (
                     // Cor não é a única pista: o texto diz "Inativo".

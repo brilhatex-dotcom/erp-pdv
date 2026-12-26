@@ -91,6 +91,7 @@ export function Caixas({
 
   return (
     <section className="flex flex-col gap-4">
+      <h1 className="text-xl font-semibold text-tinta">Caixas</h1>
       <header className="flex flex-wrap items-end gap-3">
         <CampoTexto
           rotulo="De"

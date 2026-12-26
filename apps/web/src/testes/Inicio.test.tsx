@@ -78,7 +78,7 @@ async function montar(
       <App />
     </ProvedorSessao>,
   );
-  await screen.findByText(/^Ana ·/);
+  await screen.findByRole("button", { name: "Sair" });
 
   return { urls };
 }

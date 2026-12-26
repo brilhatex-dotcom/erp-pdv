@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -1479,6 +1479,33 @@ describe("Abas da retaguarda", () => {
     expect(screen.getByRole("button", { name: "Categorias" })).toBeVisible();
     // Estoquista não tem `cliente:consultar`.
     expect(screen.queryByRole("button", { name: "Clientes" })).not.toBeInTheDocument();
+  });
+
+  it("agrupa as seções, e o grupo sem nada para a pessoa não aparece", async () => {
+    montarApp({ "/api/acesso/eu": () => json(200, ESTOQUISTA) });
+
+    const mercadoria = await screen.findByRole("list", { name: "Mercadoria" });
+    expect(within(mercadoria).getByRole("button", { name: "Estoque" })).toBeVisible();
+    // Estoquista não vê financeiro nem relatório: o título ficaria sozinho.
+    expect(screen.queryByText("Dinheiro")).not.toBeInTheDocument();
+  });
+
+  it("mostra quem está usando, com o papel por extenso, e deixa sair", async () => {
+    const { chamadas } = montarApp({ "/api/acesso/eu": () => json(200, ESTOQUISTA) });
+
+    expect(await screen.findByText("Estoquista")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Sair" }));
+    expect(await screen.findByRole("button", { name: "Entrar" })).toBeVisible();
+    expect(chamadas).toContain("/api/acesso/sair");
+  });
+
+  it("trocar de seção abre a nova pelo começo", async () => {
+    montarApp({ "/api/acesso/eu": () => json(200, ESTOQUISTA) });
+
+    const outra = await screen.findByRole("button", { name: "Categorias" });
+    document.documentElement.scrollTop = 900;
+    await userEvent.click(outra);
+    expect(document.documentElement.scrollTop).toBe(0);
   });
 
   it("a aba ativa é anunciada para o leitor de tela", async () => {
