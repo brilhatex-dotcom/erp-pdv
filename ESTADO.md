@@ -42,9 +42,8 @@ git branch -r                       # o que existe
 git log --oneline origin/main..origin/<branch>   # o que ela tem a mais
 ```
 
-Em 25/12/2026, só a **contagem de estoque** (ADR-0038), em `claude/busy-knuth-nhll3x`, à
-espera do PR. O segundo caixa (ADR-0036) entrou pelo PR 22 e a tela da impressora
-(ADR-0037), pelo PR 23.
+Nada em 26/12/2026: o segundo caixa (ADR-0036) entrou pelo PR 22, a tela da impressora
+(ADR-0037), pelo PR 23, e a contagem de estoque (ADR-0038), pelo PR 24.
 
 > `claude/jolly-planck-c0ues8` (a V1 do balcão) entrou na `main` em 22/12/2026, pelo
 > PR 16, depois de **dois meses parada**. Nesse intervalo outra sessão partiu da
