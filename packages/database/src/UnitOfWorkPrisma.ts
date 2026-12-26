@@ -27,6 +27,10 @@ import { CompraRepositorioPrisma } from "./repositorios/CompraRepositorioPrisma.
 import { ContagemRepositorioPrisma } from "./repositorios/ContagemRepositorioPrisma.js";
 import { EmpresaRepositorioPrisma } from "./repositorios/EmpresaRepositorioPrisma.js";
 import { EstoqueRepositorioPrisma } from "./repositorios/EstoqueRepositorioPrisma.js";
+import {
+  ConfiguracaoFiscalRepositorioPrisma,
+  PerfilTributarioRepositorioPrisma,
+} from "./repositorios/FiscalRepositorioPrisma.js";
 import { OutboxRepositorioPrisma } from "./repositorios/OutboxRepositorioPrisma.js";
 import { ProdutoRepositorioPrisma } from "./repositorios/ProdutoRepositorioPrisma.js";
 import { TituloRepositorioPrisma } from "./repositorios/TituloRepositorioPrisma.js";
@@ -139,6 +143,8 @@ export function montarRepositorios(tx: Prisma.TransactionClient): Repositorios {
     fornecedores: new FornecedorRepositorioPrisma(tx),
     notasDeCompra: new CompraRepositorioPrisma(tx),
     configuracao: new ConfiguracaoLojaRepositorioPrisma(tx),
+    configuracaoFiscal: new ConfiguracaoFiscalRepositorioPrisma(tx),
+    perfisTributarios: new PerfilTributarioRepositorioPrisma(tx),
     devolucoes: new DevolucaoRepositorioPrisma(tx),
     auditoria: new AuditoriaRepositorioPrisma(tx),
     imagens: new ImagemRepositorioPrisma(tx),

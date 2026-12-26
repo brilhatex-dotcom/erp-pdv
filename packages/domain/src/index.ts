@@ -256,6 +256,43 @@ export {
   type Segmento,
 } from "./configuracao/ConfiguracaoLoja.js";
 
+// ── Fiscal ──────────────────────────────────────────────────────────────
+export {
+  CEST,
+  ehOrigemMercadoria,
+  NCM,
+  ORIGEM_PADRAO,
+  type OrigemMercadoria,
+  ORIGENS_MERCADORIA,
+} from "./fiscal/codigos.js";
+export {
+  ConfiguracaoFiscal,
+  impedimentoParaEmitir,
+} from "./fiscal/ConfiguracaoFiscal.js";
+export {
+  type DadosFiscaisDoProduto,
+  type PendenciaFiscal,
+  pendenciasFiscais,
+} from "./fiscal/DadosFiscaisDoProduto.js";
+export {
+  type ContextoFiscal,
+  type DadosPerfilTributario,
+  PerfilTributario,
+} from "./fiscal/PerfilTributario.js";
+export {
+  classificacaoObrigatoriaDesde,
+  type CombinacoesAceitas,
+  combinacoesAceitas,
+  type ModeloDePerfil,
+  modelosDePerfil,
+  NATUREZAS_DE_VENDA,
+  type NaturezaDeVenda,
+  regimeAtendido,
+  type RegimeAtendido,
+  SITUACOES_ICMS,
+  type SituacaoIcms,
+} from "./fiscal/tabelaNfce.js";
+
 // ── Identidade ──────────────────────────────────────────────────────────
 export { CredencialHash } from "./identidade/CredencialHash.js";
 export {

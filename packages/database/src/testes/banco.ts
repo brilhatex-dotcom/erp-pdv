@@ -93,6 +93,8 @@ export async function limparBanco(prisma: PrismaClient): Promise<void> {
       "permissoes_papel",
       "papeis",
       "categorias",
+      "perfis_tributarios",
+      "configuracao_fiscal",
       "clientes",
       "fornecedores",
       "empresas",

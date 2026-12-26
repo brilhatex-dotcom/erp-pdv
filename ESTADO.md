@@ -3,7 +3,7 @@
 > **Leia este arquivo primeiro.** Ele existe para que qualquer sessão nova de
 > desenvolvimento continue de onde a anterior parou, sem reimplementar o que já existe.
 >
-> Última atualização: **25/12/2026** · Ramo de referência: **`main`**
+> Última atualização: **26/12/2026** · Ramo de referência: **`main`**
 >
 > ⚠️ **Há trabalho vivo fora de `main`.** Confira a §0.1 antes de começar qualquer coisa
 > que toque o PDV, a impressão ou a contingência offline.
@@ -42,7 +42,8 @@ git branch -r                       # o que existe
 git log --oneline origin/main..origin/<branch>   # o que ela tem a mais
 ```
 
-Nada em 26/12/2026: o segundo caixa (ADR-0036) entrou pelo PR 22, a tela da impressora
+Em 26/12/2026, o **cadastro fiscal** (ADR-0039) e a comparação dos provedores, em
+`claude/busy-knuth-nhll3x`, à espera do PR. Antes disso: o segundo caixa (ADR-0036) entrou pelo PR 22, a tela da impressora
 (ADR-0037), pelo PR 23, e a contagem de estoque (ADR-0038), pelo PR 24.
 
 > `claude/jolly-planck-c0ues8` (a V1 do balcão) entrou na `main` em 22/12/2026, pelo
@@ -86,6 +87,7 @@ movimentação é o pior de resolver.
 | **Produtos — cadastro completo** | ✅ Completo, ponta a ponta | `casos-de-uso/catalogo/`, `rotas/produtos.ts`, `telas/Produtos.tsx` |
 | **Estoque — movimento, saldo e extrato** | ✅ Completo, ponta a ponta | `casos-de-uso/estoque/`, `consultas/estoque.ts`, `rotas/estoque.ts`, `telas/Estoque.tsx` |
 | **Estoque — contagem** | ✅ Completo, ponta a ponta, com a loja aberta (ADR-0038) | `domain/src/estoque/contagem/`, `casos-de-uso/estoque/`, `consultas/contagem.ts`, `rotas/contagem.ts`, `telas/contagem/` |
+| **Fiscal — cadastro** | ✅ Ligar o módulo, regras de imposto, NCM/CEST/origem e preenchimento em lote (ADR-0039). **Não emite nota** — §2.3 | `domain/src/fiscal/`, `casos-de-uso/fiscal/`, `consultas/fiscal.ts`, `rotas/fiscal.ts`, `telas/NotaFiscal.tsx` |
 | **Compras — entrada de mercadoria** | ✅ Completo, ponta a ponta | `domain/compras/`, `casos-de-uso/compras/`, `rotas/compras.ts`, `telas/Compras.tsx` |
 | Barreira de erro da retaguarda | ✅ Tela que quebra não derruba a página | `apps/web/src/BarreiraDeErro.tsx` |
 | Cupom ESC/POS e gaveta | ✅ Completo, sem hardware nativo | `packages/printing/src/` |
@@ -315,9 +317,13 @@ serviços, e há mais a observar no Windows:
 O plano é usar até lá o `ProvedorFiscalSimulado` (ADR-0022), que cobre emissão,
 rejeição, cancelamento, inutilização, XML, DANFE, contingência e eventos.
 
-⚠️ **Conferido em 26/12/2026: nada disso existe no código ainda.** Não há a porta
-`ProvedorFiscal`, nem o simulado, nem NCM, CFOP ou situação tributária no produto; só os
-dados da empresa. É o primeiro passo do fiscal, e não depende de contratar ninguém.
+| Passo, sem contratar ninguém | Situação em 26/12/2026 |
+|---|---|
+| Cadastro fiscal: módulo, regras, NCM/CEST/origem, lote | ✅ ADR-0039 |
+| Porta `ProvedorFiscal`, o nulo e o simulado | ⬜ |
+| Documento, série e número por caixa, fila de emissão, tela de notas | ⬜ |
+| DANFE no cupom, contingência e treinamento | ⬜ |
+
 Provedores, preços e o que provar antes de escolher:
 `docs/fiscal/COMPARATIVO-PROVEDORES.md`. **Falta saber o estado da primeira loja.**
 

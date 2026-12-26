@@ -1,4 +1,10 @@
-import { Identificador, type Produto } from "@erp/domain";
+import type { FiscalBruto } from "@erp/application";
+import {
+  Identificador,
+  ORIGENS_MERCADORIA,
+  type OrigemMercadoria,
+  type Produto,
+} from "@erp/domain";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 
@@ -56,6 +62,8 @@ const zUnidade = z.enum([
   "SC",
 ]);
 
+const ORIGENS = Object.keys(ORIGENS_MERCADORIA) as OrigemMercadoria[];
+
 const zReferencia = z.object({
   tipo: z.enum(["EAN", "FABRICANTE", "ORIGINAL", "SIMILAR", "INTERNO", "FORNECEDOR"]),
   valor: zTexto(60),
@@ -90,6 +98,15 @@ const camposProduto = {
   fornecedorId: z.uuid().optional(),
   imagemId: z.uuid().optional(),
   botaoRapido: z.boolean().optional(),
+  /** Ausente: a tela não mostrou estes campos, e o que está gravado fica. */
+  fiscal: z
+    .object({
+      ncm: z.string().max(20).optional(),
+      cest: z.string().max(20).optional(),
+      origem: z.enum(ORIGENS).optional(),
+      perfilTributarioId: z.uuid().optional(),
+    })
+    .optional(),
 };
 
 const corpoCadastro = z.object({
@@ -232,6 +249,7 @@ export function rotasDeProdutos(servidor: FastifyInstance, container: Container)
         fornecedorId: identificadorValidadoOpcional(entrada.data.fornecedorId),
         imagemId: identificadorValidadoOpcional(entrada.data.imagemId),
         botaoRapido: entrada.data.botaoRapido,
+        fiscal: interpretarFiscal(entrada.data.fiscal),
       });
 
       if (resultado.isErr()) return responderErro(resposta, resultado.error);
@@ -284,6 +302,7 @@ export function rotasDeProdutos(servidor: FastifyInstance, container: Container)
         fornecedorId: identificadorValidadoOpcional(entrada.data.fornecedorId),
         imagemId: identificadorValidadoOpcional(entrada.data.imagemId),
         botaoRapido: entrada.data.botaoRapido,
+        fiscal: interpretarFiscal(entrada.data.fiscal),
         usuarioId,
         podeAlterarPreco: await autenticadoTem(
           container,
@@ -369,6 +388,12 @@ function apresentarProduto(
     fornecedorId: produto.fornecedorId?.valor,
     imagemId: produto.imagemId?.valor,
     botaoRapido: produto.botaoRapido,
+    fiscal: {
+      ncm: produto.ncm?.valor,
+      cest: produto.cest?.valor,
+      origem: produto.origem,
+      perfilTributarioId: produto.perfilTributarioId?.valor,
+    },
     ativo: produto.ativo,
   };
 }
@@ -387,6 +412,18 @@ function identificadorDaRota(requisicao: FastifyRequest): Identificador | undefi
 /** Inteiro em texto (centavos ou milésimos) para `bigint`, mantendo o ausente. */
 function inteiroOpcional(bruto: string | undefined): bigint | undefined {
   return bruto === undefined ? undefined : BigInt(bruto);
+}
+
+/** Os códigos seguem em texto: quem diz se o NCM vale é o domínio. */
+function interpretarFiscal(
+  bruto: z.infer<typeof corpoCadastro>["fiscal"],
+): FiscalBruto | undefined {
+  return bruto === undefined
+    ? undefined
+    : {
+        ...bruto,
+        perfilTributarioId: identificadorValidadoOpcional(bruto.perfilTributarioId),
+      };
 }
 
 /** Fator vem em texto e vira `bigint` aqui, na fronteira — não no domínio. */

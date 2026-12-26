@@ -9,8 +9,8 @@ import {
 import { type ReactNode, useState } from "react";
 
 import { haQuantoTempo } from "../CopiasDeSeguranca.js";
+import { Aviso } from "../../componentes/Aviso.js";
 import {
-  Aviso,
   CAMINHO_DAS_CONTAGENS,
   comUnidade,
   Pergunta,

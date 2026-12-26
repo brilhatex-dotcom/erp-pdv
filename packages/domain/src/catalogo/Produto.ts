@@ -1,5 +1,12 @@
 import { normalizarParaBusca } from "@erp/utils";
 
+import {
+  type CEST,
+  type NCM,
+  ORIGEM_PADRAO,
+  type OrigemMercadoria,
+} from "../fiscal/codigos.js";
+import type { DadosFiscaisDoProduto } from "../fiscal/DadosFiscaisDoProduto.js";
 import { AggregateRoot } from "../shared/AggregateRoot.js";
 import { ErroValidacao } from "../shared/DomainError.js";
 import type { Identificador } from "../shared/Identificador.js";
@@ -69,6 +76,10 @@ export interface DadosProduto {
    * fiscal pode depender disso.
    */
   readonly perfilTributarioId?: Identificador | undefined;
+  readonly ncm?: NCM | undefined;
+  readonly cest?: CEST | undefined;
+  /** Ausente é nacional, que é quase tudo que se vende no bairro. */
+  readonly origem?: OrigemMercadoria | undefined;
   readonly ativo?: boolean | undefined;
   /**
    * Abaixo disto, o produto entra na lista de reposição. Na unidade base.
@@ -115,6 +126,9 @@ export class Produto extends AggregateRoot {
   #codigoBalanca: string | undefined;
   #categoriaId: Identificador | undefined;
   #perfilTributarioId: Identificador | undefined;
+  #ncm: NCM | undefined;
+  #cest: CEST | undefined;
+  #origem: OrigemMercadoria;
   readonly #referencias: ReferenciaProduto[];
   readonly #embalagens: Embalagem[];
   #ativo: boolean;
@@ -138,6 +152,9 @@ export class Produto extends AggregateRoot {
       dados.codigoBalanca?.trim() === "" ? undefined : dados.codigoBalanca?.trim();
     this.#categoriaId = dados.categoriaId;
     this.#perfilTributarioId = dados.perfilTributarioId;
+    this.#ncm = dados.ncm;
+    this.#cest = dados.cest;
+    this.#origem = dados.origem ?? ORIGEM_PADRAO;
     this.#referencias = [...(dados.referencias ?? [])];
     this.#embalagens = [...(dados.embalagens ?? [])];
     this.#ativo = dados.ativo ?? true;
@@ -306,6 +323,18 @@ export class Produto extends AggregateRoot {
 
   get perfilTributarioId(): Identificador | undefined {
     return this.#perfilTributarioId;
+  }
+
+  get ncm(): NCM | undefined {
+    return this.#ncm;
+  }
+
+  get cest(): CEST | undefined {
+    return this.#cest;
+  }
+
+  get origem(): OrigemMercadoria {
+    return this.#origem;
   }
 
   get referencias(): readonly ReferenciaProduto[] {
@@ -620,8 +649,17 @@ export class Produto extends AggregateRoot {
     this.#categoriaId = categoriaId;
   }
 
-  definirPerfilTributario(perfilTributarioId: Identificador | undefined): void {
-    this.#perfilTributarioId = perfilTributarioId;
+  /**
+   * Substitui os dados fiscais por inteiro: o que não vier, sai.
+   *
+   * Sempre válido, inclusive vazio — o que falta para emitir é assunto do módulo
+   * fiscal (`pendenciasFiscais`), e nunca impede de cadastrar ou vender.
+   */
+  definirDadosFiscais(dados: DadosFiscaisDoProduto): void {
+    this.#ncm = dados.ncm;
+    this.#cest = dados.cest;
+    this.#origem = dados.origem;
+    this.#perfilTributarioId = dados.perfilTributarioId;
   }
 
   definirCodigoBarras(codigoBarras: CodigoBarras | undefined): void {

@@ -6,6 +6,7 @@ import {
   estoqueMovimentado,
   Identificador,
   MovimentoEstoque,
+  PerfilTributario,
   Produto,
   Quantidade,
   ReferenciaProduto,
@@ -27,6 +28,7 @@ import {
 } from "../mapeadores/comuns.js";
 import { CaixaRepositorioPrisma } from "../repositorios/CaixaRepositorioPrisma.js";
 import { EstoqueRepositorioPrisma } from "../repositorios/EstoqueRepositorioPrisma.js";
+import { PerfilTributarioRepositorioPrisma } from "../repositorios/FiscalRepositorioPrisma.js";
 import { OutboxRepositorioPrisma } from "../repositorios/OutboxRepositorioPrisma.js";
 import { ProdutoRepositorioPrisma } from "../repositorios/ProdutoRepositorioPrisma.js";
 import { VendaRepositorioPrisma } from "../repositorios/VendaRepositorioPrisma.js";
@@ -183,6 +185,13 @@ describe("Catálogo — ida e volta pelo banco", () => {
     // com o módulo fiscal desligado o produto simplesmente não tem tributação.
     const categoria = proximoId();
     const perfil = proximoId();
+    await new PerfilTributarioRepositorioPrisma(prisma).salvar(
+      PerfilTributario.reconstituir(perfil, {
+        nome: "Revenda",
+        situacaoIcms: "102",
+        natureza: "5102",
+      }),
+    );
 
     const produtos = new ProdutoRepositorioPrisma(prisma);
     await produtos.salvar(

@@ -167,6 +167,28 @@ export {
   semanaIso,
 } from "./casos-de-uso/backup/retencao.js";
 
+export type { FiscalBruto } from "./casos-de-uso/catalogo/interpretarProduto.js";
+
+// ── Fiscal ──────────────────────────────────────────────────────────────
+export {
+  ClassificarProdutos,
+  type EntradaClassificarProdutos,
+} from "./casos-de-uso/fiscal/ClassificarProdutos.js";
+export {
+  DefinirModuloFiscal,
+  ObterSituacaoFiscal,
+  type SituacaoFiscal,
+} from "./casos-de-uso/fiscal/ConfigurarModuloFiscal.js";
+export {
+  DefinirRegraDeImposto,
+  type EntradaRegraDeImposto,
+} from "./casos-de-uso/fiscal/RegrasDeImposto.js";
+export type {
+  ClassificacaoEmLote,
+  ConfiguracaoFiscalRepository,
+  PerfilTributarioRepository,
+} from "./portas/repositorios/RepositoriosFiscal.js";
+
 // ── Configuração, imagens e auditoria ───────────────────────────────────
 export {
   DefinirConfiguracaoLoja,

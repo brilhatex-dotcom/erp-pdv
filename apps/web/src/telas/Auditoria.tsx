@@ -55,6 +55,8 @@ const ACOES: readonly { readonly valor: string; readonly rotulo: string }[] = [
   { valor: "COMPUTADOR_DESLIGADO", rotulo: "Computador de caixa desligado" },
   { valor: "IMPRESSORA_ESCOLHIDA", rotulo: "Impressora do caixa trocada" },
   { valor: "GAVETA_ABERTA_NO_TESTE", rotulo: "Gaveta aberta no teste" },
+  { valor: "REGRA_DE_IMPOSTO_ALTERADA", rotulo: "Regra de imposto alterada" },
+  { valor: "PRODUTOS_CLASSIFICADOS", rotulo: "Dados fiscais de produtos preenchidos" },
 ];
 
 type Estado =

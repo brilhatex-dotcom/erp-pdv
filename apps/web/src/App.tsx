@@ -21,6 +21,7 @@ import { Estoque } from "./telas/Estoque.js";
 import { Fornecedores } from "./telas/Fornecedores.js";
 import { Inicio } from "./telas/Inicio.js";
 import { Login } from "./telas/Login.js";
+import { NotaFiscal } from "./telas/NotaFiscal.js";
 import { PrimeiroAcesso } from "./telas/PrimeiroAcesso.js";
 import { Produtos } from "./telas/Produtos.js";
 import { Relatorios } from "./telas/Relatorios.js";
@@ -122,6 +123,7 @@ const SECOES = [
   // Sem permissão declarada: todo mundo consulta o cabeçalho da loja, que sai
   // impresso em cada cupom. Só o `PUT` exige `config:empresa`, no servidor.
   { chave: "EMPRESA", rotulo: "Empresa", permissao: undefined },
+  { chave: "NOTA_FISCAL", rotulo: "Nota fiscal", permissao: "fiscal:configurar" },
   // Como a loja vende. Como a empresa, todos leem — só o gerente grava.
   { chave: "CONFIGURACAO", rotulo: "Configuração", permissao: undefined },
   { chave: "AUDITORIA", rotulo: "Auditoria", permissao: "auditoria:consultar" },
@@ -161,7 +163,7 @@ function Retaguarda(): ReactNode {
       <header className="border-b border-borda bg-papel">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           {/*
-            No celular, as dezessete seções ocupavam metade da tela antes do
+            No celular, as seções ocupavam metade da tela antes do
             conteúdo — e é com o celular na mão que se conta o estoque.
           */}
           <Botao
@@ -257,6 +259,8 @@ function Conteudo({
       return <Financeiro abrirEm={destino?.secao === secao ? destino : undefined} />;
     case "EMPRESA":
       return <Empresa />;
+    case "NOTA_FISCAL":
+      return <NotaFiscal />;
     case "CONSULTA":
       return <ConsultarProduto />;
     case "ESTOQUE":

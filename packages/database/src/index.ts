@@ -75,6 +75,13 @@ export {
   type SituacaoDeSaldo,
 } from "./consultas/estoque.js";
 export {
+  type FiltroPendenciaFiscal,
+  produtosPorPerfil,
+  type ProdutoSemDadosFiscais,
+  produtosSemDadosFiscais,
+  type ProdutosSemDadosFiscais,
+} from "./consultas/fiscal.js";
+export {
   type CaixaAberto,
   caixasAbertos,
   estoquePedindoAtencao,

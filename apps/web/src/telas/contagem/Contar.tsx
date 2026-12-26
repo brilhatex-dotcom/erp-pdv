@@ -9,8 +9,8 @@ import {
 } from "@erp/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import { Aviso } from "../../componentes/Aviso.js";
 import {
-  Aviso,
   CAMINHO_DAS_CONTAGENS,
   comUnidade,
   Pergunta,

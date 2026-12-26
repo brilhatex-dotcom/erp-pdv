@@ -15,6 +15,7 @@ import {
 import { type ReactNode, type SyntheticEvent, useEffect, useRef, useState } from "react";
 
 import { EnviarImagem } from "../componentes/EnviarImagem.js";
+import { CamposFiscais, type FiscalDoProduto } from "./fiscal/CamposFiscais.js";
 
 export interface ReferenciaDoProduto {
   readonly tipo: "EAN" | "FABRICANTE" | "ORIGINAL" | "SIMILAR" | "INTERNO" | "FORNECEDOR";
@@ -50,6 +51,7 @@ export interface ProdutoDaLista {
   readonly fornecedorId?: string;
   readonly imagemId?: string;
   readonly botaoRapido?: boolean;
+  readonly fiscal?: FiscalDoProduto;
 }
 
 interface FornecedorDaLista {
@@ -355,6 +357,8 @@ function Formulario({
   const [fornecedorId, setFornecedorId] = useState(produto?.fornecedorId ?? "");
   const [imagemId, setImagemId] = useState(produto?.imagemId);
   const [botaoRapido, setBotaoRapido] = useState(produto?.botaoRapido ?? false);
+  // Ausente até alguém mexer: assim o formulário só manda o que mostrou.
+  const [fiscal, setFiscal] = useState<FiscalDoProduto | undefined>(undefined);
   const [erro, setErro] = useState<string | undefined>(undefined);
   const [salvando, setSalvando] = useState(false);
 
@@ -426,6 +430,7 @@ function Formulario({
       ...(fornecedorId === "" ? {} : { fornecedorId }),
       ...(imagemId === undefined ? {} : { imagemId }),
       botaoRapido,
+      ...(fiscal === undefined ? {} : { fiscal }),
     };
 
     try {
@@ -607,6 +612,11 @@ function Formulario({
           aoMudarFornecedor={setFornecedorId}
           aoMudarImagem={setImagemId}
           aoMudarBotaoRapido={setBotaoRapido}
+        />
+
+        <CamposFiscais
+          fiscal={fiscal ?? produto?.fiscal ?? { origem: "0" }}
+          aoMudar={setFiscal}
         />
 
         <Referencias referencias={referencias} aoMudar={setReferencias} />

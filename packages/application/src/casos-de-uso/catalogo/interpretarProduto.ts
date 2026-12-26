@@ -1,10 +1,17 @@
 import {
+  CEST,
   CodigoBarras,
   type CodigoUnidade,
   Dinheiro,
   Embalagem,
+  type DadosFiscaisDoProduto,
   type ErroValidacao,
+  type Identificador,
+  NCM,
+  ORIGEM_PADRAO,
+  type OrigemMercadoria,
   Quantidade,
+  type Result,
   ReferenciaProduto,
   type TipoReferencia,
 } from "@erp/domain";
@@ -142,4 +149,42 @@ export function interpretarCentavos(
   }
 
   return resultado.unwrap();
+}
+
+export interface FiscalBruto {
+  readonly ncm?: string | undefined;
+  readonly cest?: string | undefined;
+  readonly origem?: OrigemMercadoria | undefined;
+  readonly perfilTributarioId?: Identificador | undefined;
+}
+
+/** Ausente continua ausente: quem não vê os campos fiscais não os apaga. */
+export function interpretarFiscal(
+  bruto: FiscalBruto | undefined,
+  erros: ErroValidacao[],
+): DadosFiscaisDoProduto | undefined {
+  if (bruto === undefined) return undefined;
+
+  return {
+    ncm: interpretarCodigoFiscal(bruto.ncm, (texto) => NCM.criar(texto), erros),
+    cest: interpretarCodigoFiscal(bruto.cest, (texto) => CEST.criar(texto), erros),
+    origem: bruto.origem ?? ORIGEM_PADRAO,
+    perfilTributarioId: bruto.perfilTributarioId,
+  };
+}
+
+export function interpretarCodigoFiscal<T>(
+  bruto: string | undefined,
+  criar: (texto: string) => Result<T, ErroValidacao>,
+  erros: ErroValidacao[],
+): T | undefined {
+  const texto = textoOpcional(bruto);
+  if (texto === undefined) return undefined;
+
+  const resultado = criar(texto);
+  if (resultado.isOk()) return resultado.unwrap();
+
+  erros.push(resultado.error);
+
+  return undefined;
 }
