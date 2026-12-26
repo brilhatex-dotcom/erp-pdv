@@ -75,6 +75,43 @@ internet (Portaria SRE 40/2024).
 - NFC-e para CNPJ **continua permitida**: a proibição do Ajuste 11/2025 foi revogada pelo
   Ajuste 12/2026 antes de valer.
 
+### 5.1 As duas primeiras lojas: Pernambuco e Maranhão
+
+Conferido em 26/12/2026. Do Maranhão, o portal da Secretaria não abriu daqui: o que segue
+vem do texto do regulamento e de sites que o citam.
+
+| | Pernambuco | Maranhão |
+|---|---|---|
+| Cadastro **do fabricante** | Não exige. A nota precisa levar os dados do **responsável técnico**, que é uma empresa com CNPJ; sem eles, rejeição 972 | Nenhuma exigência encontrada. Confirmar |
+| Habilitar a loja | No e-Fisco, com certificado do dono ou do contador: tipos **83** (teste) e **84** (produção), juntos. Sai na hora | No SEFAZ.NET, pela própria loja. Automático, teste e produção |
+| CSC | ARE Virtual, até 2 por ambiente | SEFAZ.NET, até 2 por raiz de CNPJ |
+| Sem internet | ✅ Aceita. A página oficial pede o envio em **24 horas** | ⚠️ **Texto duvidoso**, abaixo |
+| Maquininha ligada ao sistema | Obrigatória, **menos para Simples Nacional e MEI**, que são o nosso público | Nenhuma exigência encontrada. Confirmar |
+| CPF ou CNPJ na nota | A partir de R$ 5.000,00 e quando o cliente pede | Igual |
+| Cancelamento | 30 minutos | 30 minutos |
+| MEI | Não é obrigado à NFC-e | O regulamento não diz. Perguntar ao contador |
+
+**A dúvida do Maranhão.** Desde 03/08/2026, o art. 231-N-J-A, I, do RICMS/MA (Resolução
+Administrativa 8/2026) admite a emissão sem internet "na hipótese de operações a que se
+referem o § 18 do art. 231-D" — que trata de **NF-e** no lugar da NFC-e. Ao pé da letra, a
+NFC-e comum ficaria sem essa saída. **Parece erro de redação**, e isto é dedução nossa: é o
+mesmo texto que o Ajuste SINIEF 13/26 pôs no ajuste da **NF-e**; a regra nacional da NFC-e
+não mudou; e a outra saída, o EPEC, acaba em 05/04/2027. O que resolve:
+
+1. a loja ou o contador perguntar **por escrito** à Secretaria do Maranhão;
+2. emitir uma nota `tpEmis=9` no ambiente de testes de lá e ver se é aceita.
+
+**Por isso, começar por Pernambuco.** Enquanto a resposta não vier, prometer ao Maranhão só
+a nota com internet; sem ela, a venda sai com recibo e a nota espera
+(`ARQUITETURA-FISCAL.md` §5.1, postura 2).
+
+**O que isto pede ao ERP, com qualquer provedor:**
+
+- [ ] Transmitir em até **24 horas** nos dois estados: é o prazo mais curto publicado.
+- [ ] Pedir CPF ou CNPJ **antes de receber**, a partir de R$ 5.000,00. O valor varia por
+      estado (a regra nacional é R$ 10.000,00): tabela com vigência, não número no código.
+- [ ] Dados do responsável técnico na nota: do fabricante ou do provedor, a combinar.
+
 ## 6. O que provar antes de escolher
 
 - [ ] Emitir com a internet desligada, imprimir e transmitir na volta.
@@ -112,6 +149,9 @@ implantação, não para a loja que precisa emitir.
 - TecnoSpeed: [PlugNotas](https://plugnotas.com.br/) · [NeverStop](https://atendimento.tecnospeed.com.br/hc/pt-br/articles/14677846968599)
 - ACBr: [ACBr Pro](https://projetoacbr.com.br/pro/)
 - [NotaHUB](https://notahub.api.br/) · [API NeXT](https://www.apinext.com.br/api-nfe.aspx) · [NFE.io](https://nfe.io/precos/emissao-nfce) · [Webmania](https://webmania.com.br/planos/) · [Nuvem Fiscal](https://www.nuvemfiscal.com.br/planos)
+- Pernambuco: [credenciamento e CSC](https://www.sefaz.pe.gov.br/Servicos/Nota-Fiscal-de-Consumidor-Eletronica/Paginas/Credenciamento-de-Contribuintes.aspx) · [contingência](https://www.sefaz.pe.gov.br/Servicos/Nota-Fiscal-de-Consumidor-Eletronica/Paginas/contingencia.aspx) · [responsável técnico e dispensa do Simples](https://www.sefaz.pe.gov.br/Servicos/Nota-Fiscal-de-Consumidor-Eletronica/Paginas/Avisos-NFC-e.aspx) · [regras reunidas](https://bnotas.com.br/nfc-e/pernambuco)
+- Maranhão: [credenciamento e CSC](https://sistemas1.sefaz.ma.gov.br/portalsefaz/jsp/pagina/pagina.jsf?codigo=1694) · [RICMS/MA](https://www.legisweb.com.br/legislacao/?id=250035) · [regras reunidas](https://bnotas.com.br/nfc-e/maranhao)
+- A dúvida do Maranhão: [Ajuste SINIEF 13/26](https://www.confaz.fazenda.gov.br/legislacao/ajustes/2026/AJ013_26) · [Ajuste SINIEF 43/26](https://www.confaz.fazenda.gov.br/legislacao/ajustes/2026/ajuste-sinief-43-26)
 - [Ajuste SINIEF 19/16](https://www.confaz.fazenda.gov.br/legislacao/ajustes/2016/AJ_019_16) · [NFC-e para CNPJ](https://www.contabeis.com.br/artigos/76064/mudancas-na-documentacao-fiscal-nfc-e-para-cnpj-e-mantida/) · [contingência em SP](https://portal.fazenda.sp.gov.br/servicos/nfce/Paginas/Conting%C3%AAncia.aspx)
 - Estados: [Spedy](https://docs.spedy.com.br/guides/credenciamento-estadual) · [Ato DIAT 54/2026, SC](https://www.projetoacbr.com.br/forum/topic/94995-paf-nfc-e-em-sc-novas-regras-de-credenciamento-e-prazos-para-desenvolvedores-j%C3%A1-credenciados/)
 - Certificado A1: [tabela de abril de 2026](https://rolmyjuncontabilidade.com.br/certificado-digital/certificado-digital-preco/) · [comparativo](https://hackceleration.com/pt/labs/melhor/certificado-digital-a1-cnpj)

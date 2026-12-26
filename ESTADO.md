@@ -330,7 +330,9 @@ XML, contingência e eventos, **só no treinamento**.
 eventos anteriores têm de ser entregues sem abrir nota (ADR-0040, consequências).
 
 Provedores, preços e o que provar antes de escolher:
-`docs/fiscal/COMPARATIVO-PROVEDORES.md`. **Falta saber o estado da primeira loja.**
+`docs/fiscal/COMPARATIVO-PROVEDORES.md`. A primeira loja é em
+**Pernambuco** e a segunda no **Maranhão**: começar por Pernambuco (§5.1 de lá). ⚠️ No
+Maranhão, o texto da lei deixa em dúvida a nota sem internet.
 
 **Instalação com simulado é válida para demonstração, homologação e implantação —
 não para uma loja operar legalmente.** Quem vender o produto precisa saber disso.
