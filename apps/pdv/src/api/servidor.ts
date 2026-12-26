@@ -9,6 +9,9 @@ import type {
   ContextoDoPdv,
   CredencialSupervisor,
   DevolucoesDaVenda,
+  NotaNoFio,
+  NotasDoCaixa,
+  ProdutoDaNota,
   ProdutoDoBalcao,
   QuantidadeNoFio,
   RespostaCancelamento,
@@ -274,6 +277,44 @@ export class ApiDoBalcao {
     },
   ): Promise<{ readonly id: string; readonly valorTotal: string }> {
     return this.#enviar(`/api/vendas/${vendaId}/devolucoes`, dados);
+  }
+
+  // ── Notas (ADR-0040) ──────────────────────────────────────────────────
+
+  notas(estacaoId: string): Promise<NotasDoCaixa> {
+    return this.#get(`/api/fiscal/notas?estacaoId=${estacaoId}`);
+  }
+
+  /** `undefined` enquanto a venda ainda está na fila. */
+  async notaDaVenda(vendaId: string): Promise<NotaNoFio | undefined> {
+    const resposta = await this.#get<{ nota?: NotaNoFio }>(
+      `/api/fiscal/notas/da-venda/${vendaId}`,
+    );
+
+    return resposta.nota;
+  }
+
+  async produtosDaNota(notaId: string): Promise<readonly ProdutoDaNota[]> {
+    const resposta = await this.#get<{ itens: readonly ProdutoDaNota[] }>(
+      `/api/fiscal/notas/${notaId}/produtos`,
+    );
+
+    return resposta.itens;
+  }
+
+  reenviarNota(notaId: string): Promise<void> {
+    return this.#enviar(`/api/fiscal/notas/${notaId}/reenviar`, {});
+  }
+
+  corrigirNota(
+    notaId: string,
+    correcoes: readonly { readonly produtoId: string; readonly ncm: string }[],
+  ): Promise<void> {
+    return this.#enviar(`/api/fiscal/notas/${notaId}/corrigir`, { correcoes });
+  }
+
+  ligarInternetDaNota(ligada: boolean): Promise<void> {
+    return this.#enviar("/api/fiscal/internet", { ligada }, "PUT");
   }
 
   // ── Treinamento ───────────────────────────────────────────────────────

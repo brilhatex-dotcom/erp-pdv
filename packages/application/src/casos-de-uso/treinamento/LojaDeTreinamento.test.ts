@@ -3,6 +3,8 @@ import {
   type DomainError,
   err,
   ErroRegraNegocio,
+  faltasParaANota,
+  impedimentoParaEmitir,
   interpretarCodigoBalanca,
   LAYOUT_BALANCA_PADRAO,
   Matricula,
@@ -153,6 +155,26 @@ describe("LojaDeTreinamento — montar a loja", () => {
     );
     expect(doFiado?.limiteCredito.centavos).toBe(20_000n);
   });
+
+  it.each(["2026-12-26", "2027-03-01"])(
+    "🔑 em %s, a nota sai com qualquer produto — menos o bolo, que ensina a corrigir",
+    async (dia) => {
+      const { ambiente, loja } = montar();
+      await loja.preparar();
+
+      expect((await ambiente.configuracaoFiscal.atual())?.ativo).toBe(true);
+      expect(impedimentoParaEmitir(await ambiente.empresa.atual())).toBeUndefined();
+
+      const faltas = faltasParaANota({
+        produtos: [...ambiente.produtos.itens.values()],
+        perfis: await ambiente.perfisTributarios.listar(),
+        contexto: { regime: "SIMPLES_NACIONAL", dia },
+      });
+      expect(faltas.map(({ descricao, pendencias }) => [descricao, pendencias])).toEqual([
+        ["Bolo de fubá", ["SEM_NCM"]],
+      ]);
+    },
+  );
 
   it("depois de montada, não monta de novo", async () => {
     const { ambiente, loja } = montar();

@@ -67,6 +67,11 @@ export function rotasDeTreinamento(
         return indisponivel(requisicao, resposta, recomecado.error);
       }
 
+      // Quem recomeça não espera encontrar a internet ainda desligada.
+      if (container.notasFiscais !== undefined) {
+        container.notasFiscais.provedor.internetLigada = true;
+      }
+
       return resposta.status(204).send();
     },
   );

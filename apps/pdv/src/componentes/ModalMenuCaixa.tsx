@@ -22,6 +22,7 @@ export type OpcaoDoMenu =
   | "FECHAR_CAIXA"
   | "TROCAR_OPERADOR"
   | "IMPRESSORA"
+  | "NOTAS"
   | "RECOMECAR_TREINO"
   | "SAIR_DO_TREINO";
 
@@ -115,15 +116,26 @@ const OPCOES_DO_TREINO: readonly Opcao[] = [
   },
 ];
 
+/** Só onde há quem emita nota (ADR-0040). */
+const OPCAO_NOTAS: Opcao = {
+  codigo: "NOTAS",
+  tecla: "0",
+  rotulo: "Notas fiscais",
+  explicacao: "Ver, corrigir e enviar de novo",
+  foraDaVenda: false,
+};
+
 export function ModalMenuCaixa(props: {
   readonly vendaEmCurso: boolean;
   readonly treinamento?: boolean | undefined;
+  readonly emiteNota?: boolean | undefined;
   readonly aoEscolher: (opcao: OpcaoDoMenu) => void;
   readonly aoFechar: () => void;
 }): ReactNode {
   const opcoes = [
     ...OPCOES,
     ...(props.treinamento === true ? OPCOES_DO_TREINO : OPCOES_DA_LOJA),
+    ...(props.emiteNota === true ? [OPCAO_NOTAS] : []),
   ];
   const disponivel = (opcao: Opcao): boolean =>
     !(opcao.foraDaVenda && props.vendaEmCurso);

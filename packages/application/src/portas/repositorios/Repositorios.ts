@@ -11,6 +11,7 @@ import type { ContagemRepository } from "./RepositoriosContagem.js";
 import type {
   ClassificacaoEmLote,
   ConfiguracaoFiscalRepository,
+  DocumentoFiscalRepository,
   PerfilTributarioRepository,
 } from "./RepositoriosFiscal.js";
 import type { TituloRepository } from "./RepositoriosFinanceiro.js";
@@ -161,6 +162,16 @@ export interface CaixaRepository {
  */
 export interface OutboxRepository {
   enfileirar(eventos: readonly DomainEvent[]): Promise<void>;
+  /** O que ainda não foi tratado, do mais antigo para o mais novo. */
+  pendentes(limite: number): Promise<readonly EventoPendente[]>;
+  entregar(eventos: readonly EventoPendente[], em: Date): Promise<void>;
+}
+
+/** Só o endereço do fato: quem trata lê o estado de agora no agregado. */
+export interface EventoPendente {
+  readonly id: string;
+  readonly tipo: string;
+  readonly agregadoId: Identificador;
 }
 
 /** Conjunto de repositórios participando da mesma transação. */
@@ -183,6 +194,7 @@ export interface Repositorios {
   readonly titulos: TituloRepository;
   readonly configuracao: ConfiguracaoLojaRepository;
   readonly configuracaoFiscal: ConfiguracaoFiscalRepository;
+  readonly documentosFiscais: DocumentoFiscalRepository;
   readonly perfisTributarios: PerfilTributarioRepository;
   readonly devolucoes: DevolucaoRepository;
   readonly auditoria: AuditoriaRepository;

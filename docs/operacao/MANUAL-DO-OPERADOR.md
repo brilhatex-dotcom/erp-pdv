@@ -239,6 +239,13 @@ numa **loja de demonstração**, com produtos, clientes e três pessoas prontas:
   marcado **TREINAMENTO - SEM VALOR**.
 - Sem leitor? Os códigos para digitar estão na tela de entrada do treino e na
   ajuda (**F1**).
+- **Notas fiscais** (menu do caixa, **0**) treina a nota do consumidor. As notas são de
+  mentira e aparecem só na tela:
+  - venda qualquer produto: a nota sai **autorizada**, e **Ver a nota** mostra como fica;
+  - venda o **bolo de fubá** (`T-BOLO`): a nota é **recusada**, porque falta o NCM. Entre
+    com a matrícula 903, escolha **Corrigir** e digite `19059090`;
+  - **Desligar a internet** mostra a venda saindo sem conexão. Ligue de novo, e a nota é
+    confirmada.
 - **Recomeçar o treino** (menu do caixa, **8**) apaga tudo o que se fez no treino.
 - **Sair do treino** (menu do caixa, **9**, ou o botão na entrada) volta ao caixa
   de verdade. Fechar a janela também volta.

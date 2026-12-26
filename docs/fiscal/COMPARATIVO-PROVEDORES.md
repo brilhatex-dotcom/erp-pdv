@@ -89,13 +89,13 @@ internet (Portaria SRE 40/2024).
 
 ## 7. O que falta no ERP, com qualquer provedor
 
-Em 26/12/2026 **não existe código fiscal**: nem a porta `ProvedorFiscal`, nem o simulado do
-ADR-0022, nem NCM, CFOP ou situação tributária no produto. Só os dados da empresa estão
-prontos. Nada disso depende de contratar alguém.
+O cadastro fiscal (ADR-0039) e a emissão com provedor simulado, no treinamento (ADR-0040),
+estão prontos desde 26/12/2026. Falta o que depende do provedor escolhido: o adapter, a
+tela das credenciais e do certificado, o DANFE impresso com QR Code e a guarda do XML.
 
 ## 8. Recomendação
 
-1. **Construir primeiro o que não depende de provedor** (§7), com o simulado.
+1. ✅ **Construir primeiro o que não depende de provedor** (§7), com o simulado.
 2. **Provar Brasil NFe e Focus NFe em homologação**, sem custo, com a lista da §6. A Brasil
    NFe é a favorita pelo preço fixo, **se** o Agente passar; a Focus é a reserva.
 3. Pedir proposta à TecnoSpeed só se as duas falharem.

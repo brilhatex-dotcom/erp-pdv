@@ -10,6 +10,7 @@ export type { UnitOfWork } from "./portas/infraestrutura/UnitOfWork.js";
 export type {
   CaixaRepository,
   EstoqueRepository,
+  EventoPendente,
   NotaDeCompraRepository,
   OutboxRepository,
   ProdutoRepository,
@@ -179,6 +180,14 @@ export {
   ObterSituacaoFiscal,
   type SituacaoFiscal,
 } from "./casos-de-uso/fiscal/ConfigurarModuloFiscal.js";
+export { ProcessarNotasFiscais } from "./casos-de-uso/fiscal/ProcessarNotasFiscais.js";
+export { ReenviarNota } from "./casos-de-uso/fiscal/ReenviarNota.js";
+export type {
+  ComandoDeCancelamento,
+  ComandoDeEmissao,
+  ComandoDeInutilizacao,
+  ProvedorFiscal,
+} from "./portas/servicos/ProvedorFiscal.js";
 export {
   DefinirRegraDeImposto,
   type EntradaRegraDeImposto,
@@ -186,6 +195,7 @@ export {
 export type {
   ClassificacaoEmLote,
   ConfiguracaoFiscalRepository,
+  DocumentoFiscalRepository,
   PerfilTributarioRepository,
 } from "./portas/repositorios/RepositoriosFiscal.js";
 

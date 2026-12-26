@@ -196,6 +196,7 @@ Derivados de `docs/ARQUITETURA.md`. Qualquer violação exige ADR.
 | **Impressora do caixa** | **Escolhida e testada na frente de caixa**; o Agente a guarda em `impressora.json`, que vale mais do que o `config.json`. A do cabo USB vai pela fila do Windows. Trocar e testar a gaveta exigem `caixa:sangria` e são auditados **antes** | **ADR-0037** |
 | **Contagem de estoque** | **Com a loja aberta.** Aplica-se a **diferença** da hora em que se contou, nunca o saldo contado. Quem conta não vê o esperado; gerente ou administrador confirma (`estoque:confirmar_inventario`). O que ninguém contou não muda | **ADR-0038** |
 | **Cadastro fiscal** | O produto guarda NCM, CEST e origem e aponta para uma **regra de imposto** (CSOSN + CFOP). O que a NFC-e aceita, por regime, é **tabela com data de vigência** no domínio. Só Simples Nacional e MEI; no regime normal o módulo não liga | **ADR-0039** |
+| **Emissão da nota** | **Fora da venda, por um emissor que lê a fila.** Sem resposta, consulta antes de reenviar; o número só é gasto depois da conferência local; cancelar a venda cancela a nota. O provedor **simulado existe só no treinamento** | **ADR-0040** |
 | **Rede da loja** | **HTTP puro.** Só `localhost` é contexto seguro: o código de navegador **não usa** `crypto.randomUUID`, `crypto.subtle` nem `navigator.clipboard` (o lint reprova), e o cookie é `Secure` só quando a requisição veio por HTTPS. O 2º computador funciona online, sem service worker | **ADR-0028** |
 | **Cópias de segurança (V1)** | `pg_dump` de hora em hora e no fechamento, **toda cópia provada por restauração**, retenção GFS, restauração pela retaguarda. Sem PITR e sem cópia externa automática nesta versão | **ADR-0027** |
 | Certificado digital | **É do cliente.** Custódia no provedor quando possível; o ERP guarda só hash, titular e validade | ADR-0015 · §6 |
@@ -281,6 +282,8 @@ Nenhum item é opcional. Cada um corresponde a um papel do comitê (§1):
 - Aceitar da tela um caminho de arquivo como impressora: o Agente roda com a conta do sistema (ADR-0037).
 - Gravar o contado como saldo, ou mandar o esperado a quem está contando (ADR-0038).
 - Barrar uma venda por falta de dado fiscal no produto: o que falta é uma lista na retaguarda (ADR-0039).
+- Compor o provedor fiscal simulado fora do treinamento, ou mostrar nota simulada sem dizer que não vale (ADR-0040).
+- Emitir de novo uma nota que ficou sem resposta, sem antes consultar (ADR-0040).
 - Marcar tarefa como concluída com teste falhando ou implementação parcial.
 
 ---

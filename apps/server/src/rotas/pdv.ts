@@ -52,11 +52,13 @@ export function rotasDoPdv(servidor: FastifyInstance, container: Container): voi
       /* v8 ignore next -- inalcançável: o preHandler garante o autenticado */
       if (usuarioId === undefined) return resposta.status(401).send();
 
-      const [usuario, empresa, { configuracao: loja, gravada }] = await Promise.all([
-        container.leitura.usuarios.porId(usuarioId),
-        container.leitura.empresa.atual(),
-        container.obterConfiguracao.executar(),
-      ]);
+      const [usuario, empresa, { configuracao: loja, gravada }, fiscal] =
+        await Promise.all([
+          container.leitura.usuarios.porId(usuarioId),
+          container.leitura.empresa.atual(),
+          container.obterConfiguracao.executar(),
+          container.leitura.configuracaoFiscal.atual(),
+        ]);
 
       /* v8 ignore next -- inalcançável: o token só existe para usuário cadastrado */
       if (usuario === undefined) return resposta.status(401).send();
@@ -95,6 +97,12 @@ export function rotasDoPdv(servidor: FastifyInstance, container: Container): voi
         // Os códigos para treinar sem leitor, que a ajuda do caixa mostra.
         treinamento:
           container.modo === "TREINAMENTO" ? { exemplos: exemplosDeCodigo() } : undefined,
+        // Ausente: a tela nem fala em nota. É o caso da loja de verdade e do
+        // treino montado antes de haver nota, até alguém recomeçá-lo.
+        notaFiscal:
+          container.notasFiscais !== undefined && fiscal?.ativo === true
+            ? { simulada: true }
+            : undefined,
       });
     },
   );

@@ -4,6 +4,7 @@ import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyInstance } from "fastify";
 
 import type { Container } from "./composicao/container.js";
+import { ligarEmissor } from "./fiscal/EmissorDeNotas.js";
 import { tratadorDeErro } from "./http/erros.js";
 import { registrarTelas } from "./http/estaticos.js";
 import { baterAgendaDeCopias, recusarDuranteManutencao } from "./http/manutencao.js";
@@ -21,6 +22,7 @@ import { rotasDeEstacoes } from "./rotas/estacoes.js";
 import { rotasDeContagem } from "./rotas/contagem.js";
 import { rotasDeEstoque } from "./rotas/estoque.js";
 import { rotasDeImagens } from "./rotas/imagens.js";
+import { rotasDeNotas } from "./rotas/notas.js";
 import { rotasDoPdv } from "./rotas/pdv.js";
 import { rotasDePosVenda } from "./rotas/posVenda.js";
 import { rotasDeProdutos } from "./rotas/produtos.js";
@@ -109,6 +111,13 @@ export async function montarServidor(
       (treino) => {
         rotasDaLoja(treino, treinamento);
         rotasDeTreinamento(treino, treinamento);
+
+        const { notasFiscais } = treinamento;
+        /* v8 ignore else -- o container do treino sempre tem o simulador */
+        if (notasFiscais !== undefined) {
+          const emissor = ligarEmissor(treino, notasFiscais.processar);
+          rotasDeNotas(treino, treinamento, notasFiscais, emissor);
+        }
 
         return Promise.resolve();
       },

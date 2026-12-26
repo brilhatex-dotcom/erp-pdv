@@ -49,6 +49,8 @@ import {
   DefinirModuloFiscal,
   DefinirRegraDeImposto,
   ObterSituacaoFiscal,
+  ProcessarNotasFiscais,
+  ReenviarNota,
   EstornarRecebimento,
   LancarTitulo,
   RegistrarRecebimento,
@@ -88,6 +90,8 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
 
 import type { Ambiente } from "../ambiente.js";
+import { ProvedorFiscalSimulado } from "../fiscal/ProvedorFiscalSimulado.js";
+import { diaCivil } from "../http/periodo.js";
 import { ManutencaoDoServidor } from "./manutencao.js";
 import { segredosDeEstacao } from "./segredosDeEstacao.js";
 
@@ -103,9 +107,8 @@ import { segredosDeEstacao } from "./segredosDeEstacao.js";
  * resolução mágica, e o comitê já rejeitou NestJS pelo mesmo motivo
  * (ARQUITETURA.md §5.2.3).
  *
- * Quando o módulo fiscal entrar, é aqui que o `ProvedorFiscalNulo` é registrado
- * para a empresa que não emite documento (ADR-0016) — sem um `if` sequer dentro
- * do domínio.
+ * É aqui também que se decide se há quem emita nota (ADR-0016): na loja, ainda
+ * ninguém; no treinamento, o provedor simulado (ADR-0040).
  */
 /**
  * Qual banco este container serve.
@@ -126,6 +129,12 @@ export interface CopiasDoServidor {
   readonly consultar: ConsultarCopiasDeSeguranca;
   readonly definirAgenda: DefinirConfiguracaoDeBackup;
   readonly agenda: AgendaDeCopias;
+}
+
+export interface NotasFiscaisDoServidor {
+  readonly provedor: ProvedorFiscalSimulado;
+  readonly processar: ProcessarNotasFiscais;
+  readonly reenviar: ReenviarNota;
 }
 
 /** Trocas que o teste faz na composição. */
@@ -170,6 +179,11 @@ export interface Container {
   readonly manutencao: ManutencaoDoServidor;
   /** A loja de demonstração — só no container do treinamento (ADR-0026). */
   readonly treinamento: LojaDeTreinamento | undefined;
+  /**
+   * As notas, com quem as emite. Só no treinamento, e simuladas, até haver um
+   * provedor contratado (ADR-0022, ADR-0040).
+   */
+  readonly notasFiscais: NotasFiscaisDoServidor | undefined;
 
   readonly autenticar: Autenticar;
   readonly renovarSessao: RenovarSessao;
@@ -328,6 +342,10 @@ export function montarContainer(
             relogio,
           )
         : undefined,
+    notasFiscais:
+      modo === "TREINAMENTO"
+        ? montarNotasSimuladas(ambiente, unitOfWork, relogio, geradorId)
+        : undefined,
 
     autenticar: new Autenticar(unitOfWork, relogio, geradorId, hasher, gerarRefresh),
     renovarSessao: new RenovarSessao(
@@ -445,6 +463,22 @@ export function montarContainer(
     async encerrar(): Promise<void> {
       await prisma.$disconnect();
     },
+  };
+}
+
+function montarNotasSimuladas(
+  ambiente: Ambiente,
+  unitOfWork: UnitOfWork,
+  relogio: Relogio,
+  geradorId: GeradorId,
+): NotasFiscaisDoServidor {
+  const diaDe = (instante: Date) => diaCivil(instante, ambiente.FUSO_HORARIO);
+  const provedor = new ProvedorFiscalSimulado(relogio, diaDe);
+
+  return {
+    provedor,
+    processar: new ProcessarNotasFiscais(unitOfWork, provedor, geradorId, relogio, diaDe),
+    reenviar: new ReenviarNota(unitOfWork, relogio),
   };
 }
 

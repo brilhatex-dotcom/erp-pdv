@@ -275,6 +275,26 @@ export {
   pendenciasFiscais,
 } from "./fiscal/DadosFiscaisDoProduto.js";
 export {
+  type DadosDocumentoFiscal,
+  DocumentoFiscal,
+  type EventoConfirmado,
+  type FatoFiscal,
+  type NumeracaoFiscal,
+  type PassoFiscal,
+  type RetornoDaNota,
+  type SituacaoDocumentoFiscal,
+} from "./fiscal/DocumentoFiscal.js";
+export { type CategoriaErroFiscal, ErroFiscal } from "./fiscal/ErroFiscal.js";
+export {
+  type DadosParaANota,
+  faltasParaANota,
+  type FaltaNoProduto,
+  type ItemDaNotaFiscal,
+  montarNota,
+  type NotaDeConsumidor,
+  type PagamentoDaNotaFiscal,
+} from "./fiscal/NotaDeConsumidor.js";
+export {
   type ContextoFiscal,
   type DadosPerfilTributario,
   PerfilTributario,

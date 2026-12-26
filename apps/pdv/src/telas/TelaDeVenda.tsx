@@ -36,9 +36,11 @@ import { ModalGuardadas } from "../componentes/ModalGuardadas.js";
 import { ModalImpressora } from "../componentes/ModalImpressora.js";
 import { ModalMenuCaixa, type OpcaoDoMenu } from "../componentes/ModalMenuCaixa.js";
 import { ModalMovimento, type TipoMovimento } from "../componentes/ModalMovimento.js";
+import { ModalNotas } from "../componentes/ModalNotas.js";
 import { ModalPeso } from "../componentes/ModalPeso.js";
 import { ModalProcurar } from "../componentes/ModalProcurar.js";
 import { ModalQuantidade } from "../componentes/ModalQuantidade.js";
+import { NotaDaVenda } from "../componentes/NotaDaVenda.js";
 import {
   type ClienteNaVenda,
   Pagamento,
@@ -127,6 +129,7 @@ type Janela =
   | { readonly tipo: "MENU" }
   | { readonly tipo: "RECOMECAR_TREINO" }
   | { readonly tipo: "IMPRESSORA" }
+  | { readonly tipo: "NOTAS" }
   | { readonly tipo: "MOVIMENTO"; readonly movimento: TipoMovimento }
   | { readonly tipo: "REIMPRIMIR" }
   | { readonly tipo: "DEVOLUCAO" }
@@ -992,6 +995,9 @@ export function TelaDeVenda(props: PropsTelaDeVenda): ReactNode {
       case "IMPRESSORA":
         setJanela({ tipo: "IMPRESSORA" });
         return;
+      case "NOTAS":
+        setJanela({ tipo: "NOTAS" });
+        return;
       case "RECOMECAR_TREINO":
         setJanela({ tipo: "RECOMECAR_TREINO" });
         return;
@@ -1237,6 +1243,15 @@ export function TelaDeVenda(props: PropsTelaDeVenda): ReactNode {
                     venda={concluida.venda}
                     offline={concluida.origem === "FILA"}
                     impressao={concluida.impressao}
+                    nota={
+                      contexto.notaFiscal !== undefined && (
+                        <NotaDaVenda
+                          key={concluida.venda.id}
+                          api={api}
+                          vendaId={concluida.venda.id}
+                        />
+                      )
+                    }
                     aoImprimir={pedirImpressao}
                     aoNovaVenda={() => {
                       setConcluida(undefined);
@@ -1533,6 +1548,7 @@ export function TelaDeVenda(props: PropsTelaDeVenda): ReactNode {
         <ModalMenuCaixa
           vendaEmCurso={comItens}
           treinamento={treinamento}
+          emiteNota={contexto.notaFiscal !== undefined}
           aoEscolher={escolherNoMenu}
           aoFechar={fecharJanela}
         />
@@ -1561,6 +1577,15 @@ export function TelaDeVenda(props: PropsTelaDeVenda): ReactNode {
           estacaoId={estacaoId}
           permitido={pode("caixa:sangria")}
           larguraDaLoja={contexto.configuracao.larguraCupom}
+          aoFechar={fecharJanela}
+        />
+      )}
+
+      {janela?.tipo === "NOTAS" && (
+        <ModalNotas
+          api={api}
+          estacaoId={estacaoId}
+          podeCorrigir={pode("produto:editar")}
           aoFechar={fecharJanela}
         />
       )}
