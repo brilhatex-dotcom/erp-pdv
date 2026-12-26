@@ -44,6 +44,8 @@ export async function contagensDeEstoque(
   }));
 }
 
+const LIMITE_DA_BUSCA = 20;
+
 export interface ProdutoParaContar {
   readonly id: string;
   readonly sku: string;
@@ -77,7 +79,7 @@ export async function produtosParaContar(
   const normalizado = normalizarParaBusca(limpo).replace(/[\s\-./]/g, "");
   const incluir = { embalagens: { orderBy: { unidade: "asc" } } } as const;
 
-  const porCodigo = await prisma.produto.findFirst({
+  const porCodigo = await prisma.produto.findMany({
     where: {
       OR: [
         { codigoBarras: limpo },
@@ -88,22 +90,28 @@ export async function produtosParaContar(
       ],
     },
     include: incluir,
+    orderBy: { descricaoBusca: "asc" },
+    take: LIMITE_DA_BUSCA,
   });
+  const [unico, ...outros] = porCodigo;
 
-  if (porCodigo !== null) {
+  if (unico !== undefined && outros.length === 0) {
     return {
-      itens: [apresentar(porCodigo)],
+      itens: [apresentar(unico)],
       exato: true,
-      unidade: porCodigo.embalagens.find((atual) => atual.codigoBarras === limpo)
-        ?.unidade,
+      unidade: unico.embalagens.find((atual) => atual.codigoBarras === limpo)?.unidade,
     };
   }
+
+  // A mesma referência de fabricante serve a várias peças: escolher uma pela
+  // pessoa seria contar no produto errado.
+  if (unico !== undefined) return { itens: porCodigo.map(apresentar), exato: false };
 
   const achados = await prisma.produto.findMany({
     where: { descricaoBusca: { contains: normalizarParaBusca(limpo) } },
     include: incluir,
     orderBy: [{ ativo: "desc" }, { descricaoBusca: "asc" }],
-    take: 20,
+    take: LIMITE_DA_BUSCA,
   });
 
   return { itens: achados.map(apresentar), exato: false };

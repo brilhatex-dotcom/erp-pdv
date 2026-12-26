@@ -442,6 +442,25 @@ describe("as consultas das telas", () => {
     expect((await produtosParaContar(prisma, "00123")).itens[0]?.sku).toBe("PAO001");
   });
 
+  it("a referência que serve a dois produtos deixa a pessoa escolher", async () => {
+    await montarRepositorios(prisma).produtos.salvar(
+      Produto.criar({
+        id: geradorId.proximo(),
+        sku: "REF002",
+        descricao: "Refrigerante Cola Zero",
+        tipo: "UNITARIO",
+        unidadeBase: "UN",
+        precoVenda: Dinheiro.deReais("9,90").unwrap(),
+        referencias: [ReferenciaProduto.criar("FABRICANTE", "COLA-2L").unwrap()],
+      }).unwrap(),
+    );
+
+    const achado = await produtosParaContar(prisma, "COLA-2L");
+
+    expect(achado.exato).toBe(false);
+    expect(achado.itens.map((atual) => atual.sku)).toEqual(["REF001", "REF002"]);
+  });
+
   it("bipar o fardo já sugere contar em fardos", async () => {
     const achado = await produtosParaContar(prisma, "7891000100103");
 
