@@ -7,6 +7,7 @@ import type {
   ImagemRepository,
   VendaImportadaRepository,
 } from "./RepositoriosBalcao.js";
+import type { ContagemRepository } from "./RepositoriosContagem.js";
 import type { TituloRepository } from "./RepositoriosFinanceiro.js";
 import type {
   CategoriaRepository,
@@ -98,6 +99,14 @@ export interface EstoqueRepository {
   /** Saldo projetado do produto. */
   saldo(produtoId: Identificador, unidade: CodigoUnidade): Promise<SaldoEstoque>;
   registrar(movimento: MovimentoEstoque): Promise<void>;
+  /**
+   * Grava de uma vez os ajustes de uma contagem — milhares, na loja inteira.
+   *
+   * Um a um, cada produto ficaria travado até o último ser gravado, e o caixa
+   * esperaria segundos para vender. Só ajustes: os outros tipos podem mexer no
+   * custo médio, que precisa ser calculado movimento a movimento.
+   */
+  registrarAjustes(movimentos: readonly MovimentoEstoque[]): Promise<void>;
 }
 
 export interface NotaDeCompraRepository {
@@ -144,6 +153,7 @@ export interface Repositorios {
   readonly produtos: ProdutoRepository;
   readonly vendas: VendaRepository;
   readonly estoque: EstoqueRepository;
+  readonly contagens: ContagemRepository;
   readonly caixas: CaixaRepository;
   readonly outbox: OutboxRepository;
   readonly usuarios: UsuarioRepository;

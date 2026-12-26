@@ -8,6 +8,7 @@ import { Auditoria } from "./telas/Auditoria.js";
 import { Caixas } from "./telas/Caixas.js";
 import { Categorias } from "./telas/Categorias.js";
 import { Clientes } from "./telas/Clientes.js";
+import { ContagemDeEstoque } from "./telas/ContagemDeEstoque.js";
 import { Compras } from "./telas/Compras.js";
 import { Configuracao } from "./telas/Configuracao.js";
 import { Computadores } from "./telas/Computadores.js";
@@ -107,6 +108,7 @@ const SECOES = [
   // cadastro responde outra pergunta — "que produtos eu tenho".
   { chave: "CONSULTA", rotulo: "Consulta de preço", permissao: undefined },
   { chave: "ESTOQUE", rotulo: "Estoque", permissao: undefined },
+  { chave: "CONTAGEM", rotulo: "Contagem", permissao: "estoque:inventario" },
   { chave: "COMPRAS", rotulo: "Compras", permissao: "estoque:entrada" },
   { chave: "CLIENTES", rotulo: "Clientes", permissao: "cliente:consultar" },
   { chave: "FORNECEDORES", rotulo: "Fornecedores", permissao: "fornecedor:consultar" },
@@ -137,6 +139,7 @@ function Retaguarda(): ReactNode {
     secao: pode("relatorio:vendas") ? "INICIO" : "PRODUTOS",
   }));
   const { secao, destino } = aberta;
+  const [menuAberto, setMenuAberto] = useState(false);
 
   // O botão do aviso some junto com o Início, e o foco cairia no nada: quem usa
   // teclado recomeçaria do topo da página. A tela que já tem campo em foco fica
@@ -151,12 +154,28 @@ function Retaguarda(): ReactNode {
     (atual) => atual.permissao === undefined || pode(atual.permissao),
   );
 
+  const soNoMenu = menuAberto ? "flex" : "hidden sm:flex";
+
   return (
     <div className="min-h-screen">
       <header className="border-b border-borda bg-papel">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+          {/*
+            No celular, as dezessete seções ocupavam metade da tela antes do
+            conteúdo — e é com o celular na mão que se conta o estoque.
+          */}
+          <Botao
+            tom="secundario"
+            className="sm:hidden"
+            aria-expanded={menuAberto}
+            onClick={() => {
+              setMenuAberto(!menuAberto);
+            }}
+          >
+            Menu
+          </Botao>
           <nav
-            className="flex flex-wrap items-center gap-2"
+            className={`${soNoMenu} flex-wrap items-center gap-2`}
             aria-label="Seções da retaguarda"
           >
             {visiveis.map((atual) => (
@@ -166,6 +185,7 @@ function Retaguarda(): ReactNode {
                 aria-current={secao === atual.chave ? "page" : undefined}
                 onClick={() => {
                   setAberta({ secao: atual.chave });
+                  setMenuAberto(false);
                 }}
               >
                 {atual.rotulo}
@@ -173,7 +193,7 @@ function Retaguarda(): ReactNode {
             ))}
           </nav>
 
-          <div className="flex items-center gap-3 text-sm text-tinta-suave">
+          <div className={`${soNoMenu} items-center gap-3 text-sm text-tinta-suave`}>
             <span>
               {usuario?.nome} · {usuario?.papel}
             </span>
@@ -245,6 +265,8 @@ function Conteudo({
           situacaoInicial={destino?.secao === secao ? destino.situacao : undefined}
         />
       );
+    case "CONTAGEM":
+      return <ContagemDeEstoque />;
     case "COMPRAS":
       return <Compras />;
     case "CONFIGURACAO":

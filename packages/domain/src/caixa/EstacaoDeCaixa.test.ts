@@ -127,3 +127,22 @@ describe("trocar e desligar", () => {
     expect(estacao.desligadaEm).toBeUndefined();
   });
 });
+
+it("fica sem sinal depois de alguns minutos calada, e só enquanto ligada", () => {
+  const vista = (vistaEm: Date | undefined, credencial: string | undefined = "chave") =>
+    EstacaoDeCaixa.reconstituir({
+      id: ID,
+      nome: "Caixa 2",
+      criadaEm: AGORA,
+      codigo: undefined,
+      credencial,
+      ligadaEm: AGORA,
+      desligadaEm: undefined,
+      vistaEm,
+    });
+
+  expect(vista(AGORA).semSinal(daquiA(5))).toBe(false);
+  expect(vista(AGORA).semSinal(daquiA(6))).toBe(true);
+  expect(vista(undefined).semSinal(AGORA)).toBe(true);
+  expect(nova().semSinal(daquiA(60))).toBe(false);
+});

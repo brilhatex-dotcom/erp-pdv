@@ -42,7 +42,8 @@ git branch -r                       # o que existe
 git log --oneline origin/main..origin/<branch>   # o que ela tem a mais
 ```
 
-Nada em 25/12/2026: o segundo caixa (ADR-0036) entrou pelo PR 22 e a tela da impressora
+Em 25/12/2026, só a **contagem de estoque** (ADR-0038), em `claude/busy-knuth-nhll3x`, à
+espera do PR. O segundo caixa (ADR-0036) entrou pelo PR 22 e a tela da impressora
 (ADR-0037), pelo PR 23.
 
 > `claude/jolly-planck-c0ues8` (a V1 do balcão) entrou na `main` em 22/12/2026, pelo
@@ -85,6 +86,7 @@ movimentação é o pior de resolver.
 | **Empresa da instalação** | ✅ Completo, ponta a ponta | `domain/cadastros/Empresa.ts`, `casos-de-uso/cadastros/DefinirEmpresa.ts`, `rotas/empresa.ts`, `telas/Empresa.tsx` |
 | **Produtos — cadastro completo** | ✅ Completo, ponta a ponta | `casos-de-uso/catalogo/`, `rotas/produtos.ts`, `telas/Produtos.tsx` |
 | **Estoque — movimento, saldo e extrato** | ✅ Completo, ponta a ponta | `casos-de-uso/estoque/`, `consultas/estoque.ts`, `rotas/estoque.ts`, `telas/Estoque.tsx` |
+| **Estoque — contagem** | ✅ Completo, ponta a ponta, com a loja aberta (ADR-0038) | `domain/src/estoque/contagem/`, `casos-de-uso/estoque/`, `consultas/contagem.ts`, `rotas/contagem.ts`, `telas/contagem/` |
 | **Compras — entrada de mercadoria** | ✅ Completo, ponta a ponta | `domain/compras/`, `casos-de-uso/compras/`, `rotas/compras.ts`, `telas/Compras.tsx` |
 | Barreira de erro da retaguarda | ✅ Tela que quebra não derruba a página | `apps/web/src/BarreiraDeErro.tsx` |
 | Cupom ESC/POS e gaveta | ✅ Completo, sem hardware nativo | `packages/printing/src/` |
@@ -294,7 +296,7 @@ serviços, e há mais a observar no Windows:
 | 4 | Clientes | ✅ Pronto |
 | 5 | Fornecedores | ✅ Pronto |
 | 6 | Produtos | ✅ Pronto — cadastro, alteração, busca da retaguarda e correção de preço pelo supervisor |
-| 7 | Estoque | ✅ Movimento, saldo e extrato prontos. **Falta a contagem de inventário em lote** — ver §2.4 |
+| 7 | Estoque | ✅ Movimento, saldo, extrato e contagem da loja (ADR-0038) |
 | 8 | Compras | ✅ Nota de entrada, cancelamento com estorno e lista. **Falta o pedido de compra** — ver §2.4 |
 | 9 | Vendas | ✅ Pronto |
 | 10 | PDV | ✅ A V1 do balcão completa, PWA servida pelo servidor da loja, modo treinamento — e testada no navegador (`pnpm e2e`) |
@@ -421,12 +423,11 @@ não para uma loja operar legalmente.** Quem vender o produto precisa saber diss
   cancelamento. Corrigi-lo exigiria reprojetar o saldo a partir dos movimentos,
   que é operação de manutenção e ainda não existe. **Gatilho:** quando houver
   recálculo de projeção, ligar os dois.
-- **Contagem de inventário em lote não existe.** Dá para lançar `AJUSTE_POSITIVO` e
-  `AJUSTE_NEGATIVO` um a um, com justificativa, e é o suficiente para corrigir
-  divergência pontual. O que falta é o fluxo de **contagem às cegas** da loja
-  inteira: gerar a folha, contar sem ver o saldo, aplicar as diferenças de uma vez.
-  É domínio novo, não rota faltando. A permissão `estoque:inventario` está definida
-  e **não é usada por nada** até ele existir — como `caixa:reabrir`.
+- ~~Contagem de inventário em lote não existe~~ ✅ **Resolvido** (ADR-0038). Limites
+  aceitos: produto no carrinho aparece como falta; venda de caixa sem sinal, entregue
+  depois de confirmar, deixa o estoque a menos (a conferência avisa); etiqueta de balança
+  não vale na contagem. **Gatilho:** se a loja pedir para contar pela câmera do celular,
+  o que falta é HTTPS na rede local (ADR-0028).
 - **Busca de produto da retaguarda faz varredura.** `ProdutoRepositorioPrisma.buscar`
   usa `contains` sobre `descricao_busca`: o índice B-tree só atende prefixo, e quem
   procura "coca" dentro de "REFRIGERANTE COCA COLA" precisa de contenção. Foi

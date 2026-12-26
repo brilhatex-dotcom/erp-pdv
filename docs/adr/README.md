@@ -53,6 +53,7 @@ mostra o que foi feito; só o ADR preserva as alternativas descartadas e o motiv
 | [0035](0035-segredos-junto-do-banco.md) | Os segredos da instalação ficam também junto do banco | Aceito |
 | [0036](0036-segundo-caixa.md) | O segundo caixa abre a tela em `localhost`, entregue pelo Agente dele | Aceito |
 | [0037](0037-impressora-escolhida-na-tela.md) | A impressora do caixa é escolhida na tela, e o Agente a guarda | Aceito |
+| [0038](0038-contagem-de-estoque.md) | A contagem corrige pela diferença da hora em que se contou | Aceito |
 
 > Os ADRs 0001 a 0012 estão descritos em `docs/ARQUITETURA.md` §18 e serão extraídos
 > para arquivos próprios conforme cada área for implementada. Os que já têm arquivo

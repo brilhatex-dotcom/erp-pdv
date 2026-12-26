@@ -3,7 +3,9 @@ import {
   type Cliente,
   type CodigoUnidade,
   type ConfiguracaoLoja,
+  type ContagemDeEstoque,
   CredencialHash,
+  custoParaValorar,
   type Devolucao,
   type Documento,
   type DomainError,
@@ -13,6 +15,8 @@ import {
   type EstacaoDeCaixa,
   type Fornecedor,
   type Identificador,
+  type ItemConfirmado,
+  type LancamentoDeContagem,
   type Matricula,
   montarUuidV7,
   type MovimentoEstoque,
@@ -51,6 +55,11 @@ import type {
   FiltroBusca,
   FornecedorRepository,
 } from "../portas/repositorios/RepositoriosCadastros.js";
+import type {
+  AlvoDaPosicao,
+  ContagemRepository,
+  PosicaoDeEstoque,
+} from "../portas/repositorios/RepositoriosContagem.js";
 import type {
   EstacaoRepository,
   PapelRepository,
@@ -338,6 +347,109 @@ export class EstoqueRepositorioEmMemoria implements EstoqueRepository {
 
   registrar(movimento: MovimentoEstoque): Promise<void> {
     this.movimentos.push(movimento);
+    return Promise.resolve();
+  }
+
+  registrarAjustes(movimentos: readonly MovimentoEstoque[]): Promise<void> {
+    this.movimentos.push(...movimentos);
+    return Promise.resolve();
+  }
+}
+
+export class ContagemRepositorioEmMemoria implements ContagemRepository {
+  readonly itens = new Map<string, ContagemDeEstoque>();
+  readonly fatos: LancamentoDeContagem[] = [];
+  readonly resultados = new Map<string, readonly ItemConfirmado[]>();
+
+  constructor(
+    private readonly produtos: ProdutoRepositorioEmMemoria,
+    private readonly estoque: EstoqueRepositorioEmMemoria,
+  ) {}
+
+  porId(id: Identificador): Promise<ContagemDeEstoque | undefined> {
+    return Promise.resolve(this.itens.get(id.valor));
+  }
+
+  // Sem concorrência aqui: a trava é garantia do banco, e é testada contra ele.
+  paraLancar(id: Identificador): Promise<ContagemDeEstoque | undefined> {
+    return this.porId(id);
+  }
+
+  paraEncerrar(id: Identificador): Promise<ContagemDeEstoque | undefined> {
+    return this.porId(id);
+  }
+
+  abertas(): Promise<readonly ContagemDeEstoque[]> {
+    return Promise.resolve(
+      [...this.itens.values()].filter(({ situacao }) => situacao === "ABERTA"),
+    );
+  }
+
+  salvar(contagem: ContagemDeEstoque): Promise<void> {
+    this.itens.set(contagem.id.valor, contagem);
+    return Promise.resolve();
+  }
+
+  lancamento(id: Identificador): Promise<LancamentoDeContagem | undefined> {
+    return Promise.resolve(this.fatos.find((atual) => atual.id.equals(id)));
+  }
+
+  lancamentos(contagemId: Identificador): Promise<readonly LancamentoDeContagem[]> {
+    return Promise.resolve(
+      this.fatos.filter((atual) => atual.contagemId.equals(contagemId)),
+    );
+  }
+
+  lancar(lancamentos: readonly LancamentoDeContagem[]): Promise<void> {
+    this.fatos.push(...lancamentos);
+    return Promise.resolve();
+  }
+
+  async posicoes(alvos: readonly AlvoDaPosicao[]): Promise<readonly PosicaoDeEstoque[]> {
+    const posicoes: PosicaoDeEstoque[] = [];
+
+    for (const { produtoId, desde } of alvos) {
+      const produto = await this.produtos.porId(produtoId);
+      if (produto === undefined) continue;
+
+      const unidade = produto.unidadeBase.codigo;
+      const saldo = await this.estoque.saldo(produtoId, unidade);
+
+      posicoes.push({
+        produto: {
+          id: produto.id,
+          sku: produto.sku,
+          descricao: produto.descricao,
+          unidade,
+        },
+        saldo: saldo.milesimos,
+        custo: custoParaValorar(saldo.custoMedio, produto.custo),
+        movimentos: this.estoque.movimentos
+          .filter(
+            (movimento) =>
+              movimento.produtoId.equals(produtoId) &&
+              desde !== undefined &&
+              movimento.ocorridoEm >= desde,
+          )
+          .map((movimento) => ({
+            tipo: movimento.tipo,
+            delta: movimento.delta,
+            origem: movimento.origem,
+            ocorridoEm: movimento.ocorridoEm,
+            // O dublê registra na hora em que acontece.
+            registradoEm: movimento.ocorridoEm,
+          })),
+      });
+    }
+
+    return posicoes;
+  }
+
+  guardarResultado(
+    contagemId: Identificador,
+    itens: readonly ItemConfirmado[],
+  ): Promise<void> {
+    this.resultados.set(contagemId.valor, itens);
     return Promise.resolve();
   }
 }
@@ -797,6 +909,7 @@ export function montarAmbiente(instante = new Date("2026-07-30T12:00:00.000Z")):
   readonly produtos: ProdutoRepositorioEmMemoria;
   readonly vendas: VendaRepositorioEmMemoria;
   readonly estoque: EstoqueRepositorioEmMemoria;
+  readonly contagens: ContagemRepositorioEmMemoria;
   readonly caixas: CaixaRepositorioEmMemoria;
   readonly outbox: OutboxEmMemoria;
   readonly usuarios: UsuarioRepositorioEmMemoria;
@@ -823,6 +936,7 @@ export function montarAmbiente(instante = new Date("2026-07-30T12:00:00.000Z")):
   const produtos = new ProdutoRepositorioEmMemoria();
   const vendas = new VendaRepositorioEmMemoria();
   const estoque = new EstoqueRepositorioEmMemoria();
+  const contagens = new ContagemRepositorioEmMemoria(produtos, estoque);
   const caixas = new CaixaRepositorioEmMemoria();
   const outbox = new OutboxEmMemoria();
   const usuarios = new UsuarioRepositorioEmMemoria();
@@ -846,6 +960,7 @@ export function montarAmbiente(instante = new Date("2026-07-30T12:00:00.000Z")):
     produtos,
     vendas,
     estoque,
+    contagens,
     caixas,
     outbox,
     usuarios,
@@ -869,6 +984,7 @@ export function montarAmbiente(instante = new Date("2026-07-30T12:00:00.000Z")):
       produtos,
       vendas,
       estoque,
+      contagens,
       caixas,
       outbox,
       usuarios,

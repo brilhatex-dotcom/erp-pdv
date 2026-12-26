@@ -92,8 +92,22 @@ Para começar, cadastre o que mais vende. O resto entra aos poucos.
 - **Compras → Nota de entrada:** o que chegou do fornecedor, com quantidade e
   custo. É assim que o estoque sobe no dia a dia.
 - **Estoque:** o saldo de cada produto, o extrato de cada movimento e os
-  ajustes (perda, contagem). O filtro **Para repor** lista o que está abaixo do
+  ajustes (perda, quebra). O filtro **Para repor** lista o que está abaixo do
   estoque mínimo, com quanto falta — o mínimo é definido no cadastro do produto.
+
+- **Contagem:** confere a prateleira com o sistema, **com a loja aberta**.
+  1. Escolha a loja inteira ou uma categoria e toque em **Começar contagem**. Comece por
+     uma categoria pequena.
+  2. Cada pessoa abre a mesma contagem no seu celular. Passe o código ou digite o nome,
+     escreva quantos há e aperte Enter. O mesmo produto em dois lugares: conte cada lugar,
+     que o sistema soma.
+  3. Contou no papel? Marque **Estou passando do papel** e informe a hora em que contou.
+  4. O gerente toca em **Conferir**, vê o que falta e o que sobra, manda contar de novo o
+     que estranhar e **confirma**. Só aí o estoque muda.
+
+  O que for vendido depois de contado é descontado sozinho. O que ninguém contou fica como
+  está. Conte o que gira muito com a loja vazia: o que está no carrinho de um cliente
+  aparece como falta.
 
 O estoque é uma soma de movimentos: nada se apaga, e cada número tem de onde
 veio.

@@ -63,13 +63,15 @@ model Produto {
   fornecedor Fornecedor? @relation(fields: [fornecedorId], references: [id])
   imagem     Imagem?     @relation(fields: [imagemId], references: [id])
 
-  referencias     ReferenciaProduto[]
-  embalagens      Embalagem[]
-  movimentos      MovimentoEstoque[]
-  saldo           SaldoEstoque?
-  itensVenda      VendaItem[]
-  itensDeCompra   ItemNotaCompra[]
-  itensDevolvidos DevolucaoItem[]
+  referencias           ReferenciaProduto[]
+  embalagens            Embalagem[]
+  movimentos            MovimentoEstoque[]
+  saldo                 SaldoEstoque?
+  itensVenda            VendaItem[]
+  itensDeCompra         ItemNotaCompra[]
+  itensDevolvidos       DevolucaoItem[]
+  lancamentosDeContagem LancamentoDeContagem[]
+  itensDeContagem       ItemDeContagem[]
 
   // Só produtos ativos aparecem na busca do PDV; o índice parcial mantém a
   // estrutura pequena e o plano previsível (RNF-02).
@@ -189,6 +191,81 @@ model SaldoEstoque {
   produto Produto @relation(fields: [produtoId], references: [id], onDelete: Cascade)
 
   @@map("saldos_estoque")
+}
+
+/// Uma contagem do estoque (ADR-0038). Um índice único **parcial**, na
+/// migração, impede duas abertas da mesma categoria — ou da loja inteira.
+model ContagemDeEstoque {
+  id             String    @id @db.Uuid
+  /// NULL é a loja inteira.
+  categoriaId    String?   @map("categoria_id") @db.Uuid
+  /// Congelado na abertura: renomear a categoria não reescreve a contagem.
+  categoriaNome  String?   @map("categoria_nome") @db.VarChar(60)
+  /// ABERTA, CONFIRMADA ou CANCELADA.
+  situacao       String    @db.VarChar(10)
+  abertaEm       DateTime  @map("aberta_em") @db.Timestamptz(3)
+  abertaPorId    String    @map("aberta_por_id") @db.Uuid
+  encerradaEm    DateTime? @map("encerrada_em") @db.Timestamptz(3)
+  encerradaPorId String?   @map("encerrada_por_id") @db.Uuid
+
+  categoria    Categoria?             @relation(fields: [categoriaId], references: [id], onDelete: Restrict)
+  abertaPor    Usuario                @relation("ContagemAbertaPor", fields: [abertaPorId], references: [id], onDelete: Restrict)
+  encerradaPor Usuario?               @relation("ContagemEncerradaPor", fields: [encerradaPorId], references: [id], onDelete: Restrict)
+  lancamentos  LancamentoDeContagem[]
+  itens        ItemDeContagem[]
+
+  @@index([abertaEm], map: "idx_contagens_abertura")
+  @@map("contagens_estoque")
+}
+
+/// Append-only por gatilho: corrigir é gravar uma ANULACAO ou uma RECONTAGEM.
+model LancamentoDeContagem {
+  id                  String   @id @db.Uuid
+  /// A ordem em que o servidor gravou. O `id` vem da tela.
+  ordem               BigInt   @default(autoincrement())
+  contagemId          String   @map("contagem_id") @db.Uuid
+  produtoId           String   @map("produto_id") @db.Uuid
+  /// CONTAGEM, ANULACAO ou RECONTAGEM.
+  tipo                String   @db.VarChar(10)
+  /// Milésimos, na unidade do produto.
+  quantidade          BigInt?
+  unidade             String?  @db.VarChar(6)
+  /// Como a pessoa contou: 3 fardos.
+  quantidadeInformada BigInt?  @map("quantidade_informada")
+  unidadeInformada    String?  @map("unidade_informada") @db.VarChar(6)
+  contadoEm           DateTime @map("contado_em") @db.Timestamptz(3)
+  registradoEm        DateTime @map("registrado_em") @db.Timestamptz(3)
+  usuarioId           String   @map("usuario_id") @db.Uuid
+  anulaId             String?  @map("anula_id") @db.Uuid
+
+  contagem   ContagemDeEstoque      @relation(fields: [contagemId], references: [id], onDelete: Restrict)
+  produto    Produto                @relation(fields: [produtoId], references: [id], onDelete: Restrict)
+  usuario    Usuario                @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  anula      LancamentoDeContagem?  @relation("Anulacao", fields: [anulaId], references: [id], onDelete: Restrict)
+  anuladoPor LancamentoDeContagem[] @relation("Anulacao")
+
+  @@index([contagemId, ordem], map: "idx_contagem_lancamentos_contagem")
+  @@index([produtoId], map: "idx_contagem_lancamentos_produto")
+  @@map("contagem_lancamentos")
+}
+
+/// O que a confirmação encontrou, inclusive nos produtos que bateram.
+model ItemDeContagem {
+  contagemId    String  @map("contagem_id") @db.Uuid
+  produtoId     String  @map("produto_id") @db.Uuid
+  /// Milésimos.
+  contado       BigInt
+  /// Milésimos: o saldo do sistema na hora em que o produto foi contado.
+  esperado      BigInt
+  /// Centavos. NULL é "não informado".
+  custoUnitario BigInt? @map("custo_unitario")
+
+  contagem ContagemDeEstoque @relation(fields: [contagemId], references: [id], onDelete: Restrict)
+  produto  Produto           @relation(fields: [produtoId], references: [id], onDelete: Restrict)
+
+  @@id([contagemId, produtoId])
+  @@index([produtoId], map: "idx_contagem_itens_produto")
+  @@map("contagem_itens")
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -492,14 +569,17 @@ model Usuario {
   estacoes EstacaoPermitida[]
   sessoes  SessaoAcesso[]
 
-  sessoesDeCaixa           SessaoCaixa[]       @relation("SessaoCaixaOperador")
-  vendasCanceladas         Venda[]             @relation("VendaCanceladaPor")
-  cancelamentosAutorizados Venda[]             @relation("VendaCancelamentoAutorizadoPor")
-  devolucoesRegistradas    Devolucao[]         @relation("DevolucaoUsuario")
-  devolucoesAutorizadas    Devolucao[]         @relation("DevolucaoAutorizadaPor")
-  registrosDeAuditoria     RegistroAuditoria[] @relation("AuditoriaUsuario")
-  autorizacoesNaAuditoria  RegistroAuditoria[] @relation("AuditoriaAutorizadoPor")
+  sessoesDeCaixa           SessaoCaixa[]          @relation("SessaoCaixaOperador")
+  vendasCanceladas         Venda[]                @relation("VendaCanceladaPor")
+  cancelamentosAutorizados Venda[]                @relation("VendaCancelamentoAutorizadoPor")
+  devolucoesRegistradas    Devolucao[]            @relation("DevolucaoUsuario")
+  devolucoesAutorizadas    Devolucao[]            @relation("DevolucaoAutorizadaPor")
+  registrosDeAuditoria     RegistroAuditoria[]    @relation("AuditoriaUsuario")
+  autorizacoesNaAuditoria  RegistroAuditoria[]    @relation("AuditoriaAutorizadoPor")
   execucoesDeBackup        ExecucaoBackup[]
+  contagensAbertas         ContagemDeEstoque[]    @relation("ContagemAbertaPor")
+  contagensEncerradas      ContagemDeEstoque[]    @relation("ContagemEncerradaPor")
+  lancamentosDeContagem    LancamentoDeContagem[]
 
   @@index([papelId], map: "idx_usuarios_papel")
   @@map("usuarios")
@@ -587,7 +667,8 @@ model Categoria {
   criadoEm     DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
   atualizadoEm DateTime @updatedAt @map("atualizado_em") @db.Timestamptz(3)
 
-  imagem Imagem? @relation(fields: [imagemId], references: [id])
+  imagem    Imagem?             @relation(fields: [imagemId], references: [id])
+  contagens ContagemDeEstoque[]
 
   @@map("categorias")
 }

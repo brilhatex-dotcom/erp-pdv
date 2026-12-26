@@ -21,6 +21,7 @@ import type {
   CredencialSupervisor,
 } from "../acesso/AutorizarOperacao.js";
 import { carregarVenda, resumoParaCaixa } from "./apoio.js";
+import { emOrdemDeTrava } from "../estoque/movimentar.js";
 
 export interface EntradaCancelarVenda {
   readonly vendaId: Identificador;
@@ -219,7 +220,7 @@ export class CancelarVenda {
 
     if (cancelada.isErr()) return err(cancelada.error);
 
-    for (const item of venda.itens) {
+    for (const item of emOrdemDeTrava(venda.itens)) {
       const movimento = MovimentoEstoque.criar({
         id: this.geradorId.proximo(),
         produtoId: item.produtoId,

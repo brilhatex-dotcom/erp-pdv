@@ -26,6 +26,7 @@ import type {
   CredencialSupervisor,
 } from "../acesso/AutorizarOperacao.js";
 import { carregarVenda } from "./apoio.js";
+import { emOrdemDeTrava } from "../estoque/movimentar.js";
 
 export interface EntradaRegistrarDevolucao {
   readonly vendaId: Identificador;
@@ -186,7 +187,7 @@ export class RegistrarDevolucao {
     const origem = { tipo: "DEVOLUCAO" as const, documentoId: devolucao.id };
     const observacao = `Devolução da venda ${String(venda.numero)}: ${devolucao.motivo}`;
 
-    for (const item of devolucao.itens) {
+    for (const item of emOrdemDeTrava(devolucao.itens)) {
       await repositorios.estoque.registrar(
         MovimentoEstoque.criar({
           id: this.geradorId.proximo(),

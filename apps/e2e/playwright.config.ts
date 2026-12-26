@@ -8,7 +8,8 @@ import { URL_BANCO, URL_BANCO_TREINO } from "./scripts/bancos.js";
  * PDV construída, com o PostgreSQL de verdade — e o Chromium apertando as
  * teclas que o operador aperta.
  *
- * Exige o build do servidor e do PDV (`pnpm e2e`, na raiz, faz os dois).
+ * Exige o build do servidor, do PDV e da retaguarda (`pnpm e2e`, na raiz, faz
+ * todos).
  */
 
 const PORTA = 3999;
@@ -55,7 +56,7 @@ export default defineConfig({
       DATABASE_URL_TREINAMENTO: URL_BANCO_TREINO,
       SEGREDO_TOKEN: "segredo-do-teste-no-navegador-com-mais-de-32",
       PASTA_PDV: fileURLToPath(new URL("../pdv/dist", import.meta.url)),
-      PASTA_RETAGUARDA: "",
+      PASTA_RETAGUARDA: fileURLToPath(new URL("../web/dist", import.meta.url)),
       LIMITE_LOGIN_MINUTO: "100",
     },
   },

@@ -70,6 +70,23 @@ export async function movimentar(
   return ok(movimento.unwrap());
 }
 
+/**
+ * Os itens na ordem em que os produtos devem ser travados: sempre a mesma.
+ *
+ * Mover estoque trava o saldo do produto até o fim da transação. Um caixa que
+ * vende A e B enquanto outro vende B e A pararia os dois, cada um esperando o
+ * outro, até o banco derrubar uma das vendas — e com a contagem corrigindo a
+ * loja inteira de uma vez, isso deixa de ser raro.
+ */
+export function emOrdemDeTrava<T extends { readonly produtoId: Identificador }>(
+  itens: readonly T[],
+): readonly T[] {
+  return [...itens].sort(
+    ({ produtoId: um }, { produtoId: outro }) =>
+      Number(um.valor > outro.valor) - Number(um.valor < outro.valor),
+  );
+}
+
 /** Quantidade e custo já na unidade base do produto. */
 interface NaUnidadeBase {
   readonly quantidade: Quantidade;

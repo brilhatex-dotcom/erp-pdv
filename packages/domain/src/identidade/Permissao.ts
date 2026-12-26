@@ -38,7 +38,11 @@ export const PERMISSOES = [
   // Estoque
   "estoque:entrada",
   "estoque:ajuste",
+  // Contar. Não dá acesso à diferença: quem conta não vê o que o sistema espera.
   "estoque:inventario",
+  // Conferir a contagem e corrigir o estoque com ela. Separada de propósito:
+  // quem pode esconder uma falta contando não é quem a dá por certa (ADR-0038).
+  "estoque:confirmar_inventario",
 
   // Caixa
   "caixa:abrir",

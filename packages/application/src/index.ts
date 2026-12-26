@@ -282,6 +282,24 @@ export {
   type EntradaMovimento,
   RegistrarMovimento,
 } from "./casos-de-uso/estoque/RegistrarMovimento.js";
+export type {
+  AlvoDaPosicao,
+  ContagemRepository,
+  PosicaoDeEstoque,
+} from "./portas/repositorios/RepositoriosContagem.js";
+export {
+  type Conferencia,
+  ConferirContagem,
+  type ItemConferido,
+} from "./casos-de-uso/estoque/ConferirContagem.js";
+export {
+  ContarEstoque,
+  type EntradaContar,
+} from "./casos-de-uso/estoque/ContarEstoque.js";
+export {
+  EncerrarContagem,
+  type ResumoDaContagem,
+} from "./casos-de-uso/estoque/EncerrarContagem.js";
 
 // ── Financeiro ──────────────────────────────────────────────────────────
 export type {

@@ -43,6 +43,8 @@ const ACOES: readonly { readonly valor: string; readonly rotulo: string }[] = [
   { valor: "PRECO_ALTERADO", rotulo: "Preço alterado" },
   { valor: "ESTOQUE_AJUSTADO", rotulo: "Estoque ajustado" },
   { valor: "ESTOQUE_PERDA", rotulo: "Perda de estoque" },
+  { valor: "CONTAGEM_CONFIRMADA", rotulo: "Contagem de estoque confirmada" },
+  { valor: "CONTAGEM_CANCELADA", rotulo: "Contagem de estoque cancelada" },
   { valor: "CONFIGURACAO_ALTERADA", rotulo: "Configuração alterada" },
   { valor: "BACKUP_EXECUTADO", rotulo: "Cópia de segurança feita" },
   { valor: "BACKUP_RESTAURADO", rotulo: "Cópia de segurança restaurada" },

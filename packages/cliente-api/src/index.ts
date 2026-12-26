@@ -25,3 +25,4 @@ export {
   type UsuarioLogado,
   type ValorSessao,
 } from "./ContextoSessao.js";
+export { novoUuid } from "./uuid.js";

@@ -125,6 +125,7 @@ const GERENTE: ModeloPapel = {
     ...SUPERVISOR.permissoes,
     ...ESTOQUISTA.permissoes,
     ...FINANCEIRO.permissoes,
+    "estoque:confirmar_inventario",
     "caixa:reabrir",
     "relatorio:margem",
     "config:empresa",

@@ -20,7 +20,7 @@ import type { GeradorId } from "../../portas/infraestrutura/GeradorId.js";
 import type { Relogio } from "../../portas/infraestrutura/Relogio.js";
 import type { UnitOfWork } from "../../portas/infraestrutura/UnitOfWork.js";
 import type { Repositorios } from "../../portas/repositorios/Repositorios.js";
-import { movimentar } from "../estoque/movimentar.js";
+import { emOrdemDeTrava, movimentar } from "../estoque/movimentar.js";
 
 export interface ItemBruto {
   readonly produtoId: Identificador;
@@ -232,7 +232,11 @@ async function aplicarNoEstoque(
   linhas: readonly LinhaCarregada[],
   agora: Date,
 ): Promise<Result<void, DomainError>> {
-  for (const [posicao, linha] of linhas.entries()) {
+  const emOrdem = emOrdemDeTrava(
+    linhas.map((linha, posicao) => ({ produtoId: linha.produto.id, linha, posicao })),
+  );
+
+  for (const { linha, posicao } of emOrdem) {
     const item = nota.itens[posicao];
     /* v8 ignore next -- inalcançável: itens e linhas são a mesma lista */
     if (item === undefined) continue;
