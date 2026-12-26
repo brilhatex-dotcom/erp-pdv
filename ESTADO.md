@@ -42,9 +42,9 @@ git branch -r                       # o que existe
 git log --oneline origin/main..origin/<branch>   # o que ela tem a mais
 ```
 
-Em 26/12/2026, as **notas simuladas do treinamento** (ADR-0040), em
-`claude/busy-knuth-nhll3x`, à espera do PR. O cadastro fiscal (ADR-0039) e a comparação
-dos provedores entraram pelo PR 25; a contagem de estoque (ADR-0038), pelo PR 24.
+Em 26/12/2026, nenhuma funcionalidade. As notas simuladas do treinamento (ADR-0040)
+entraram pelo PR 26; o cadastro fiscal (ADR-0039) e a comparação dos provedores, pelo
+PR 25; a contagem de estoque (ADR-0038), pelo PR 24.
 
 > `claude/jolly-planck-c0ues8` (a V1 do balcão) entrou na `main` em 22/12/2026, pelo
 > PR 16, depois de **dois meses parada**. Nesse intervalo outra sessão partiu da
