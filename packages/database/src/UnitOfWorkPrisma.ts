@@ -25,6 +25,7 @@ import { BackupRepositorioPrisma } from "./repositorios/BackupRepositorioPrisma.
 import { CaixaRepositorioPrisma } from "./repositorios/CaixaRepositorioPrisma.js";
 import { CompraRepositorioPrisma } from "./repositorios/CompraRepositorioPrisma.js";
 import { ContagemRepositorioPrisma } from "./repositorios/ContagemRepositorioPrisma.js";
+import { DocumentoFiscalRepositorioPrisma } from "./repositorios/DocumentoFiscalRepositorioPrisma.js";
 import { EmpresaRepositorioPrisma } from "./repositorios/EmpresaRepositorioPrisma.js";
 import { EstoqueRepositorioPrisma } from "./repositorios/EstoqueRepositorioPrisma.js";
 import {
@@ -144,6 +145,7 @@ export function montarRepositorios(tx: Prisma.TransactionClient): Repositorios {
     notasDeCompra: new CompraRepositorioPrisma(tx),
     configuracao: new ConfiguracaoLojaRepositorioPrisma(tx),
     configuracaoFiscal: new ConfiguracaoFiscalRepositorioPrisma(tx),
+    documentosFiscais: new DocumentoFiscalRepositorioPrisma(tx),
     perfisTributarios: new PerfilTributarioRepositorioPrisma(tx),
     devolucoes: new DevolucaoRepositorioPrisma(tx),
     auditoria: new AuditoriaRepositorioPrisma(tx),

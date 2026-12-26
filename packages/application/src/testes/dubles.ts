@@ -9,11 +9,13 @@ import {
   custoParaValorar,
   type Devolucao,
   type Documento,
+  type DocumentoFiscal,
   type DomainError,
   type DomainEvent,
   type Empresa,
   err,
   type EstacaoDeCaixa,
+  type FatoFiscal,
   type Fornecedor,
   type Identificador,
   type ItemConfirmado,
@@ -22,6 +24,7 @@ import {
   montarUuidV7,
   type MovimentoEstoque,
   type NotaDeCompra,
+  type NumeracaoFiscal,
   type Papel,
   type PerfilTributario,
   type Produto,
@@ -44,6 +47,7 @@ import type { UnitOfWork } from "../portas/infraestrutura/UnitOfWork.js";
 import type {
   CaixaRepository,
   EstoqueRepository,
+  EventoPendente,
   NotaDeCompraRepository,
   OutboxRepository,
   ProdutoRepository,
@@ -71,6 +75,7 @@ import type {
 import type {
   ClassificacaoEmLote,
   ConfiguracaoFiscalRepository,
+  DocumentoFiscalRepository,
   PerfilTributarioRepository,
 } from "../portas/repositorios/RepositoriosFiscal.js";
 import type {
@@ -640,10 +645,82 @@ export class CaixaRepositorioEmMemoria implements CaixaRepository {
 
 export class OutboxEmMemoria implements OutboxRepository {
   readonly eventos: DomainEvent[] = [];
+  readonly #entregues = new Set<string>();
 
   enfileirar(eventos: readonly DomainEvent[]): Promise<void> {
     this.eventos.push(...eventos);
     return Promise.resolve();
+  }
+
+  pendentes(limite: number): Promise<readonly EventoPendente[]> {
+    return Promise.resolve(
+      this.eventos
+        .map((evento, indice) => ({
+          id: String(indice),
+          tipo: evento.tipo,
+          agregadoId: evento.agregadoId,
+        }))
+        .filter((evento) => !this.#entregues.has(evento.id))
+        .slice(0, limite),
+    );
+  }
+
+  entregar(eventos: readonly EventoPendente[]): Promise<void> {
+    for (const evento of eventos) this.#entregues.add(evento.id);
+    return Promise.resolve();
+  }
+}
+
+export class DocumentoFiscalRepositorioEmMemoria implements DocumentoFiscalRepository {
+  readonly itens = new Map<string, DocumentoFiscal>();
+  readonly fatos: FatoFiscal[] = [];
+  readonly #series = new Map<string, { readonly serie: number; proximo: number }>();
+
+  porId(id: Identificador): Promise<DocumentoFiscal | undefined> {
+    return Promise.resolve(this.itens.get(id.valor));
+  }
+
+  porVenda(vendaId: Identificador): Promise<DocumentoFiscal | undefined> {
+    return Promise.resolve(
+      [...this.itens.values()].find((documento) => documento.vendaId.equals(vendaId)),
+    );
+  }
+
+  salvar(documento: DocumentoFiscal): Promise<void> {
+    this.itens.set(documento.id.valor, documento);
+    this.fatos.push(...documento.coletarFatos());
+    return Promise.resolve();
+  }
+
+  reservarNumero(estacaoId: Identificador): Promise<NumeracaoFiscal> {
+    const serie = this.#series.get(estacaoId.valor) ?? {
+      serie: this.#series.size + 1,
+      proximo: 1,
+    };
+    this.#series.set(estacaoId.valor, serie);
+    const numero = serie.proximo;
+    serie.proximo += 1;
+    return Promise.resolve({ serie: serie.serie, numero });
+  }
+
+  aProcessar(ate: Date, limite: number): Promise<readonly Identificador[]> {
+    return Promise.resolve(
+      [...this.itens.values()]
+        .filter(({ proximaTentativaEm: em }) => em !== undefined && em <= ate)
+        .slice(0, limite)
+        .map((documento) => documento.id),
+    );
+  }
+
+  proximaTentativa(): Promise<Date | undefined> {
+    const datas = [...this.itens.values()].flatMap(
+      ({ proximaTentativaEm: em }) => em ?? [],
+    );
+    return Promise.resolve(
+      datas.length === 0
+        ? undefined
+        : new Date(Math.min(...datas.map((data) => data.getTime()))),
+    );
   }
 }
 
@@ -985,6 +1062,7 @@ export function montarAmbiente(instante = new Date("2026-07-30T12:00:00.000Z")):
   readonly titulos: TituloRepositorioEmMemoria;
   readonly configuracao: ConfiguracaoLojaRepositorioEmMemoria;
   readonly configuracaoFiscal: ConfiguracaoFiscalRepositorioEmMemoria;
+  readonly documentosFiscais: DocumentoFiscalRepositorioEmMemoria;
   readonly perfisTributarios: PerfilTributarioRepositorioEmMemoria;
   readonly devolucoes: DevolucaoRepositorioEmMemoria;
   readonly auditoria: AuditoriaEmMemoria;
@@ -1014,6 +1092,7 @@ export function montarAmbiente(instante = new Date("2026-07-30T12:00:00.000Z")):
   const titulos = new TituloRepositorioEmMemoria();
   const configuracao = new ConfiguracaoLojaRepositorioEmMemoria();
   const configuracaoFiscal = new ConfiguracaoFiscalRepositorioEmMemoria();
+  const documentosFiscais = new DocumentoFiscalRepositorioEmMemoria();
   const perfisTributarios = new PerfilTributarioRepositorioEmMemoria();
   const devolucoes = new DevolucaoRepositorioEmMemoria();
   const auditoria = new AuditoriaEmMemoria();
@@ -1040,6 +1119,7 @@ export function montarAmbiente(instante = new Date("2026-07-30T12:00:00.000Z")):
     titulos,
     configuracao,
     configuracaoFiscal,
+    documentosFiscais,
     perfisTributarios,
     devolucoes,
     auditoria,
@@ -1066,6 +1146,7 @@ export function montarAmbiente(instante = new Date("2026-07-30T12:00:00.000Z")):
       titulos,
       configuracao,
       configuracaoFiscal,
+      documentosFiscais,
       perfisTributarios,
       devolucoes,
       auditoria,

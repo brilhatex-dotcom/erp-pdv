@@ -1641,20 +1641,22 @@ A legislação fiscal brasileira muda constantemente — e a Reforma Tributária
 
 ```mermaid
 stateDiagram-v2
-    [*] --> RASCUNHO
-    RASCUNHO --> ASSINADO: gera XML + assina (A1)
-    ASSINADO --> TRANSMITINDO: envia à SEFAZ
-    TRANSMITINDO --> AUTORIZADO: ✅ protocolo recebido
-    TRANSMITINDO --> REJEITADO: ❌ erro de validação
-    TRANSMITINDO --> CONTINGENCIA: ⚠️ SEFAZ indisponível
-    CONTINGENCIA --> TRANSMITINDO: retransmite (prazo legal)
-    REJEITADO --> RASCUNHO: corrige e reemite
-    AUTORIZADO --> CANCELADO: evento de cancelamento
-    RASCUNHO --> INUTILIZADO: número não usado
-    AUTORIZADO --> [*]
-    CANCELADO --> [*]
-    INUTILIZADO --> [*]
+    [*] --> PENDENTE: venda concluída
+    PENDENTE --> AUTORIZADO: ✅ protocolo recebido
+    PENDENTE --> CONTINGENCIA: emitida sem internet
+    PENDENTE --> REJEITADO: ❌ precisa de correção
+    PENDENTE --> PENDENTE: ⚠️ sem resposta (consulta antes de reenviar)
+    CONTINGENCIA --> AUTORIZADO: a internet voltou
+    CONTINGENCIA --> REJEITADO: recusada na volta
+    REJEITADO --> PENDENTE: corrigida e reenviada
+    AUTORIZADO --> CANCELADO: venda cancelada
+    PENDENTE --> DISPENSADO: venda cancelada, sem número gasto
+    REJEITADO --> DISPENSADO: venda cancelada, sem número gasto
+    PENDENTE --> INUTILIZADO: venda cancelada, número gasto
+    REJEITADO --> INUTILIZADO: venda cancelada, número gasto
 ```
+
+Assinar e transmitir são do provedor (ADR-0015); o ERP acompanha o desfecho (ADR-0040).
 
 Cada transição é persistida e auditada. Um documento nunca "some" — é possível responder ao Fisco onde está cada número da sequência, o que é exatamente o que uma fiscalização pergunta.
 

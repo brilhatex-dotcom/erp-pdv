@@ -82,6 +82,11 @@ export {
   type ProdutosSemDadosFiscais,
 } from "./consultas/fiscal.js";
 export {
+  notaDaVenda,
+  type NotaFiscalNaLista,
+  notasDaEstacao,
+} from "./consultas/notasFiscais.js";
+export {
   type CaixaAberto,
   caixasAbertos,
   estoquePedindoAtencao,

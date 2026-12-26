@@ -42,9 +42,9 @@ git branch -r                       # o que existe
 git log --oneline origin/main..origin/<branch>   # o que ela tem a mais
 ```
 
-Em 26/12/2026, o **cadastro fiscal** (ADR-0039) e a comparação dos provedores, em
-`claude/busy-knuth-nhll3x`, à espera do PR. Antes disso: o segundo caixa (ADR-0036) entrou pelo PR 22, a tela da impressora
-(ADR-0037), pelo PR 23, e a contagem de estoque (ADR-0038), pelo PR 24.
+Em 26/12/2026, as **notas simuladas do treinamento** (ADR-0040), em
+`claude/busy-knuth-nhll3x`, à espera do PR. O cadastro fiscal (ADR-0039) e a comparação
+dos provedores entraram pelo PR 25; a contagem de estoque (ADR-0038), pelo PR 24.
 
 > `claude/jolly-planck-c0ues8` (a V1 do balcão) entrou na `main` em 22/12/2026, pelo
 > PR 16, depois de **dois meses parada**. Nesse intervalo outra sessão partiu da
@@ -87,7 +87,8 @@ movimentação é o pior de resolver.
 | **Produtos — cadastro completo** | ✅ Completo, ponta a ponta | `casos-de-uso/catalogo/`, `rotas/produtos.ts`, `telas/Produtos.tsx` |
 | **Estoque — movimento, saldo e extrato** | ✅ Completo, ponta a ponta | `casos-de-uso/estoque/`, `consultas/estoque.ts`, `rotas/estoque.ts`, `telas/Estoque.tsx` |
 | **Estoque — contagem** | ✅ Completo, ponta a ponta, com a loja aberta (ADR-0038) | `domain/src/estoque/contagem/`, `casos-de-uso/estoque/`, `consultas/contagem.ts`, `rotas/contagem.ts`, `telas/contagem/` |
-| **Fiscal — cadastro** | ✅ Ligar o módulo, regras de imposto, NCM/CEST/origem e preenchimento em lote (ADR-0039). **Não emite nota** — §2.3 | `domain/src/fiscal/`, `casos-de-uso/fiscal/`, `consultas/fiscal.ts`, `rotas/fiscal.ts`, `telas/NotaFiscal.tsx` |
+| **Fiscal — cadastro** | ✅ Ligar o módulo, regras de imposto, NCM/CEST/origem e preenchimento em lote (ADR-0039). **A loja não emite nota** — §2.3 | `domain/src/fiscal/`, `casos-de-uso/fiscal/`, `consultas/fiscal.ts`, `rotas/fiscal.ts`, `telas/NotaFiscal.tsx` |
+| **Fiscal — emissão, só no treinamento** | ✅ Da fila à nota na tela: recusar, corrigir, contingência e cancelar, com provedor simulado (ADR-0040) | `domain/src/fiscal/DocumentoFiscal.ts`, `casos-de-uso/fiscal/ProcessarNotasFiscais.ts`, `apps/server/src/fiscal/`, `rotas/notas.ts`, `componentes/ModalNotas.tsx` |
 | **Compras — entrada de mercadoria** | ✅ Completo, ponta a ponta | `domain/compras/`, `casos-de-uso/compras/`, `rotas/compras.ts`, `telas/Compras.tsx` |
 | Barreira de erro da retaguarda | ✅ Tela que quebra não derruba a página | `apps/web/src/BarreiraDeErro.tsx` |
 | Cupom ESC/POS e gaveta | ✅ Completo, sem hardware nativo | `packages/printing/src/` |
@@ -113,7 +114,7 @@ movimentação é o pior de resolver.
 | **Servidor entrega as telas** | ✅ PDV na raiz, retaguarda em `/retaguarda`. **É o que faz o service worker registrar** | `apps/server/src/http/estaticos.ts` |
 | **Instalador Windows** | ⚠️ Instalado e reinstalado num Windows em 02/08/2026 (defeitos achados, corrigidos). A V1 foi instalada pela primeira vez em 23/12/2026 (`0.4.0-teste`): o caixa e o treino abrem; falta o roteiro completo — ver §2.1.1 | `apps/instalador/`, `.github/workflows/instalador.yml` |
 
-**3.948 testes passando**, e mais **17 no navegador** (`pnpm e2e`). Todos os portões do `CLAUDE.md` §7 verdes — o de E2E para venda completa e fechamento de caixa; o de emissão fiscal espera o fiscal.
+**4.452 testes passando**, e mais **31 no navegador** (`pnpm e2e`). Todos os portões do `CLAUDE.md` §7 verdes — o de E2E para venda completa e fechamento de caixa; o de emissão fiscal espera o fiscal.
 O grafo de dependências está **sem nenhum órfão**.
 
 Verificação completa em um comando:
@@ -314,15 +315,19 @@ serviços, e há mais a observar no Windows:
 
 ### 2.3 Só depois de tudo acima — fiscal com provedor real
 
-O plano é usar até lá o `ProvedorFiscalSimulado` (ADR-0022), que cobre emissão,
-rejeição, cancelamento, inutilização, XML, DANFE, contingência e eventos.
+Até lá, o `ProvedorFiscalSimulado` cobre emissão, rejeição, cancelamento, inutilização,
+XML, contingência e eventos, **só no treinamento**.
 
 | Passo, sem contratar ninguém | Situação em 26/12/2026 |
 |---|---|
 | Cadastro fiscal: módulo, regras, NCM/CEST/origem, lote | ✅ ADR-0039 |
-| Porta `ProvedorFiscal`, o nulo e o simulado | ⬜ |
-| Documento, série e número por caixa, fila de emissão, tela de notas | ⬜ |
-| DANFE no cupom, contingência e treinamento | ⬜ |
+| Porta `ProvedorFiscal` e o simulado | ✅ ADR-0040 |
+| Documento, série e número por caixa, fila de emissão, tela de notas | ✅ ADR-0040 |
+| Nota recusada e contingência no treinamento | ✅ ADR-0040 |
+| DANFE impresso, com QR Code | ⬜ Depende do estado e do CSC da loja |
+
+⚠️ **Na loja de verdade ninguém lê a `eventos_outbox`.** Ao compor o provedor real, os
+eventos anteriores têm de ser entregues sem abrir nota (ADR-0040, consequências).
 
 Provedores, preços e o que provar antes de escolher:
 `docs/fiscal/COMPARATIVO-PROVEDORES.md`. **Falta saber o estado da primeira loja.**

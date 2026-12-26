@@ -410,6 +410,7 @@ model Venda {
   pagamentos                Pagamento[]
   importada                 VendaImportada?
   devolucoes                Devolucao[]
+  documentoFiscal           DocumentoFiscal?
 
   // Numeração fiscal é sequencial e sem lacuna POR ESTAÇÃO (uma série por PDV).
   @@unique([estacaoId, numero], map: "uq_vendas_estacao_numero")
@@ -713,6 +714,73 @@ model ConfiguracaoFiscal {
   atualizadoEm DateTime @updatedAt @map("atualizado_em") @db.Timestamptz(3)
 
   @@map("configuracao_fiscal")
+}
+
+enum SituacaoDocumentoFiscal {
+  PENDENTE
+  CONTINGENCIA
+  AUTORIZADO
+  REJEITADO
+  CANCELADO
+  INUTILIZADO
+  DISPENSADO
+}
+
+/// Numeração da NFC-e. Uma série por estação de caixa (ADR-0040).
+model SerieFiscal {
+  estacaoId     String @id @map("estacao_id") @db.Uuid
+  serie         Int    @unique
+  proximoNumero Int    @map("proximo_numero")
+
+  @@map("series_fiscais")
+}
+
+/// A nota de uma venda. O estado de agora; a história está nos fatos.
+model DocumentoFiscal {
+  /// Também é a referência com que o provedor reconhece um reenvio.
+  id                 String                  @id @db.Uuid
+  vendaId            String                  @unique @map("venda_id") @db.Uuid
+  estacaoId          String                  @map("estacao_id") @db.Uuid
+  situacao           SituacaoDocumentoFiscal
+  serie              Int?
+  numero             Int?
+  /// O pedido saiu e a resposta não voltou: consultar antes de reenviar.
+  envioSemResposta   Boolean                 @map("envio_sem_resposta")
+  tentativas         Int
+  /// NULL quando não há mais nada a pedir ao provedor.
+  proximaTentativaEm DateTime?               @map("proxima_tentativa_em") @db.Timestamptz(3)
+  chave              String?                 @unique @db.VarChar(44)
+  protocolo          String?                 @db.VarChar(60)
+  erroCategoria      String?                 @map("erro_categoria") @db.VarChar(40)
+  erroMensagem       String?                 @map("erro_mensagem")
+  motivoCancelamento String?                 @map("motivo_cancelamento") @db.VarChar(200)
+  criadoEm           DateTime                @map("criado_em") @db.Timestamptz(3)
+
+  venda Venda                 @relation(fields: [vendaId], references: [id], onDelete: Restrict)
+  fatos FatoDocumentoFiscal[]
+
+  // `idx_documentos_a_processar` é parcial, e o Prisma não o descreve: fica só
+  // na migração.
+  @@unique([serie, numero], map: "uq_documentos_serie_numero")
+  @@index([estacaoId, criadoEm], map: "idx_documentos_estacao")
+  @@map("documentos_fiscais")
+}
+
+/// Uma mudança de situação. Append-only, por gatilho.
+model FatoDocumentoFiscal {
+  id          String                  @id @db.Uuid
+  documentoId String                  @map("documento_id") @db.Uuid
+  ocorridoEm  DateTime                @map("ocorrido_em") @db.Timestamptz(3)
+  situacao    SituacaoDocumentoFiscal
+  mensagem    String?
+  protocolo   String?                 @db.VarChar(60)
+  /// O XML autorizado, ou o do evento de cancelamento ou inutilização.
+  xml         String?
+
+  documento DocumentoFiscal @relation(fields: [documentoId], references: [id], onDelete: Restrict)
+
+  @@index([documentoId, ocorridoEm], map: "idx_documentos_fatos")
+  @@map("documentos_fiscais_fatos")
 }
 
 model Cliente {

@@ -398,6 +398,7 @@ Registrado com honestidade, para o técnico não procurar o que não há:
 
 - **Atualização automática.** Atualizar hoje é rodar o instalador da versão
   nova por cima (módulo 17).
-- **Emissão fiscal.** O produto usa provedor simulado (ADR-0022). **Serve para
-  demonstração, homologação e implantação — não para uma loja operar
-  legalmente.**
+- **Emissão fiscal.** O produto ainda não emite nota. Só o modo treinamento tem notas,
+  simuladas e sem valor (ADR-0040). **Serve para demonstração, homologação e
+  implantação — não para uma loja operar legalmente.** Depois de atualizar uma
+  instalação antiga, as notas do treino aparecem ao **Recomeçar o treino**.

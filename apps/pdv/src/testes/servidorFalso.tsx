@@ -6,9 +6,10 @@ import type { ReactNode } from "react";
 import { expect, vi } from "vitest";
 
 import type {
-  ConfiguracaoNoFio,
   Conferencia,
+  ConfiguracaoNoFio,
   ItemNoFio,
+  NotaNoFio,
   PagamentoNoFio,
   TreinoNoFio,
   VendaNoFio,
@@ -263,6 +264,22 @@ export function recusa(
 
 const AGORA = "2026-10-17T13:00:00.000Z";
 
+export function notaDeTreino(dados: Partial<NotaNoFio> = {}): NotaNoFio {
+  return {
+    id: ID(700),
+    vendaId: ID(1041),
+    vendaNumero: 41,
+    criadaEm: AGORA,
+    situacao: "AUTORIZADO",
+    serie: 1,
+    numero: 1,
+    chave: "35261211222333000181650010000000011234567890",
+    protocolo: "135260000000001",
+    vendaCancelada: false,
+    ...dados,
+  };
+}
+
 export class ServidorFalso {
   readonly chamadas: Chamada[] = [];
   readonly vendas = new Map<string, VendaInterna>();
@@ -277,6 +294,9 @@ export class ServidorFalso {
   /** Rede caída: toda chamada rejeita como `fetch` sem servidor. */
   fora = false;
   conferencia: Conferencia = CONFERENCIA_QUE_BATE;
+  /** As notas do treino. Venda concluída sem nota aqui ganha uma autorizada. */
+  notas: NotaNoFio[] = [];
+  internetLigada = true;
   #numero = 40;
   #sobrescritas = new Map<string, Sobrescrita[]>();
 
@@ -430,6 +450,59 @@ export class ServidorFalso {
           this.vendas.clear();
           this.caixaAberto = false;
           this.autenticado = false;
+          return json(204);
+        },
+      ],
+
+      [
+        "GET",
+        "/api/fiscal/notas",
+        () => json(200, { internetLigada: this.internetLigada, itens: this.notas }),
+      ],
+      [
+        "GET",
+        "/api/fiscal/notas/da-venda/:id",
+        (_corpo, [id = ""]) => {
+          let nota = this.notas.find((atual) => atual.vendaId === id);
+          if (nota === undefined) {
+            nota = notaDeTreino({ vendaId: id, vendaNumero: this.#venda(id).numero });
+            this.notas.push(nota);
+          }
+          return json(200, { nota });
+        },
+      ],
+      [
+        "GET",
+        "/api/fiscal/notas/:id/produtos",
+        () =>
+          json(200, {
+            itens: [
+              { id: BOLO.id, descricao: BOLO.descricao, incompleto: true },
+              {
+                id: REFRI.id,
+                descricao: REFRI.descricao,
+                ncm: "2202.10.00",
+                incompleto: false,
+              },
+            ],
+          }),
+      ],
+      ["POST", "/api/fiscal/notas/:id/reenviar", () => json(204)],
+      [
+        "POST",
+        "/api/fiscal/notas/:id/corrigir",
+        (_corpo, [id]) => {
+          this.notas = this.notas.map((nota) =>
+            nota.id === id ? notaDeTreino({ vendaId: nota.vendaId }) : nota,
+          );
+          return json(204);
+        },
+      ],
+      [
+        "PUT",
+        "/api/fiscal/internet",
+        (corpo) => {
+          this.internetLigada = corpo["ligada"] === true;
           return json(204);
         },
       ],
@@ -813,6 +886,7 @@ export class ServidorFalso {
       integracoes: [],
       treinamento:
         this.modo === "TREINAMENTO" ? { exemplos: TREINO.exemplos } : undefined,
+      notaFiscal: this.modo === "TREINAMENTO" ? { simulada: true } : undefined,
     };
   }
 

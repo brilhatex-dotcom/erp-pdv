@@ -82,6 +82,10 @@ export interface ProdutoDeTreino {
   readonly botaoRapido?: boolean;
   /** O estoque inicial, na unidade do produto. */
   readonly estoque: string;
+  /** Ausente só no bolo: a nota dele é recusada, e quem treina aprende a corrigir. */
+  readonly ncm?: string;
+  /** ICMS já pago pelo fabricante: a regra é outra, e a nota leva o CEST. */
+  readonly cestDaSubstituicao?: string;
 }
 
 export const PRODUTOS_DE_TREINO: readonly ProdutoDeTreino[] = [
@@ -96,6 +100,7 @@ export const PRODUTOS_DE_TREINO: readonly ProdutoDeTreino[] = [
     codigoBalanca: "000001",
     botaoRapido: true,
     estoque: "30",
+    ncm: "19059090",
   },
   {
     sku: "T-PAOQUEIJO",
@@ -107,6 +112,7 @@ export const PRODUTOS_DE_TREINO: readonly ProdutoDeTreino[] = [
     custo: "0,60",
     botaoRapido: true,
     estoque: "200",
+    ncm: "19059090",
   },
   {
     sku: "T-SONHO",
@@ -118,6 +124,7 @@ export const PRODUTOS_DE_TREINO: readonly ProdutoDeTreino[] = [
     custo: "1,80",
     botaoRapido: true,
     estoque: "40",
+    ncm: "19059090",
   },
   {
     sku: "T-BOLO",
@@ -140,6 +147,7 @@ export const PRODUTOS_DE_TREINO: readonly ProdutoDeTreino[] = [
     codigoBalanca: "000002",
     botaoRapido: true,
     estoque: "50",
+    ncm: "08039000",
   },
   {
     sku: "T-TOMATE",
@@ -151,6 +159,7 @@ export const PRODUTOS_DE_TREINO: readonly ProdutoDeTreino[] = [
     custo: "4,10",
     codigoBalanca: "000003",
     estoque: "40",
+    ncm: "07020000",
   },
   {
     sku: "T-QUEIJO",
@@ -162,6 +171,7 @@ export const PRODUTOS_DE_TREINO: readonly ProdutoDeTreino[] = [
     custo: "31,00",
     codigoBalanca: "000004",
     estoque: "15",
+    ncm: "04061010",
   },
   {
     sku: "T-REFRI",
@@ -173,6 +183,8 @@ export const PRODUTOS_DE_TREINO: readonly ProdutoDeTreino[] = [
     custo: "6,50",
     codigoBarras: "7890000000017",
     estoque: "60",
+    ncm: "22021000",
+    cestDaSubstituicao: "0301000",
   },
   {
     sku: "T-AGUA",
@@ -184,6 +196,7 @@ export const PRODUTOS_DE_TREINO: readonly ProdutoDeTreino[] = [
     custo: "0,90",
     codigoBarras: "7890000000024",
     estoque: "120",
+    ncm: "22011000",
   },
   {
     sku: "T-ARROZ",
@@ -195,6 +208,7 @@ export const PRODUTOS_DE_TREINO: readonly ProdutoDeTreino[] = [
     custo: "21,00",
     codigoBarras: "7890000000031",
     estoque: "25",
+    ncm: "10063021",
   },
   {
     sku: "T-FEIJAO",
@@ -206,6 +220,7 @@ export const PRODUTOS_DE_TREINO: readonly ProdutoDeTreino[] = [
     custo: "6,20",
     codigoBarras: "7890000000048",
     estoque: "40",
+    ncm: "07133399",
   },
   {
     sku: "T-CAFE",
@@ -217,6 +232,7 @@ export const PRODUTOS_DE_TREINO: readonly ProdutoDeTreino[] = [
     custo: "12,40",
     codigoBarras: "7890000000055",
     estoque: "30",
+    ncm: "09012100",
   },
   {
     sku: "T-LEITE",
@@ -228,6 +244,7 @@ export const PRODUTOS_DE_TREINO: readonly ProdutoDeTreino[] = [
     custo: "3,90",
     codigoBarras: "7890000000062",
     estoque: "80",
+    ncm: "04012010",
   },
 ];
 

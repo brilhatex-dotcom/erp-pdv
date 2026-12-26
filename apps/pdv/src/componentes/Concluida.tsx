@@ -22,6 +22,8 @@ export function Concluida(props: {
   readonly venda: VendaNoFio;
   readonly offline: boolean;
   readonly impressao: EstadoImpressao;
+  /** O andamento da nota, onde há quem emita. */
+  readonly nota?: ReactNode;
   readonly aoImprimir: () => void;
   readonly aoNovaVenda: () => void;
 }): ReactNode {
@@ -52,6 +54,8 @@ export function Concluida(props: {
           </strong>
         </div>
       )}
+
+      {props.nota}
 
       <Impressao estado={props.impressao} aoImprimir={props.aoImprimir} />
 

@@ -1,7 +1,8 @@
-import type { OutboxRepository } from "@erp/application";
+import type { EventoPendente, OutboxRepository } from "@erp/application";
 import type { DomainEvent } from "@erp/domain";
 
 import type { Prisma, PrismaClient } from "../gerado/index.js";
+import { paraId } from "../mapeadores/comuns.js";
 import { serializarEvento } from "../mapeadores/eventoMapeador.js";
 
 type ClientePrisma = PrismaClient | Prisma.TransactionClient;
@@ -30,6 +31,24 @@ export class OutboxRepositorioPrisma implements OutboxRepository {
         payload: serializarEvento(evento),
         ocorridoEm: evento.ocorridoEm,
       })),
+    });
+  }
+
+  async pendentes(limite: number): Promise<readonly EventoPendente[]> {
+    const linhas = await this.prisma.eventoOutbox.findMany({
+      where: { status: "PENDENTE" },
+      select: { id: true, tipo: true, agregadoId: true },
+      orderBy: { ocorridoEm: "asc" },
+      take: limite,
+    });
+
+    return linhas.map((linha) => ({ ...linha, agregadoId: paraId(linha.agregadoId) }));
+  }
+
+  async entregar(eventos: readonly EventoPendente[], em: Date): Promise<void> {
+    await this.prisma.eventoOutbox.updateMany({
+      where: { id: { in: eventos.map((evento) => evento.id) } },
+      data: { status: "ENTREGUE", processadoEm: em },
     });
   }
 }

@@ -126,6 +126,44 @@ export interface ContextoDoPdv {
   readonly agente?: { readonly segredo: string } | undefined;
   /** Só no treino: os códigos para treinar sem leitor, que a ajuda (F1) mostra. */
   readonly treinamento?: { readonly exemplos: readonly ExemploDeCodigo[] } | undefined;
+  /** Ausente: este caixa não emite nota, e a tela não fala nisso (ADR-0040). */
+  readonly notaFiscal?: { readonly simulada: boolean } | undefined;
+}
+
+export type SituacaoDaNota =
+  | "PENDENTE"
+  | "CONTINGENCIA"
+  | "AUTORIZADO"
+  | "REJEITADO"
+  | "CANCELADO"
+  | "INUTILIZADO"
+  | "DISPENSADO";
+
+export interface NotaNoFio {
+  readonly id: string;
+  readonly vendaId: string;
+  readonly vendaNumero: number;
+  readonly criadaEm: string;
+  readonly situacao: SituacaoDaNota;
+  readonly serie?: number | undefined;
+  readonly numero?: number | undefined;
+  readonly chave?: string | undefined;
+  readonly protocolo?: string | undefined;
+  /** O que houve na última tentativa, escrito para o operador. */
+  readonly mensagem?: string | undefined;
+  readonly vendaCancelada: boolean;
+}
+
+export interface NotasDoCaixa {
+  readonly internetLigada: boolean;
+  readonly itens: readonly NotaNoFio[];
+}
+
+export interface ProdutoDaNota {
+  readonly id: string;
+  readonly descricao: string;
+  readonly ncm?: string | undefined;
+  readonly incompleto: boolean;
 }
 
 /** Um código para digitar no campo do caixa, e o que ele é. */

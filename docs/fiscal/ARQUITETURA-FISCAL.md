@@ -140,32 +140,18 @@ de fornecedor deixaria de ser trocar um adapter.
 ```ts
 // packages/application/src/portas/servicos/ProvedorFiscal.ts
 export interface ProvedorFiscal {
-  /** Identificação para log e diagnóstico. */
-  readonly nome: string;
-
-  /** O que este provedor sabe fazer — permite degradar em vez de falhar. */
-  readonly capacidades: CapacidadesProvedor;
-
-  emitir(comando: ComandoEmissao): Promise<Result<DocumentoEmitido, ErroFiscal>>;
-  consultar(ref: ReferenciaDocumento): Promise<Result<SituacaoDocumento, ErroFiscal>>;
-  cancelar(cmd: ComandoCancelamento): Promise<Result<EventoConfirmado, ErroFiscal>>;
-  inutilizar(cmd: ComandoInutilizacao): Promise<Result<EventoConfirmado, ErroFiscal>>;
-
-  obterXml(ref: ReferenciaDocumento): Promise<Result<string, ErroFiscal>>;
-  obterDanfe(ref: ReferenciaDocumento): Promise<Result<Uint8Array, ErroFiscal>>;
-
-  /** Consultado antes de transmitir; alimenta o circuit breaker. */
-  verificarSaude(): Promise<Result<StatusProvedor, ErroFiscal>>;
-}
-
-export interface CapacidadesProvedor {
-  readonly modelos: readonly ModeloDocumento[];   // 55, 65
-  readonly contingenciaOffline: boolean;          // 🔑 ver §5
-  readonly custodiaCertificado: boolean;          // 🔑 ver §6
-  readonly danfePdf: boolean;
-  readonly webhookRetorno: boolean;
+  emitir(comando: ComandoDeEmissao): Promise<Result<RetornoDaNota, ErroFiscal>>;
+  /** `undefined`: o provedor não conhece esta referência. */
+  consultar(referencia: Identificador): Promise<Result<RetornoDaNota | undefined, ErroFiscal>>;
+  cancelar(comando: ComandoDeCancelamento): Promise<Result<EventoConfirmado, ErroFiscal>>;
+  inutilizar(comando: ComandoDeInutilizacao): Promise<Result<EventoConfirmado, ErroFiscal>>;
 }
 ```
+
+O XML vem no próprio retorno, e a contingência é uma **situação** dele: o provedor que
+emite sem internet responde `CONTINGENCIA`; o que não emite responde
+`SERVICO_INDISPONIVEL`, e a nota espera. Capacidades declaradas e verificação de saúde
+entram com o segundo provedor (ADR-0040).
 
 ### 3.2 Idempotência é obrigatória
 
@@ -173,16 +159,10 @@ Todo comando carrega a **referência interna** — o `Identificador` UUIDv7 do d
 no ERP. Reenviar após timeout **não pode** gerar duas notas.
 
 ```ts
-export interface ComandoEmissao {
-  readonly referenciaInterna: Identificador;  // 🔑 chave de idempotência
-  readonly modelo: ModeloDocumento;
-  readonly emitente: DadosEmitente;
-  readonly destinatario?: DadosDestinatario;
-  readonly itens: readonly ItemFiscal[];
-  readonly pagamentos: readonly PagamentoFiscal[];
-  readonly serie: number;
-  readonly numero: number;
-  readonly ambiente: AmbienteFiscal;
+export interface ComandoDeEmissao extends NumeracaoFiscal {   // série e número
+  readonly referencia: Identificador;                         // 🔑 idempotência
+  readonly emitidaEm: Date;
+  readonly nota: NotaDeConsumidor;                            // já conferida, na linguagem do ERP
 }
 ```
 
@@ -216,20 +196,18 @@ Cada categoria tem tratamento distinto: `REJEICAO_VALIDACAO` não deve ser reten
 **O domínio não tem `if (fiscalHabilitado)`.** Quem decide é a composição:
 
 ```
-ConfiguracaoFiscal.ativo === false
+Venda concluída → VendaFinalizada na outbox (sempre, com ou sem fiscal)
         ↓
-container registra  ProvedorFiscalNulo
+O container compôs um provedor?
+   não → ninguém lê a fila: nem rota, nem emissor, nem menção na tela
+   sim → o emissor lê; com ConfiguracaoFiscal.ativo === false, entrega sem abrir nota
         ↓
-FinalizarVenda publica VendaFinalizada normalmente
-        ↓
-manipulador fiscal não encontra provedor ativo → não enfileira
-        ↓
-PDV imprime "RECIBO — SEM VALOR FISCAL"
+PDV imprime "NÃO É DOCUMENTO FISCAL"
 ```
 
-É o padrão **Null Object**, já previsto na arquitetura. Consequência prática: **todo o
-resto do sistema funciona idêntico** — venda, estoque, caixa, relatórios, backup. A
-Empresa B do exemplo usa o ERP inteiro sem nunca tocar no módulo fiscal.
+Hoje só o container do **treinamento** compõe um provedor, o simulado (ADR-0040). Todo o
+resto do sistema funciona idêntico: venda, estoque, caixa, relatórios e cópias. A loja que
+não emite usa o ERP inteiro sem nunca tocar no módulo fiscal.
 
 ### 4.2 O que muda com o módulo desligado
 
@@ -286,15 +264,14 @@ automaticamente quando a conexão retorna.
 
 ### 5.3 Como a arquitetura acomoda as duas
 
-A flag `capacidades.contingenciaOffline` permite ao módulo fiscal **degradar de forma
-consciente**:
+O retorno do provedor permite ao módulo fiscal **degradar de forma consciente**:
 
 ```
 sem internet + provedor com contingência local  → emite NFC-e em contingência
 sem internet + provedor só nuvem                → recibo não fiscal + fila
 ```
 
-O PDV não muda. Quem decide é o módulo fiscal, conforme a capacidade declarada.
+O PDV não muda. Quem decide é o módulo fiscal, conforme a situação que voltou.
 
 > ⚠️ Prazos de transmissão de contingência e sua aceitação **variam por UF** e mudam com
 > frequência. Validar com o contador do cliente antes de ir a produção.
@@ -400,26 +377,25 @@ número emitido, rejeitado ou perdido.
 | Camada | Como testar |
 |---|---|
 | Domínio fiscal | Puro, sem rede. 100% de cobertura obrigatória |
-| Porta `ProvedorFiscal` | **`ProvedorFiscalFalso`** — simula autorização, rejeição, timeout, duplicidade, indisponibilidade e estouro de plano |
+| Porta `ProvedorFiscal` | **`ProvedorFiscalSimulado`** — simula autorização, rejeição, timeout, duplicidade, indisponibilidade e estouro de plano |
 | Adapter real | Testes de contrato contra o **ambiente de homologação** do provedor |
-| Módulo desligado | Suíte completa roda com `ProvedorFiscalNulo`, provando que nada depende do fiscal |
+| Módulo desligado | A loja de verdade não compõe provedor nenhum, e a suíte dela prova que nada depende do fiscal |
 
-O `ProvedorFiscalFalso` é o que permite testar todos os caminhos de erro **sem
+O `ProvedorFiscalSimulado` é o que permite testar todos os caminhos de erro **sem
 internet, sem certificado e sem custo por documento** — inclusive os que são difíceis
 de provocar de propósito num ambiente real.
 
 ---
 
-## 10. O que **não** é feito nesta fase
+## 10. O que ainda **não** existe
 
 - ❌ Comunicação com SEFAZ
 - ❌ Geração e assinatura de XML
 - ❌ Adapter de qualquer provedor específico
 - ❌ Contratação de fornecedor
 
-Nesta fase existe apenas o **projeto**. A implementação começa pelo
-`ProvedorFiscalNulo` e pelo `ProvedorFiscalFalso`, que já permitem o sistema inteiro
-funcionar e ser testado ponta a ponta antes de qualquer contrato ser assinado.
+Existe tudo o que não depende de fornecedor: cadastro (ADR-0039), documento, numeração,
+fila, tela de notas e o `ProvedorFiscalSimulado`, só no treinamento (ADR-0040).
 
 ---
 

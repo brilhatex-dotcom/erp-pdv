@@ -1,8 +1,10 @@
 import {
   Categoria,
+  CEST,
   Cliente,
   CNPJ,
   CodigoBarras,
+  ConfiguracaoFiscal,
   ConfiguracaoLoja,
   type CredencialHash,
   Dinheiro,
@@ -11,10 +13,15 @@ import {
   Endereco,
   err,
   type Identificador,
+  InscricaoEstadual,
   Matricula,
+  modelosDePerfil,
+  NCM,
   ok,
+  ORIGEM_PADRAO,
   Papel,
   papelPadrao,
+  PerfilTributario,
   Pin,
   Produto,
   Quantidade,
@@ -191,6 +198,7 @@ async function montarLoja(
     razaoSocial: "Loja de Treinamento",
     nomeFantasia: "Loja de Treinamento",
     cnpj: CNPJ.criar("11222333000181").unwrap(),
+    inscricaoEstadual: InscricaoEstadual.criar("110042490114").unwrap(),
     regimeTributario: "SIMPLES_NACIONAL",
     endereco: Endereco.criar({
       logradouro: "Rua do Treinamento",
@@ -208,6 +216,25 @@ async function montarLoja(
   // bobina inteira de vendas de mentira.
   configuracao.alterar({ impressaoComprovante: "SOB_PEDIDO" }).unwrap();
   await repositorios.configuracao.salvar(configuracao);
+
+  // Ligada desde o começo: as notas do treino são simuladas (ADR-0040).
+  const fiscal = ConfiguracaoFiscal.desligada(geradorId.proximo());
+  fiscal.ligar(empresa).unwrap();
+  await repositorios.configuracaoFiscal.salvar(fiscal);
+
+  const regras = new Map<string, Identificador>();
+  for (const modelo of modelosDePerfil("SIMPLES_NACIONAL")) {
+    // Reconstituída: conferir contra a tabela do dia faria a loja de treino
+    // deixar de abrir no dia em que uma nota técnica mudasse a tabela.
+    const regra = PerfilTributario.reconstituir(geradorId.proximo(), {
+      ...modelo,
+      // "Tributada integralmente": o código que as lojas do Simples passam a
+      // precisar em março de 2027. Sem ele, o treino pararia de emitir nesse dia.
+      classificacaoReforma: "000001",
+    });
+    await repositorios.perfisTributarios.salvar(regra);
+    regras.set(modelo.natureza, regra.id);
+  }
 
   const categorias = new Map<string, Identificador>();
   for (const dados of CATEGORIAS_DE_TREINO) {
@@ -242,6 +269,21 @@ async function montarLoja(
       ),
       botaoRapido: dados.botaoRapido,
     }).unwrap();
+    const natureza =
+      dados.cestDaSubstituicao !== undefined
+        ? "5405"
+        : dados.categoria === "PADARIA"
+          ? "5101"
+          : "5102";
+    produto.definirDadosFiscais({
+      ncm: dados.ncm === undefined ? undefined : NCM.criar(dados.ncm).unwrap(),
+      cest:
+        dados.cestDaSubstituicao === undefined
+          ? undefined
+          : CEST.criar(dados.cestDaSubstituicao).unwrap(),
+      origem: ORIGEM_PADRAO,
+      perfilTributarioId: exigir(regras.get(natureza), `regra ${natureza}`),
+    });
 
     await repositorios.produtos.salvar(produto);
 
