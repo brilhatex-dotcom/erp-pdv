@@ -1,7 +1,7 @@
 # Pagamento integrado: maquininha e Pix confirmados pelo sistema
 
 > **Levantado em 26/12/2026, só em páginas públicas. Nada foi contratado nem testado.**
-> Situação: **proposta, à espera da decisão do responsável pelo produto.** Decidido, vira ADR.
+> Situação: **adiado em 26/12/2026 pelo responsável pelo produto.** Quando decidido, vira ADR.
 
 ## 1. O que se quer
 
