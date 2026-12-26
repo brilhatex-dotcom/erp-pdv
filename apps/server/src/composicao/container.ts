@@ -35,6 +35,9 @@ import {
   CancelarNotaDeCompra,
   LancarNotaDeCompra,
   RegistrarMovimento,
+  ConferirContagem,
+  ContarEstoque,
+  EncerrarContagem,
   AlterarFornecedor,
   CadastrarCategoria,
   CadastrarCliente,
@@ -202,6 +205,9 @@ export interface Container {
   readonly guardarImagem: GuardarImagem;
 
   readonly registrarMovimento: RegistrarMovimento;
+  readonly contarEstoque: ContarEstoque;
+  readonly conferirContagem: ConferirContagem;
+  readonly encerrarContagem: EncerrarContagem;
 
   readonly lancarNotaDeCompra: LancarNotaDeCompra;
   readonly cancelarNotaDeCompra: CancelarNotaDeCompra;
@@ -392,6 +398,14 @@ export function montarContainer(
     guardarImagem: new GuardarImagem(unitOfWork, geradorId, resumoSha256),
 
     registrarMovimento: new RegistrarMovimento(unitOfWork, relogio, geradorId),
+    contarEstoque: new ContarEstoque(unitOfWork, relogio, geradorId),
+    conferirContagem: new ConferirContagem(
+      unitOfWork,
+      leitura.contagens,
+      relogio,
+      geradorId,
+    ),
+    encerrarContagem: new EncerrarContagem(unitOfWork, relogio, geradorId),
 
     lancarNotaDeCompra: new LancarNotaDeCompra(unitOfWork, relogio, geradorId),
     cancelarNotaDeCompra: new CancelarNotaDeCompra(unitOfWork, relogio, geradorId),

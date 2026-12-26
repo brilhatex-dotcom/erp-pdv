@@ -6,6 +6,9 @@ import { err, ok, type Result } from "../shared/Result.js";
 /** Tempo de ir até o outro computador e digitar, e não mais que isso. */
 export const MINUTOS_DO_CODIGO_DE_LIGACAO = 10;
 
+/** O servidor anota o sinal uma vez por minuto: menos que isto acusaria caixa vivo. */
+const MINUTOS_SEM_SINAL = 5;
+
 export const TAMANHO_MAXIMO_NOME_ESTACAO = 40;
 
 export type SituacaoDaEstacao =
@@ -128,6 +131,19 @@ export class EstacaoDeCaixa extends AggregateRoot {
     if (this.#credencial !== undefined) return "LIGADA";
 
     return this.#desligadaEm === undefined ? "AGUARDANDO" : "DESLIGADA";
+  }
+
+  /**
+   * Ligada, e calada há minutos: desligada da tomada ou fora da rede.
+   *
+   * O caixa pergunta ao servidor a cada poucos segundos. Calado, pode ter
+   * vendas guardadas que o servidor ainda não conhece.
+   */
+  semSinal(agora: Date): boolean {
+    if (this.situacao !== "LIGADA") return false;
+    const visto = this.#vistaEm?.getTime() ?? 0;
+
+    return agora.getTime() - visto > MINUTOS_SEM_SINAL * 60_000;
   }
 
   /** Um código novo invalida o anterior, mesmo que ainda estivesse no prazo. */

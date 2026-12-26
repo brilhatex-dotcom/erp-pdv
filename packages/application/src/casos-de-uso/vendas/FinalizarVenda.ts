@@ -21,6 +21,7 @@ import type { GeradorId } from "../../portas/infraestrutura/GeradorId.js";
 import type { Relogio } from "../../portas/infraestrutura/Relogio.js";
 import type { UnitOfWork } from "../../portas/infraestrutura/UnitOfWork.js";
 import type { Repositorios } from "../../portas/repositorios/Repositorios.js";
+import { emOrdemDeTrava } from "../estoque/movimentar.js";
 
 export interface EntradaFinalizarVenda {
   readonly vendaId: Identificador;
@@ -164,7 +165,7 @@ export class FinalizarVenda {
     venda: Venda,
     agora: Date,
   ): Promise<Result<void, DomainError>> {
-    for (const item of venda.itens) {
+    for (const item of emOrdemDeTrava(venda.itens)) {
       const movimento = MovimentoEstoque.criar({
         id: this.geradorId.proximo(),
         produtoId: item.produtoId,

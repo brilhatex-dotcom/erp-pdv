@@ -34,6 +34,7 @@ export {
   ClienteRepositorioPrisma,
   FornecedorRepositorioPrisma,
 } from "./repositorios/CadastroRepositorioPrisma.js";
+export { ContagemRepositorioPrisma } from "./repositorios/ContagemRepositorioPrisma.js";
 export { EmpresaRepositorioPrisma } from "./repositorios/EmpresaRepositorioPrisma.js";
 export { TituloRepositorioPrisma } from "./repositorios/TituloRepositorioPrisma.js";
 export { EstoqueRepositorioPrisma } from "./repositorios/EstoqueRepositorioPrisma.js";
@@ -52,6 +53,19 @@ export {
   type NotaNaLista,
   notasDeCompra,
 } from "./consultas/compras.js";
+export {
+  type ContagemNaLista,
+  contagensDeEstoque,
+  type ItemDoResultado,
+  nomesDaContagem,
+  type NomesDaContagem,
+  type ProdutoNaoContado,
+  type ProdutoParaContar,
+  produtosNaoContados,
+  produtosParaContar,
+  type ProdutosParaContar,
+  resultadoDaContagem,
+} from "./consultas/contagem.js";
 export {
   extratoDeEstoque,
   type FiltroSaldos,

@@ -12,7 +12,7 @@ import type { GeradorId } from "../../portas/infraestrutura/GeradorId.js";
 import type { Relogio } from "../../portas/infraestrutura/Relogio.js";
 import type { UnitOfWork } from "../../portas/infraestrutura/UnitOfWork.js";
 import type { Repositorios } from "../../portas/repositorios/Repositorios.js";
-import { movimentar } from "../estoque/movimentar.js";
+import { emOrdemDeTrava, movimentar } from "../estoque/movimentar.js";
 
 export interface EntradaCancelarNota {
   readonly id: Identificador;
@@ -95,7 +95,7 @@ async function estornar(
   usuarioId: Identificador,
   agora: Date,
 ): Promise<Result<void, DomainError>> {
-  for (const item of nota.itens) {
+  for (const item of emOrdemDeTrava(nota.itens)) {
     const produto = await repositorios.produtos.porId(item.produtoId);
 
     if (produto === undefined) {

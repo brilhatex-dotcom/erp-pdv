@@ -33,6 +33,7 @@ export const LOJA = {
     {
       matricula: "90",
       pin: "640275",
+      senha: "a senha da dona da loja",
       nome: "Dona Lurdes",
       papel: "ADMIN" satisfies CodigoPapelPadrao,
     },
@@ -58,6 +59,15 @@ export const LOJA = {
       preco: "50,00",
       codigoBarras: "7890000001021",
       codigoBalanca: undefined,
+    },
+    {
+      sku: "REFRI",
+      descricao: "Refrigerante",
+      preco: "9,00",
+      codigoBarras: "7890000001038",
+      codigoBalanca: undefined,
+      // O da contagem: 20 no sistema, 18 na prateleira.
+      estoque: "20",
     },
   ],
 } as const;

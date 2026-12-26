@@ -158,6 +158,7 @@ export function prepararBanco(url = urlBancoDeTeste()): void {
 export async function limparBanco(container: Container): Promise<void> {
   await container.prisma.$executeRawUnsafe(`
     TRUNCATE TABLE
+      "contagem_itens", "contagem_lancamentos", "contagens_estoque",
       "baixas_titulo", "titulos",
       "itens_nota_compra", "notas_compra",
       "vendas_importadas",

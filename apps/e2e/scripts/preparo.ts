@@ -90,6 +90,7 @@ async function montarLoja(): Promise<void> {
         nome: pessoa.nome,
         papel,
         hashPin: await hasher.hash(pessoa.pin),
+        hashSenha: "senha" in pessoa ? await hasher.hash(pessoa.senha) : undefined,
         precisaTrocarCredencial: "pinProvisorio" in pessoa,
       }).unwrap();
       await repositorios.usuarios.salvar(usuario);
@@ -124,7 +125,10 @@ async function montarLoja(): Promise<void> {
           id: novoId(),
           produtoId: produto.id,
           tipo: "ENTRADA",
-          quantidade: Quantidade.de("100", produto.unidadeBase.codigo).unwrap(),
+          quantidade: Quantidade.de(
+            "estoque" in dados ? dados.estoque : "100",
+            produto.unidadeBase.codigo,
+          ).unwrap(),
           origem: { tipo: "MANUAL" },
           usuarioId: operadorId ?? novoId(),
           ocorridoEm: new Date(),

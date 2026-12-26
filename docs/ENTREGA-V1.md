@@ -163,7 +163,7 @@ O CI repete tudo a cada envio, com PostgreSQL 17 — a versão que vai na loja.
 | 2º caixa não entra com PIN sem o servidor (ADR-0036) | Reiniciado durante a queda, só volta a vender quando o servidor voltar | Não reiniciar nem sair do caixa durante a queda |
 | Programa do 2º caixa atualizado à mão | A tela se atualiza sozinha; o programa pede o instalador em cada caixa | `INSTALACAO.md`, "Ligar um segundo caixa" |
 | Impressora direta sem prova em equipamento de verdade | Até escolher uma na tela, o comprovante sai pelo navegador e a gaveta não abre sozinha | `INSTALACAO.md`, "Impressora do caixa" |
-| Pedido de compra, inventário em lote, conciliação bancária | — | Nota de entrada, ajuste item a item, baixa manual |
+| Pedido de compra, conciliação bancária | — | Nota de entrada, baixa manual |
 | Atualização automática | Atualizar é rodar o instalador novo por cima | — |
 | Emissão fiscal | O produto **não emite NFC-e**: serve para demonstração, homologação e implantação, não para a loja operar legalmente | Decidir a UF e o provedor fiscal (ADR-0015, ADR-0022) |
 | Treino sem servidor | O treino para quando o servidor cai | — (por desenho: a fila entregaria a venda de treino à loja) |

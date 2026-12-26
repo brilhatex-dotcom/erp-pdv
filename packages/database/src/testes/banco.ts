@@ -62,6 +62,9 @@ export async function limparBanco(prisma: PrismaClient): Promise<void> {
   await prisma.$executeRawUnsafe(`
     TRUNCATE TABLE
       "registros_auditoria",
+      "contagem_itens",
+      "contagem_lancamentos",
+      "contagens_estoque",
       "devolucao_itens",
       "devolucoes",
       "execucoes_backup",

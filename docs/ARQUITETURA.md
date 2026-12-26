@@ -29,6 +29,7 @@
 | **1.11** | 25/12/2026 | **ADR-0035**: a senha do banco fica também na pasta de dados, e desinstalar deixa de custar o acesso às vendas |
 | **1.12** | 25/12/2026 | **ADR-0036**: o segundo caixa vende com o servidor desligado. O Agente dele entrega a tela em `localhost` e repassa o resto; o computador entra por um código da retaguarda e recebe uma chave só dele |
 | **1.13** | 25/12/2026 | **ADR-0037**: a impressora do caixa é escolhida, testada e guardada pela tela. O Agente a mantém em arquivo próprio e fala com a do cabo USB pela fila do Windows |
+| **1.14** | 25/12/2026 | **ADR-0038**: contagem de estoque com a loja aberta. Quem conta não vê o esperado; a correção é a diferença da hora em que se contou, confirmada pelo gerente (`estoque:confirmar_inventario`) |
 
 ---
 
@@ -1122,7 +1123,7 @@ graph LR
 |---|---|---|
 | **OPERADOR_CAIXA** | Vender, consultar preço, abrir/fechar o próprio caixa | Cancelar venda finalizada, alterar preço, ver custo/margem, ver relatórios de outros |
 | **SUPERVISOR** | Tudo do caixa + autorizar cancelamentos, descontos maiores, sangria | Alterar cadastro fiscal, ver dados financeiros completos |
-| **ESTOQUISTA** | Entradas, ajustes, inventário, cadastro de produto | Vender, ver financeiro |
+| **ESTOQUISTA** | Entradas, ajustes, contagem, cadastro de produto | Vender, ver financeiro, confirmar a contagem (ADR-0038) |
 | **FINANCEIRO** | Contas a pagar/receber, conciliação, relatórios financeiros | Vender, alterar estoque |
 | **GERENTE** | Visão completa da loja, relatórios, metas, configurações operacionais | Configuração fiscal crítica, gestão de usuários ADMIN |
 | **CONTADOR** | **Somente leitura** fiscal + exportação de XML/SPED | Qualquer escrita |

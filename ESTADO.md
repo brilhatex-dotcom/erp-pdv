@@ -42,8 +42,9 @@ git branch -r                       # o que existe
 git log --oneline origin/main..origin/<branch>   # o que ela tem a mais
 ```
 
-Em 25/12/2026, só a **tela da impressora** (ADR-0037), em `claude/busy-knuth-nhll3x`, à
-espera do PR. O segundo caixa (ADR-0036) entrou pelo PR 22.
+Em 25/12/2026, só a **contagem de estoque** (ADR-0038), em `claude/busy-knuth-nhll3x`, à
+espera do PR. O segundo caixa (ADR-0036) entrou pelo PR 22 e a tela da impressora
+(ADR-0037), pelo PR 23.
 
 > `claude/jolly-planck-c0ues8` (a V1 do balcão) entrou na `main` em 22/12/2026, pelo
 > PR 16, depois de **dois meses parada**. Nesse intervalo outra sessão partiu da
@@ -85,6 +86,7 @@ movimentação é o pior de resolver.
 | **Empresa da instalação** | ✅ Completo, ponta a ponta | `domain/cadastros/Empresa.ts`, `casos-de-uso/cadastros/DefinirEmpresa.ts`, `rotas/empresa.ts`, `telas/Empresa.tsx` |
 | **Produtos — cadastro completo** | ✅ Completo, ponta a ponta | `casos-de-uso/catalogo/`, `rotas/produtos.ts`, `telas/Produtos.tsx` |
 | **Estoque — movimento, saldo e extrato** | ✅ Completo, ponta a ponta | `casos-de-uso/estoque/`, `consultas/estoque.ts`, `rotas/estoque.ts`, `telas/Estoque.tsx` |
+| **Estoque — contagem** | ✅ Completo, ponta a ponta, com a loja aberta (ADR-0038) | `domain/src/estoque/contagem/`, `casos-de-uso/estoque/`, `consultas/contagem.ts`, `rotas/contagem.ts`, `telas/contagem/` |
 | **Compras — entrada de mercadoria** | ✅ Completo, ponta a ponta | `domain/compras/`, `casos-de-uso/compras/`, `rotas/compras.ts`, `telas/Compras.tsx` |
 | Barreira de erro da retaguarda | ✅ Tela que quebra não derruba a página | `apps/web/src/BarreiraDeErro.tsx` |
 | Cupom ESC/POS e gaveta | ✅ Completo, sem hardware nativo | `packages/printing/src/` |
@@ -174,7 +176,7 @@ duplicada a cada reinstalação; e as portas nunca eram conferidas, apesar de
 | Montagem do conteúdo no runner Windows | ✅ **Executada** |
 | Servidor subindo pela carga do instalador | ✅ **Executado** — PDV, `sw.js`, manifesto e retaguarda respondendo 200, lendo o `.env` gerado, contra Postgres real |
 | Script NSIS | ✅ **Compila** — run 30746227226 |
-| Executável gerado | ✅ `erp-pdv-0.6.0-teste-instalador.exe`, **100,8 MB** — run 51838522239, de `d78e040`, com o segundo caixa (ADR-0036) e a tela da impressora (ADR-0037); 22,3 MB são o instalador dele, que vai dentro. Só recebeu o nome `instalador-windows` depois de passar nas três provas abaixo |
+| Executável gerado | ✅ `erp-pdv-0.7.0-teste-instalador.exe`, **100,8 MB** — run 51868612390, de `953c295`, com a contagem de estoque (ADR-0038); 22,3 MB são o instalador dele, que vai dentro. Só recebeu o nome `instalador-windows` depois de passar nas três provas abaixo |
 | Provas no Windows do runner | ✅ **Instalação**: do zero, três serviços, pastas fechadas, senha redefinida, cópia, reinstalação da mesma versão; **desinstala e instala de novo** com tudo no lugar, para sem a senha do banco e recupera pela cópia. ✅ **Impressora** (ADR-0037): numa fila de verdade do Windows, lista pelo nome com acento, os bytes do cupom chegam intactos, e impressora solta ou com cupom preso é recusada. ✅ **Atualização**: vende no `0.4.2-teste`, instala a nova por cima, confere a venda, a senha e a troca de PIN, faz cópia, vende e **restaura**; recusa atualizar quando a cópia de antes não sai; e **volta** ao `0.4.2-teste` com a venda no lugar — `apps/instalador/provas/`. ✅ **Segundo caixa**: baixa o instalador do servidor, liga com o código, vende com o serviço do servidor parado, atualiza por cima sem código, entrega, fecha com a gaveta batendo e desinstala; cada instalador se recusa a rodar no computador do outro |
 | Sequência completa ensaiada no Linux | ✅ `preparar` → `conferir` → `initdb` → `criar-banco` → `migrar` → `verificar`, com Postgres real, 27 tabelas, primeiro acesso e reinstalação por cima preservando os segredos |
 | Instalação numa máquina Windows | ✅ **Feita em 02/08/2026** (sete correções vindas dessas instalações, ver abaixo): falhou no `initdb`, depois no serviço, e a primeira instalação que chegou ao fim (`a28420a`) subiu o serviço e abriu o PDV. Reinstalação por cima também testada. O último build verde foi o run #10 (`fb755e0`). A V1 (`0.4.0-teste`) foi instalada em 23/12/2026: servidor no ar, caixa e modo treinamento abrindo. ⚠️ **Ainda não exercitados no Windows**: venda na loja, cópias de segurança e a queda do servidor |
@@ -186,7 +188,7 @@ manualmente ou em tag `v*`**, para não gastar minuto de runner Windows a cada
 commit.
 
 > 🔴 **Não use nenhum `.exe` de agosto.** Nenhum tem a V1, e o do run 30746227226 abre
-> a retaguarda **em branco**. Use o `0.6.0-teste`.
+> a retaguarda **em branco**. Use o `0.7.0-teste`.
 
 **O que as instalações reais de 02/08/2026 acharam** (cada item virou um commit,
 todos já na `main`):
@@ -206,8 +208,8 @@ origem** — o 2º computador, por `http://NOME:3000` — foi achado em 18/10/20
 
 **O próximo passo é:**
 
-1. ~~gerar o instalador~~ ✅ feito em 25/12/2026 (`0.6.0-teste`). Baixar o
-   artefato `instalador-windows` do run 51827261933 — **expira em 24/01/2027**; depois
+1. ~~gerar o instalador~~ ✅ feito em 25/12/2026 (`0.7.0-teste`). Baixar o
+   artefato `instalador-windows` do run 51868612390 — **expira em 25/01/2027**; depois
    disso, Actions → **Instalador Windows** → *Run workflow* em `main`;
 2. ~~instalar num Windows **de teste**~~ ✅ feito em 23/12/2026;
 3. seguir `docs/operacao/PRIMEIROS-PASSOS.md` e, depois, o roteiro de usabilidade.
@@ -294,7 +296,7 @@ serviços, e há mais a observar no Windows:
 | 4 | Clientes | ✅ Pronto |
 | 5 | Fornecedores | ✅ Pronto |
 | 6 | Produtos | ✅ Pronto — cadastro, alteração, busca da retaguarda e correção de preço pelo supervisor |
-| 7 | Estoque | ✅ Movimento, saldo e extrato prontos. **Falta a contagem de inventário em lote** — ver §2.4 |
+| 7 | Estoque | ✅ Movimento, saldo, extrato e contagem da loja (ADR-0038) |
 | 8 | Compras | ✅ Nota de entrada, cancelamento com estorno e lista. **Falta o pedido de compra** — ver §2.4 |
 | 9 | Vendas | ✅ Pronto |
 | 10 | PDV | ✅ A V1 do balcão completa, PWA servida pelo servidor da loja, modo treinamento — e testada no navegador (`pnpm e2e`) |
@@ -421,12 +423,11 @@ não para uma loja operar legalmente.** Quem vender o produto precisa saber diss
   cancelamento. Corrigi-lo exigiria reprojetar o saldo a partir dos movimentos,
   que é operação de manutenção e ainda não existe. **Gatilho:** quando houver
   recálculo de projeção, ligar os dois.
-- **Contagem de inventário em lote não existe.** Dá para lançar `AJUSTE_POSITIVO` e
-  `AJUSTE_NEGATIVO` um a um, com justificativa, e é o suficiente para corrigir
-  divergência pontual. O que falta é o fluxo de **contagem às cegas** da loja
-  inteira: gerar a folha, contar sem ver o saldo, aplicar as diferenças de uma vez.
-  É domínio novo, não rota faltando. A permissão `estoque:inventario` está definida
-  e **não é usada por nada** até ele existir — como `caixa:reabrir`.
+- ~~Contagem de inventário em lote não existe~~ ✅ **Resolvido** (ADR-0038). Limites
+  aceitos: produto no carrinho aparece como falta; venda de caixa sem sinal, entregue
+  depois de confirmar, deixa o estoque a menos (a conferência avisa); etiqueta de balança
+  não vale na contagem. **Gatilho:** se a loja pedir para contar pela câmera do celular,
+  o que falta é HTTPS na rede local (ADR-0028).
 - **Busca de produto da retaguarda faz varredura.** `ProdutoRepositorioPrisma.buscar`
   usa `contains` sobre `descricao_busca`: o índice B-tree só atende prefixo, e quem
   procura "coca" dentro de "REFRIGERANTE COCA COLA" precisa de contenção. Foi

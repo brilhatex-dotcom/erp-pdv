@@ -131,6 +131,34 @@ export {
   ehSaida,
   type TipoMovimento,
 } from "./estoque/TipoMovimento.js";
+export {
+  type CategoriaContada,
+  ContagemDeEstoque,
+  type DadosContagem,
+  type Encerramento,
+  type SituacaoDaContagem,
+} from "./estoque/contagem/ContagemDeEstoque.js";
+export {
+  type ContagemDoProduto,
+  contagemPorProduto,
+  type DadosLancamento,
+  LancamentoDeContagem,
+  type TipoDeLancamento,
+} from "./estoque/contagem/LancamentoDeContagem.js";
+export {
+  conferirProduto,
+  custoParaValorar,
+  type DiferencaValorada,
+  inicioDaConferencia,
+  type ItemConfirmado,
+  maioresPerdasPrimeiro,
+  type MotivoParaRecontar,
+  type MovimentoConferido,
+  type ResultadoDoProduto,
+  type ResumoDasDiferencas,
+  resumirDiferencas,
+  valorDaDiferenca,
+} from "./estoque/contagem/conferencia.js";
 
 // ── Vendas ──────────────────────────────────────────────────────────────
 export {
