@@ -312,8 +312,14 @@ serviços, e há mais a observar no Windows:
 
 ### 2.3 Só depois de tudo acima — fiscal com provedor real
 
-Até lá o produto usa `ProvedorFiscalSimulado` (ADR-0022), que cobre emissão,
+O plano é usar até lá o `ProvedorFiscalSimulado` (ADR-0022), que cobre emissão,
 rejeição, cancelamento, inutilização, XML, DANFE, contingência e eventos.
+
+⚠️ **Conferido em 26/12/2026: nada disso existe no código ainda.** Não há a porta
+`ProvedorFiscal`, nem o simulado, nem NCM, CFOP ou situação tributária no produto; só os
+dados da empresa. É o primeiro passo do fiscal, e não depende de contratar ninguém.
+Provedores, preços e o que provar antes de escolher:
+`docs/fiscal/COMPARATIVO-PROVEDORES.md`. **Falta saber o estado da primeira loja.**
 
 **Instalação com simulado é válida para demonstração, homologação e implantação —
 não para uma loja operar legalmente.** Quem vender o produto precisa saber disso.
