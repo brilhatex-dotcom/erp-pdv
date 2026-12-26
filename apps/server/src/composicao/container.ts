@@ -45,6 +45,10 @@ import {
   AdiarVencimento,
   CancelarTitulo,
   DefinirEmpresa,
+  ClassificarProdutos,
+  DefinirModuloFiscal,
+  DefinirRegraDeImposto,
+  ObterSituacaoFiscal,
   EstornarRecebimento,
   LancarTitulo,
   RegistrarRecebimento,
@@ -203,6 +207,11 @@ export interface Container {
   readonly obterConfiguracao: ObterConfiguracaoLoja;
   readonly definirConfiguracao: DefinirConfiguracaoLoja;
   readonly guardarImagem: GuardarImagem;
+
+  readonly obterSituacaoFiscal: ObterSituacaoFiscal;
+  readonly definirModuloFiscal: DefinirModuloFiscal;
+  readonly definirRegraDeImposto: DefinirRegraDeImposto;
+  readonly classificarProdutos: ClassificarProdutos;
 
   readonly registrarMovimento: RegistrarMovimento;
   readonly contarEstoque: ContarEstoque;
@@ -396,6 +405,11 @@ export function montarContainer(
     obterConfiguracao: new ObterConfiguracaoLoja(leitura.configuracao, geradorId),
     definirConfiguracao: new DefinirConfiguracaoLoja(unitOfWork, geradorId, relogio),
     guardarImagem: new GuardarImagem(unitOfWork, geradorId, resumoSha256),
+
+    obterSituacaoFiscal: new ObterSituacaoFiscal(leitura),
+    definirModuloFiscal: new DefinirModuloFiscal(unitOfWork, geradorId, relogio),
+    definirRegraDeImposto: new DefinirRegraDeImposto(unitOfWork, geradorId, relogio),
+    classificarProdutos: new ClassificarProdutos(unitOfWork, geradorId, relogio),
 
     registrarMovimento: new RegistrarMovimento(unitOfWork, relogio, geradorId),
     contarEstoque: new ContarEstoque(unitOfWork, relogio, geradorId),

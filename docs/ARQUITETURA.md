@@ -30,6 +30,7 @@
 | **1.12** | 25/12/2026 | **ADR-0036**: o segundo caixa vende com o servidor desligado. O Agente dele entrega a tela em `localhost` e repassa o resto; o computador entra por um código da retaguarda e recebe uma chave só dele |
 | **1.13** | 25/12/2026 | **ADR-0037**: a impressora do caixa é escolhida, testada e guardada pela tela. O Agente a mantém em arquivo próprio e fala com a do cabo USB pela fila do Windows |
 | **1.14** | 25/12/2026 | **ADR-0038**: contagem de estoque com a loja aberta. Quem conta não vê o esperado; a correção é a diferença da hora em que se contou, confirmada pelo gerente (`estoque:confirmar_inventario`) |
+| **1.15** | 26/12/2026 | **ADR-0039**: cadastro fiscal. NCM, CEST e origem no produto; regra de imposto reaproveitada; o que a NFC-e aceita, por regime, em tabela com data. Só Simples Nacional e MEI; o regime normal espera o motor de cálculo |
 
 ---
 
@@ -1706,6 +1707,10 @@ Tributação é onde erra-se caro. O motor é uma função pura, exaustivamente 
 **Tributos tratados:** ICMS, ICMS-ST, FCP, DIFAL, IPI, PIS, COFINS — e os novos da Reforma (§15.7).
 
 **Classificação por produto:** NCM (8 dígitos), CEST (7 dígitos, quando sujeito a ST), CFOP (por operação), origem da mercadoria (0–8).
+
+> **O que existe hoje (ADR-0039):** Simples Nacional e MEI, com CSOSN 102, 103, 300, 400 e 500,
+> conferidos contra `packages/domain/src/fiscal/tabelaNfce.ts`. Neles a nota não destaca ICMS
+> por item, e por isso ainda não há motor de cálculo.
 
 **Perfil tributário** agrupa a tributação e é reaproveitado entre produtos. Cadastrar 5.000 produtos definindo tributação individualmente é inviável na prática; perfis tornam isso administrável.
 

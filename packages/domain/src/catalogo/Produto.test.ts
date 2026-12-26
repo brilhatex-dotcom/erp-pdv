@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { CEST, NCM } from "../fiscal/codigos.js";
 import { Identificador } from "../shared/Identificador.js";
 import { Dinheiro } from "../valores/Dinheiro.js";
 import { Quantidade } from "../valores/Quantidade.js";
@@ -602,9 +603,21 @@ describe("Produto — módulo fiscal opcional (ADR-0016)", () => {
   it("permite definir o perfil depois, ao ligar o módulo fiscal", () => {
     const produto = criar();
 
-    produto.definirPerfilTributario(ID_CATEGORIA);
+    produto.definirDadosFiscais({
+      perfilTributarioId: ID_CATEGORIA,
+      ncm: NCM.criar("22021000").unwrap(),
+      cest: CEST.criar("0301100").unwrap(),
+      origem: "2",
+    });
 
     expect(produto.perfilTributarioId?.equals(ID_CATEGORIA)).toBe(true);
+    expect(produto.ncm?.valor).toBe("22021000");
+    expect(produto.cest?.valor).toBe("0301100");
+    expect(produto.origem).toBe("2");
+  });
+
+  it("nasce nacional, que é o caso de quase todo produto", () => {
+    expect(criar().origem).toBe("0");
   });
 });
 

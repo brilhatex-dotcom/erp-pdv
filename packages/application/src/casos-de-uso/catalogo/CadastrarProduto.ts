@@ -19,10 +19,12 @@ import type { Repositorios } from "../../portas/repositorios/Repositorios.js";
 
 import {
   type EmbalagemBruta,
+  type FiscalBruto,
   interpretarCentavos,
   interpretarCodigoBarras,
   interpretarEmbalagens,
   interpretarEstoqueMinimo,
+  interpretarFiscal,
   interpretarReferencias,
   type ReferenciaBruta,
 } from "./interpretarProduto.js";
@@ -48,6 +50,7 @@ export interface EntradaCadastrarProduto {
   readonly fornecedorId?: Identificador | undefined;
   readonly imagemId?: Identificador | undefined;
   readonly botaoRapido?: boolean | undefined;
+  readonly fiscal?: FiscalBruto | undefined;
 }
 
 /**
@@ -90,12 +93,17 @@ export class CadastrarProduto {
       problemas,
     );
 
+    const fiscal = interpretarFiscal(entrada.fiscal, problemas);
+
     if (problemas.length > 0 || precoVenda === undefined) {
       return err(agregarErros(problemas));
     }
 
     return this.unitOfWork.transacao(async (repositorios) => {
-      const vinculo = await conferirVinculos(repositorios, entrada);
+      const vinculo = await conferirVinculos(repositorios, {
+        ...entrada,
+        perfilTributarioId: fiscal?.perfilTributarioId,
+      });
       if (vinculo !== undefined) return err(vinculo);
 
       const conflito = await conferirCodigosLivres(repositorios, {
@@ -127,6 +135,7 @@ export class CadastrarProduto {
         fornecedorId: entrada.fornecedorId,
         imagemId: entrada.imagemId,
         botaoRapido: entrada.botaoRapido,
+        ...fiscal,
       });
 
       if (produto.isErr()) return err(agregarErros(produto.error));
@@ -205,16 +214,17 @@ export async function conferirCodigosLivres(
  * de banco — exatamente o que CLAUDE.md §9 proíbe mostrar a ele.
  */
 /**
- * Fornecedor e imagem apontados pelo formulário existem?
+ * Fornecedor, imagem e regra de imposto apontados pelo formulário existem?
  *
  * A chave estrangeira recusaria do mesmo jeito, mas com um erro de banco que
  * vira "algo deu errado" na tela. Aqui, vira uma frase que diz o que fazer.
  */
 export async function conferirVinculos(
-  repositorios: Pick<Repositorios, "fornecedores" | "imagens">,
+  repositorios: Pick<Repositorios, "fornecedores" | "imagens" | "perfisTributarios">,
   vinculos: {
     readonly fornecedorId?: Identificador | undefined;
     readonly imagemId?: Identificador | undefined;
+    readonly perfilTributarioId?: Identificador | undefined;
   },
 ): Promise<ErroValidacao | undefined> {
   if (
@@ -237,6 +247,14 @@ export async function conferirVinculos(
     );
   }
 
+  if (
+    vinculos.perfilTributarioId !== undefined &&
+    (await repositorios.perfisTributarios.porId(vinculos.perfilTributarioId)) ===
+      undefined
+  ) {
+    return regraDeImpostoAusente();
+  }
+
   return undefined;
 }
 
@@ -256,4 +274,11 @@ export async function conferirCategoria(
   }
 
   return undefined;
+}
+
+export function regraDeImpostoAusente(): ErroValidacao {
+  return new ErroValidacao(
+    "PERFIL_NAO_ENCONTRADO",
+    "A regra de imposto escolhida não existe mais. Atualize a tela e escolha outra.",
+  );
 }

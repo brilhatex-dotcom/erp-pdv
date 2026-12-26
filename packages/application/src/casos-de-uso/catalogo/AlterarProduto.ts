@@ -1,5 +1,6 @@
 import {
   type CodigoBarras,
+  type DadosFiscaisDoProduto,
   type Dinheiro,
   type DomainError,
   type Embalagem,
@@ -28,10 +29,12 @@ import {
 } from "./CadastrarProduto.js";
 import {
   type EmbalagemBruta,
+  type FiscalBruto,
   interpretarCentavos,
   interpretarCodigoBarras,
   interpretarEmbalagens,
   interpretarEstoqueMinimo,
+  interpretarFiscal,
   interpretarReferencias,
   type ReferenciaBruta,
 } from "./interpretarProduto.js";
@@ -63,6 +66,11 @@ export interface EntradaAlterarProduto {
   readonly fornecedorId?: Identificador | undefined;
   readonly imagemId?: Identificador | undefined;
   readonly botaoRapido?: boolean | undefined;
+  /**
+   * Ausente significa "mantenha o que está lá": o formulário com o módulo fiscal
+   * desligado não mostra estes campos, e salvá-lo não pode apagá-los.
+   */
+  readonly fiscal?: FiscalBruto | undefined;
   /** Quem salva — a mudança de preço vai para a auditoria com o nome. */
   readonly usuarioId: Identificador;
   /**
@@ -101,6 +109,8 @@ export class AlterarProduto {
     const precoVenda = interpretarCentavos(entrada.precoVenda, problemas);
     const custo = interpretarCentavos(entrada.custo, problemas);
 
+    const fiscal = interpretarFiscal(entrada.fiscal, problemas);
+
     if (problemas.length > 0 || precoVenda === undefined) {
       return err(agregarErros(problemas));
     }
@@ -125,7 +135,10 @@ export class AlterarProduto {
       );
       if (problemas.length > 0) return err(agregarErros(problemas));
 
-      const vinculo = await conferirVinculos(repositorios, entrada);
+      const vinculo = await conferirVinculos(repositorios, {
+        ...entrada,
+        perfilTributarioId: fiscal?.perfilTributarioId,
+      });
       if (vinculo !== undefined) return err(vinculo);
 
       if (!entrada.podeAlterarPreco && !precoVenda.equals(produto.precoVenda)) {
@@ -164,6 +177,7 @@ export class AlterarProduto {
         precoVenda,
         custo,
         estoqueMinimo,
+        fiscal,
         agora,
       });
 
@@ -201,6 +215,7 @@ interface Mudancas {
   readonly fornecedorId?: Identificador | undefined;
   readonly imagemId?: Identificador | undefined;
   readonly botaoRapido?: boolean | undefined;
+  readonly fiscal: DadosFiscaisDoProduto | undefined;
   readonly agora: Date;
 }
 
@@ -246,6 +261,7 @@ function aplicar(produto: Produto, mudancas: Mudancas): ErroValidacao[] {
   produto.definirFornecedor(mudancas.fornecedorId);
   produto.definirImagem(mudancas.imagemId);
   produto.definirBotaoRapido(mudancas.botaoRapido ?? false);
+  if (mudancas.fiscal !== undefined) produto.definirDadosFiscais(mudancas.fiscal);
 
   if (mudancas.ativo) produto.ativar(mudancas.agora);
   else produto.desativar(mudancas.agora);

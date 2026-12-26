@@ -2,6 +2,7 @@ import {
   type Categoria,
   type Cliente,
   type CodigoUnidade,
+  type ConfiguracaoFiscal,
   type ConfiguracaoLoja,
   type ContagemDeEstoque,
   CredencialHash,
@@ -22,6 +23,7 @@ import {
   type MovimentoEstoque,
   type NotaDeCompra,
   type Papel,
+  type PerfilTributario,
   type Produto,
   type Result,
   SaldoEstoque,
@@ -66,6 +68,11 @@ import type {
   SessaoAcessoRepository,
   UsuarioRepository,
 } from "../portas/repositorios/RepositoriosAcesso.js";
+import type {
+  ClassificacaoEmLote,
+  ConfiguracaoFiscalRepository,
+  PerfilTributarioRepository,
+} from "../portas/repositorios/RepositoriosFiscal.js";
 import type {
   FiltroTitulos,
   TituloRepository,
@@ -178,6 +185,60 @@ export class ProdutoRepositorioEmMemoria implements ProdutoRepository {
 
   salvar(produto: Produto): Promise<void> {
     this.itens.set(produto.id.valor, produto);
+    return Promise.resolve();
+  }
+
+  classificar(classificacao: ClassificacaoEmLote): Promise<number> {
+    const alvos = classificacao.produtoIds
+      .map((id) => this.itens.get(id.valor))
+      .filter((produto) => produto !== undefined);
+
+    for (const produto of alvos) {
+      produto.definirDadosFiscais({
+        ncm: classificacao.ncm ?? produto.ncm,
+        cest: classificacao.cest ?? produto.cest,
+        origem: produto.origem,
+        perfilTributarioId:
+          classificacao.perfilTributarioId ?? produto.perfilTributarioId,
+      });
+    }
+
+    return Promise.resolve(alvos.length);
+  }
+}
+
+export class ConfiguracaoFiscalRepositorioEmMemoria implements ConfiguracaoFiscalRepository {
+  configuracao: ConfiguracaoFiscal | undefined;
+
+  atual(): Promise<ConfiguracaoFiscal | undefined> {
+    return Promise.resolve(this.configuracao);
+  }
+
+  salvar(configuracao: ConfiguracaoFiscal): Promise<void> {
+    this.configuracao = configuracao;
+    return Promise.resolve();
+  }
+}
+
+export class PerfilTributarioRepositorioEmMemoria implements PerfilTributarioRepository {
+  readonly itens = new Map<string, PerfilTributario>();
+
+  porId(id: Identificador): Promise<PerfilTributario | undefined> {
+    return Promise.resolve(this.itens.get(id.valor));
+  }
+
+  porNome(nomeBusca: string): Promise<PerfilTributario | undefined> {
+    return Promise.resolve(
+      [...this.itens.values()].find((perfil) => perfil.nomeBusca === nomeBusca),
+    );
+  }
+
+  listar(): Promise<readonly PerfilTributario[]> {
+    return Promise.resolve([...this.itens.values()]);
+  }
+
+  salvar(perfil: PerfilTributario): Promise<void> {
+    this.itens.set(perfil.id.valor, perfil);
     return Promise.resolve();
   }
 }
@@ -923,6 +984,8 @@ export function montarAmbiente(instante = new Date("2026-07-30T12:00:00.000Z")):
   readonly notasDeCompra: NotaDeCompraRepositorioEmMemoria;
   readonly titulos: TituloRepositorioEmMemoria;
   readonly configuracao: ConfiguracaoLojaRepositorioEmMemoria;
+  readonly configuracaoFiscal: ConfiguracaoFiscalRepositorioEmMemoria;
+  readonly perfisTributarios: PerfilTributarioRepositorioEmMemoria;
   readonly devolucoes: DevolucaoRepositorioEmMemoria;
   readonly auditoria: AuditoriaEmMemoria;
   readonly imagens: ImagemRepositorioEmMemoria;
@@ -950,6 +1013,8 @@ export function montarAmbiente(instante = new Date("2026-07-30T12:00:00.000Z")):
   const notasDeCompra = new NotaDeCompraRepositorioEmMemoria();
   const titulos = new TituloRepositorioEmMemoria();
   const configuracao = new ConfiguracaoLojaRepositorioEmMemoria();
+  const configuracaoFiscal = new ConfiguracaoFiscalRepositorioEmMemoria();
+  const perfisTributarios = new PerfilTributarioRepositorioEmMemoria();
   const devolucoes = new DevolucaoRepositorioEmMemoria();
   const auditoria = new AuditoriaEmMemoria();
   const imagens = new ImagemRepositorioEmMemoria();
@@ -974,6 +1039,8 @@ export function montarAmbiente(instante = new Date("2026-07-30T12:00:00.000Z")):
     notasDeCompra,
     titulos,
     configuracao,
+    configuracaoFiscal,
+    perfisTributarios,
     devolucoes,
     auditoria,
     imagens,
@@ -998,6 +1065,8 @@ export function montarAmbiente(instante = new Date("2026-07-30T12:00:00.000Z")):
       notasDeCompra,
       titulos,
       configuracao,
+      configuracaoFiscal,
+      perfisTributarios,
       devolucoes,
       auditoria,
       imagens,

@@ -3,7 +3,7 @@
 > **Leia este arquivo primeiro.** Ele existe para que qualquer sessão nova de
 > desenvolvimento continue de onde a anterior parou, sem reimplementar o que já existe.
 >
-> Última atualização: **25/12/2026** · Ramo de referência: **`main`**
+> Última atualização: **26/12/2026** · Ramo de referência: **`main`**
 >
 > ⚠️ **Há trabalho vivo fora de `main`.** Confira a §0.1 antes de começar qualquer coisa
 > que toque o PDV, a impressão ou a contingência offline.
@@ -42,9 +42,9 @@ git branch -r                       # o que existe
 git log --oneline origin/main..origin/<branch>   # o que ela tem a mais
 ```
 
-Em 25/12/2026, só a **contagem de estoque** (ADR-0038), em `claude/busy-knuth-nhll3x`, à
-espera do PR. O segundo caixa (ADR-0036) entrou pelo PR 22 e a tela da impressora
-(ADR-0037), pelo PR 23.
+Em 26/12/2026, o **cadastro fiscal** (ADR-0039) e a comparação dos provedores, em
+`claude/busy-knuth-nhll3x`, à espera do PR. Antes disso: o segundo caixa (ADR-0036) entrou pelo PR 22, a tela da impressora
+(ADR-0037), pelo PR 23, e a contagem de estoque (ADR-0038), pelo PR 24.
 
 > `claude/jolly-planck-c0ues8` (a V1 do balcão) entrou na `main` em 22/12/2026, pelo
 > PR 16, depois de **dois meses parada**. Nesse intervalo outra sessão partiu da
@@ -87,6 +87,7 @@ movimentação é o pior de resolver.
 | **Produtos — cadastro completo** | ✅ Completo, ponta a ponta | `casos-de-uso/catalogo/`, `rotas/produtos.ts`, `telas/Produtos.tsx` |
 | **Estoque — movimento, saldo e extrato** | ✅ Completo, ponta a ponta | `casos-de-uso/estoque/`, `consultas/estoque.ts`, `rotas/estoque.ts`, `telas/Estoque.tsx` |
 | **Estoque — contagem** | ✅ Completo, ponta a ponta, com a loja aberta (ADR-0038) | `domain/src/estoque/contagem/`, `casos-de-uso/estoque/`, `consultas/contagem.ts`, `rotas/contagem.ts`, `telas/contagem/` |
+| **Fiscal — cadastro** | ✅ Ligar o módulo, regras de imposto, NCM/CEST/origem e preenchimento em lote (ADR-0039). **Não emite nota** — §2.3 | `domain/src/fiscal/`, `casos-de-uso/fiscal/`, `consultas/fiscal.ts`, `rotas/fiscal.ts`, `telas/NotaFiscal.tsx` |
 | **Compras — entrada de mercadoria** | ✅ Completo, ponta a ponta | `domain/compras/`, `casos-de-uso/compras/`, `rotas/compras.ts`, `telas/Compras.tsx` |
 | Barreira de erro da retaguarda | ✅ Tela que quebra não derruba a página | `apps/web/src/BarreiraDeErro.tsx` |
 | Cupom ESC/POS e gaveta | ✅ Completo, sem hardware nativo | `packages/printing/src/` |
@@ -176,7 +177,7 @@ duplicada a cada reinstalação; e as portas nunca eram conferidas, apesar de
 | Montagem do conteúdo no runner Windows | ✅ **Executada** |
 | Servidor subindo pela carga do instalador | ✅ **Executado** — PDV, `sw.js`, manifesto e retaguarda respondendo 200, lendo o `.env` gerado, contra Postgres real |
 | Script NSIS | ✅ **Compila** — run 30746227226 |
-| Executável gerado | ✅ `erp-pdv-0.7.0-teste-instalador.exe`, **100,8 MB** — run 51868612390, de `953c295`, com a contagem de estoque (ADR-0038); 22,3 MB são o instalador dele, que vai dentro. Só recebeu o nome `instalador-windows` depois de passar nas três provas abaixo |
+| Executável gerado | ✅ `erp-pdv-0.8.0-teste-instalador.exe`, **100,9 MB** — run 51955734101, de `8d0fe09`, com o cadastro fiscal (ADR-0039); 22,3 MB são o instalador dele, que vai dentro. Só recebeu o nome `instalador-windows` depois de passar nas três provas abaixo |
 | Provas no Windows do runner | ✅ **Instalação**: do zero, três serviços, pastas fechadas, senha redefinida, cópia, reinstalação da mesma versão; **desinstala e instala de novo** com tudo no lugar, para sem a senha do banco e recupera pela cópia. ✅ **Impressora** (ADR-0037): numa fila de verdade do Windows, lista pelo nome com acento, os bytes do cupom chegam intactos, e impressora solta ou com cupom preso é recusada. ✅ **Atualização**: vende no `0.4.2-teste`, instala a nova por cima, confere a venda, a senha e a troca de PIN, faz cópia, vende e **restaura**; recusa atualizar quando a cópia de antes não sai; e **volta** ao `0.4.2-teste` com a venda no lugar — `apps/instalador/provas/`. ✅ **Segundo caixa**: baixa o instalador do servidor, liga com o código, vende com o serviço do servidor parado, atualiza por cima sem código, entrega, fecha com a gaveta batendo e desinstala; cada instalador se recusa a rodar no computador do outro |
 | Sequência completa ensaiada no Linux | ✅ `preparar` → `conferir` → `initdb` → `criar-banco` → `migrar` → `verificar`, com Postgres real, 27 tabelas, primeiro acesso e reinstalação por cima preservando os segredos |
 | Instalação numa máquina Windows | ✅ **Feita em 02/08/2026** (sete correções vindas dessas instalações, ver abaixo): falhou no `initdb`, depois no serviço, e a primeira instalação que chegou ao fim (`a28420a`) subiu o serviço e abriu o PDV. Reinstalação por cima também testada. O último build verde foi o run #10 (`fb755e0`). A V1 (`0.4.0-teste`) foi instalada em 23/12/2026: servidor no ar, caixa e modo treinamento abrindo. ⚠️ **Ainda não exercitados no Windows**: venda na loja, cópias de segurança e a queda do servidor |
@@ -313,8 +314,18 @@ serviços, e há mais a observar no Windows:
 
 ### 2.3 Só depois de tudo acima — fiscal com provedor real
 
-Até lá o produto usa `ProvedorFiscalSimulado` (ADR-0022), que cobre emissão,
+O plano é usar até lá o `ProvedorFiscalSimulado` (ADR-0022), que cobre emissão,
 rejeição, cancelamento, inutilização, XML, DANFE, contingência e eventos.
+
+| Passo, sem contratar ninguém | Situação em 26/12/2026 |
+|---|---|
+| Cadastro fiscal: módulo, regras, NCM/CEST/origem, lote | ✅ ADR-0039 |
+| Porta `ProvedorFiscal`, o nulo e o simulado | ⬜ |
+| Documento, série e número por caixa, fila de emissão, tela de notas | ⬜ |
+| DANFE no cupom, contingência e treinamento | ⬜ |
+
+Provedores, preços e o que provar antes de escolher:
+`docs/fiscal/COMPARATIVO-PROVEDORES.md`. **Falta saber o estado da primeira loja.**
 
 **Instalação com simulado é válida para demonstração, homologação e implantação —
 não para uma loja operar legalmente.** Quem vender o produto precisa saber disso.

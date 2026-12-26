@@ -8,6 +8,11 @@ import type {
   VendaImportadaRepository,
 } from "./RepositoriosBalcao.js";
 import type { ContagemRepository } from "./RepositoriosContagem.js";
+import type {
+  ClassificacaoEmLote,
+  ConfiguracaoFiscalRepository,
+  PerfilTributarioRepository,
+} from "./RepositoriosFiscal.js";
 import type { TituloRepository } from "./RepositoriosFinanceiro.js";
 import type {
   CategoriaRepository,
@@ -78,6 +83,16 @@ export interface ProdutoRepository {
   buscar(filtro: FiltroBusca): Promise<readonly Produto[]>;
 
   salvar(produto: Produto): Promise<void>;
+
+  /**
+   * Preenche os dados fiscais de muitos produtos de uma vez, e devolve quantos
+   * mudaram.
+   *
+   * Uma loja liga a nota fiscal com milhares de produtos já cadastrados. Carregar
+   * e regravar um a um manteria a transação aberta por minutos, com o caixa
+   * esperando para vender.
+   */
+  classificar(classificacao: ClassificacaoEmLote): Promise<number>;
 }
 
 export interface VendaRepository {
@@ -167,6 +182,8 @@ export interface Repositorios {
   readonly notasDeCompra: NotaDeCompraRepository;
   readonly titulos: TituloRepository;
   readonly configuracao: ConfiguracaoLojaRepository;
+  readonly configuracaoFiscal: ConfiguracaoFiscalRepository;
+  readonly perfisTributarios: PerfilTributarioRepository;
   readonly devolucoes: DevolucaoRepository;
   readonly auditoria: AuditoriaRepository;
   readonly imagens: ImagemRepository;

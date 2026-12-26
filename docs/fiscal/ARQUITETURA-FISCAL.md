@@ -60,6 +60,7 @@ economicamente correta para este produto.
 > ⚠️ **Valores levantados em 30/07/2026 e sujeitos a mudança.** Antes de fechar
 > contrato, confirmar diretamente com cada fornecedor. Esta seção existe para mostrar
 > o **modelo de cobrança** e a variável que realmente importa, não para fixar preço.
+> **Preços e fornecedores atualizados em 26/12/2026:** `COMPARATIVO-PROVEDORES.md`.
 
 ### 2.1 A variável decisiva: volume de NFC-e
 

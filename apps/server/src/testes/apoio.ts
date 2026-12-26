@@ -168,7 +168,7 @@ export async function limparBanco(container: Container): Promise<void> {
       "referencias_produto", "produtos",
       "sessoes_acesso", "estacoes_permitidas", "estacoes_caixa", "usuarios",
       "permissoes_papel", "papeis",
-      "categorias", "clientes", "fornecedores", "empresas",
+      "categorias", "perfis_tributarios", "configuracao_fiscal", "clientes", "fornecedores", "empresas",
       "registros_auditoria", "devolucao_itens", "devolucoes",
       "execucoes_backup", "configuracao_backup", "configuracao_loja", "imagens"
     RESTART IDENTITY CASCADE

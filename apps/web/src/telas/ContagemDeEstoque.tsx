@@ -2,9 +2,10 @@ import { mensagemDe, useSessao } from "@erp/cliente-api";
 import { Botao, CampoSelecao, Carregando, ErroDeTela, Vazio } from "@erp/ui";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
+import { Aviso } from "../componentes/Aviso.js";
 import { Conferencia, Resultado } from "./contagem/Conferencia.js";
 import { Contar } from "./contagem/Contar.js";
-import { Aviso, CAMINHO_DAS_CONTAGENS, quando } from "./contagem/comum.js";
+import { CAMINHO_DAS_CONTAGENS, quando } from "./contagem/comum.js";
 
 /**
  * Contagem de estoque (ADR-0038).

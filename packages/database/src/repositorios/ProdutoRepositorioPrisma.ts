@@ -1,4 +1,8 @@
-import type { FiltroBusca, ProdutoRepository } from "@erp/application";
+import type {
+  ClassificacaoEmLote,
+  FiltroBusca,
+  ProdutoRepository,
+} from "@erp/application";
 import type { Identificador, Produto } from "@erp/domain";
 import { normalizarParaBusca } from "@erp/utils";
 
@@ -117,6 +121,23 @@ export class ProdutoRepositorioPrisma implements ProdutoRepository {
     });
 
     return linha === null ? undefined : paraDominio(linha);
+  }
+
+  async classificar(classificacao: ClassificacaoEmLote): Promise<number> {
+    const { produtoIds, perfilTributarioId, ncm, cest } = classificacao;
+
+    const { count } = await this.prisma.produto.updateMany({
+      where: { id: { in: produtoIds.map((id) => id.valor) } },
+      data: {
+        ...(perfilTributarioId === undefined
+          ? {}
+          : { perfilTributarioId: perfilTributarioId.valor }),
+        ...(ncm === undefined ? {} : { ncm: ncm.valor }),
+        ...(cest === undefined ? {} : { cest: cest.valor }),
+      },
+    });
+
+    return count;
   }
 
   /**

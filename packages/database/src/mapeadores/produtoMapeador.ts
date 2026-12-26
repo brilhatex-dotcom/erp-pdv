@@ -1,4 +1,12 @@
-import { CodigoBarras, Embalagem, Produto, ReferenciaProduto } from "@erp/domain";
+import {
+  CEST,
+  CodigoBarras,
+  ehOrigemMercadoria,
+  Embalagem,
+  NCM,
+  Produto,
+  ReferenciaProduto,
+} from "@erp/domain";
 
 import type {
   Embalagem as EmbalagemLinha,
@@ -38,6 +46,9 @@ export function paraDominio(linha: ProdutoCompleto): Produto {
     codigoBalanca: linha.codigoBalanca ?? undefined,
     categoriaId: paraIdOpcional(linha.categoriaId),
     perfilTributarioId: paraIdOpcional(linha.perfilTributarioId),
+    ncm: linha.ncm === null ? undefined : NCM.criar(linha.ncm).unwrap(),
+    cest: linha.cest === null ? undefined : CEST.criar(linha.cest).unwrap(),
+    origem: ehOrigemMercadoria(linha.origem) ? linha.origem : undefined,
     ativo: linha.ativo,
     // O mínimo vive na unidade base: a mesma do produto, como na gravação.
     estoqueMinimo:
@@ -80,6 +91,9 @@ export function paraLinha(
     codigoBalanca: ouNulo(produto.codigoBalanca),
     categoriaId: ouNulo(produto.categoriaId?.valor),
     perfilTributarioId: ouNulo(produto.perfilTributarioId?.valor),
+    ncm: ouNulo(produto.ncm?.valor),
+    cest: ouNulo(produto.cest?.valor),
+    origem: produto.origem,
     ativo: produto.ativo,
     estoqueMinimo: ouNulo(produto.estoqueMinimo?.milesimos),
     fornecedorId: ouNulo(produto.fornecedorId?.valor),

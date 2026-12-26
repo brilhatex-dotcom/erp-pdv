@@ -49,6 +49,11 @@ model Produto {
   /// Opcional por decisão de arquitetura: com o módulo fiscal desligado o
   /// produto não tem tributação, e nada fora do fiscal depende disso (ADR-0016).
   perfilTributarioId String?     @map("perfil_tributario_id") @db.Uuid
+  /// 8 dígitos, sem pontos. NULL é "não preenchido": só a nota fiscal precisa.
+  ncm                String?     @db.VarChar(8)
+  cest               String?     @db.VarChar(7)
+  /// Origem da mercadoria (0 a 8). Zero é nacional.
+  origem             String      @default("0") @db.VarChar(1)
   ativo              Boolean     @default(true)
   /// Milésimos, na unidade base. NULL significa "não acompanhar" — e não zero.
   estoqueMinimo      BigInt?     @map("estoque_minimo")
@@ -60,8 +65,9 @@ model Produto {
   criadoEm           DateTime    @default(now()) @map("criado_em") @db.Timestamptz(3)
   atualizadoEm       DateTime    @updatedAt @map("atualizado_em") @db.Timestamptz(3)
 
-  fornecedor Fornecedor? @relation(fields: [fornecedorId], references: [id])
-  imagem     Imagem?     @relation(fields: [imagemId], references: [id])
+  fornecedor       Fornecedor?       @relation(fields: [fornecedorId], references: [id])
+  imagem           Imagem?           @relation(fields: [imagemId], references: [id])
+  perfilTributario PerfilTributario? @relation(fields: [perfilTributarioId], references: [id], onDelete: Restrict)
 
   referencias           ReferenciaProduto[]
   embalagens            Embalagem[]
@@ -78,6 +84,7 @@ model Produto {
   @@index([descricaoBusca], map: "idx_produtos_busca")
   @@index([ativo], map: "idx_produtos_ativo")
   @@index([fornecedorId], map: "idx_produtos_fornecedor")
+  @@index([perfilTributarioId], map: "idx_produtos_perfil_tributario")
   @@map("produtos")
 }
 
@@ -671,6 +678,41 @@ model Categoria {
   contagens ContagemDeEstoque[]
 
   @@map("categorias")
+}
+
+/// A regra de imposto que vários produtos dividem (ADR-0039).
+///
+/// Os códigos são texto conferido só na forma: quais são aceitos muda por nota
+/// técnica, e mora na tabela versionada do domínio.
+model PerfilTributario {
+  id                   String   @id @db.Uuid
+  nome                 String   @db.VarChar(60)
+  nomeBusca            String   @unique @map("nome_busca")
+  /// CSOSN.
+  situacaoIcms         String   @map("situacao_icms") @db.VarChar(3)
+  /// CFOP.
+  natureza             String   @db.VarChar(4)
+  /// cClassTrib da reforma tributária.
+  classificacaoReforma String?  @map("classificacao_reforma") @db.VarChar(6)
+  ativo                Boolean  @default(true)
+  criadoEm             DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm         DateTime @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  produtos Produto[]
+
+  @@map("perfis_tributarios")
+}
+
+/// O módulo fiscal: ligado ou desligado (ADR-0016). Uma linha só, ou nenhuma.
+model ConfiguracaoFiscal {
+  id           String   @id @db.Uuid
+  ativo        Boolean  @default(false)
+  /// Sempre `true`. Existe só para o índice único garantir a linha única.
+  unica        Boolean  @unique @default(true)
+  criadoEm     DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm DateTime @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  @@map("configuracao_fiscal")
 }
 
 model Cliente {
