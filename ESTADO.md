@@ -337,6 +337,12 @@ Maranhão, o texto da lei deixa em dúvida a nota sem internet.
 **Instalação com simulado é válida para demonstração, homologação e implantação —
 não para uma loja operar legalmente.** Quem vender o produto precisa saber disso.
 
+### 2.3.1 Pagamento integrado — pedido em 26/12/2026, à espera da escolha
+
+O responsável pelo produto quer a maquininha recebendo o valor do caixa e o Pix se
+confirmando sozinho. Alternativas, custo e recomendação (Mercado Pago Point) em
+`docs/pagamentos/COMPARATIVO-PAGAMENTOS.md`. Nada foi construído.
+
 ### 2.4 Dívidas conhecidas, pequenas e nomeadas
 
 - ~~Venda offline entra no dia em que sincronizou~~ ✅ **Resolvido** (ADR-0030): entra na
